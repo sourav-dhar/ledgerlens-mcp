@@ -15,7 +15,7 @@ flowchart LR
     chunk --> embed["Embed in batches of 64<br/>text-embedding-3-large, 1024 dims"]
     embed --> upsert["Upsert kb.documents + kb.chunks<br/>one transaction per document"]
     upsert --> pg[("PostgreSQL + pgvector")]
-    q -.->|"maxReceiveCount 3"| dlq[["ingest-dlq<br/>retention 14 days"]]
+    q -.->|"maxReceiveCount 8"| dlq[["ingest-dlq<br/>retention 14 days"]]
 ```
 
 *Notice: the queue absorbs bursts and OpenAI rate limits; a document that keeps failing lands in the DLQ instead of blocking the others.*
@@ -37,7 +37,7 @@ flowchart LR
 
 DLQ handling: an alarm fires when `ApproximateNumberOfMessagesVisible > 0` on `ingest-dlq` (P6). `poe redrive` starts an SQS message move task back to the main queue after the cause is fixed, and waits for it to finish.
 
-**Untrusted files.** Whatever lands in the bucket is read by the worker, so ingestion refuses, as permanent failures: a file over 10 MB, a DOCX whose parts unpack past 50 MB (python-docx reads each part whole), YAML with aliases (a few hundred bytes of nested aliases expand to gigabytes once turned into text), and a PDF over 300 pages.
+**Untrusted files.** Whatever lands in the bucket is read by the worker, so ingestion refuses, as permanent failures: an object over 10 MB (checked before it is read, and read no further); a DOCX whose parts inflate past 50 MB, counted by inflating each part a megabyte at a time before python-docx reads any part whole (the sizes a zip declares can lie); a PDF whose compressed streams inflate past 50 MB, counted the same way before pdfminer inflates any, or that has more than 300 pages; and YAML with aliases or nesting deep enough to exhaust the parser. A refusal names only the kind of failure or the size, never a line of the file, so a restricted document's text cannot reach a log.
 
 ## 2. Hybrid query
 

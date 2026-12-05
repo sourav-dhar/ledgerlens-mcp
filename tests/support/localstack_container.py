@@ -27,6 +27,9 @@ if TYPE_CHECKING:
 _COMPOSE = Path(__file__).parents[2] / "compose.yaml"
 _IMAGE = re.compile(r"^\s+image:\s+(localstack/localstack:\S+)\s*$", re.MULTILINE)
 REGION = "eu-north-1"
+MAX_RECEIVES = 8
+"""The ingest queue's maxReceiveCount: backoffs of 30 s to 15 min across eight receives ride
+out about 45 minutes of outage, and a permanent failure still parks in seconds."""
 
 
 def _localstack_image() -> str:
@@ -117,14 +120,14 @@ def corpus_bucket(s3: "S3Client") -> str:
 
 @pytest.fixture
 def ingest_queue(sqs: "SQSClient") -> IngestQueue:
-    """A queue and its dead-letter queue as async-messaging LLD §3 configures them (three
+    """A queue and its dead-letter queue as async-messaging LLD §3 configures them (eight
     receives, then the DLQ), with names of their own per test."""
     suffix = uuid.uuid4().hex[:12]
     dlq_url = sqs.create_queue(QueueName=f"kosha-ingest-dlq-{suffix}")["QueueUrl"]
     dlq_arn = sqs.get_queue_attributes(QueueUrl=dlq_url, AttributeNames=["QueueArn"])["Attributes"][
         "QueueArn"
     ]
-    redrive = json.dumps({"deadLetterTargetArn": dlq_arn, "maxReceiveCount": "3"})
+    redrive = json.dumps({"deadLetterTargetArn": dlq_arn, "maxReceiveCount": str(MAX_RECEIVES)})
     url = sqs.create_queue(
         QueueName=f"kosha-ingest-{suffix}",
         Attributes={"VisibilityTimeout": "360", "RedrivePolicy": redrive},

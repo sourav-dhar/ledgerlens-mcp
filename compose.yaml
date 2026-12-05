@@ -120,8 +120,9 @@ services:
       AWS_ACCESS_KEY_ID: test
       AWS_SECRET_ACCESS_KEY: test
     healthcheck:
-      # The poller touches its heartbeat after every long poll (at most 20 s apart).
-      test: ["CMD", "python", "-c", "import os, sys, time; sys.exit(time.time() - os.path.getmtime('/tmp/ingest-worker.heartbeat') > 60)"]
+      # The poller touches its heartbeat after every round that reached the queue: a 20 s
+      # long poll, plus up to five documents, which large PDFs can stretch to minutes.
+      test: ["CMD", "python", "-c", "import os, sys, time; sys.exit(time.time() - os.path.getmtime('/tmp/ingest-worker.heartbeat') > 300)"]
       interval: 15s
       timeout: 3s
       start_period: 10s

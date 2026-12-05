@@ -14,17 +14,18 @@ import argparse
 import logging
 import os
 import sys
+import time
 from collections import Counter
 from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-import boto3
 import psycopg
+from botocore.exceptions import BotoCoreError, ClientError
 
 from ingest_worker.consumer import Consumer, poll, redrive
 from ingest_worker.prepare import UnreadableDocument, prepare
-from ingest_worker.settings import WorkerSettings
+from ingest_worker.settings import CONNECT_TIMEOUT_S, MissingSettings, WorkerSettings, clients
 from ingest_worker.store import Outcome, ingest
 
 if TYPE_CHECKING:
@@ -74,24 +75,34 @@ def _queue_arn(sqs: "SQSClient", url: str) -> str:
     ]
 
 
-def _poll(settings: WorkerSettings) -> None:
-    database_url, queue_url = settings.required()
-    sqs: SQSClient = boto3.client("sqs")  # pyright: ignore[reportUnknownMemberType]
+def _poll(settings: WorkerSettings, *, retry_s: float = 5) -> None:
+    try:
+        database_url, queue_url = settings.required()
+    except MissingSettings as exc:
+        sys.exit(str(exc))
+    s3, sqs = clients()
     consumer = Consumer(
-        s3=boto3.client("s3"),  # pyright: ignore[reportUnknownMemberType]
+        s3=s3,
         sqs=sqs,
         queue_url=queue_url,
-        connect=lambda: psycopg.connect(database_url),
+        connect=lambda: psycopg.connect(database_url, connect_timeout=CONNECT_TIMEOUT_S),
         backoff_base_s=settings.backoff_base_s,
     )
+    while True:  # the queue may not exist yet, as when LocalStack restarts
+        try:
+            queue_arn = _queue_arn(sqs, queue_url)
+            break
+        except (BotoCoreError, ClientError) as exc:
+            _say(f"waiting for {queue_url}: {exc}")
+            time.sleep(retry_s)
     _say(f"polling {queue_url}")
-    poll(consumer, queue_arn=_queue_arn(sqs, queue_url), heartbeat=settings.heartbeat_path)
+    poll(consumer, queue_arn=queue_arn, heartbeat=settings.heartbeat_path, retry_s=retry_s)
 
 
 def _redrive(settings: WorkerSettings) -> None:
     if not settings.ingest_queue_url or not settings.ingest_dlq_url:
         sys.exit("INGEST_QUEUE_URL and INGEST_DLQ_URL must both be set")
-    sqs: SQSClient = boto3.client("sqs")  # pyright: ignore[reportUnknownMemberType]
+    _, sqs = clients()
     moved = redrive(
         sqs,
         dlq_arn=_queue_arn(sqs, settings.ingest_dlq_url),
@@ -134,7 +145,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     if not args.folder.is_dir():
         sys.exit(f"{args.folder}: no such folder")
     if args.command == "upload":
-        s3: S3Client = boto3.client("s3")  # pyright: ignore[reportUnknownMemberType]
+        s3, _ = clients()
         _say(f"{upload(s3, args.folder, args.bucket)} files uploaded to s3://{args.bucket}")
         return
     url = os.environ.get("DATABASE_URL")
