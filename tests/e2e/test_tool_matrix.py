@@ -40,6 +40,8 @@ def read_arguments(seed: Seed) -> dict[str, dict[str, Any]]:
         "search_knowledge_base": {"query": "structuring"},
         "get_document": {"doc_code": seed.doc_code},
         "get_service_health": {},
+        # One of the simulator's synthetic watch-list names (every one is invented).
+        "screen_entity": {"name": "Tahir Al Mansoori"},
     }
 
 
@@ -59,8 +61,6 @@ async def test_each_role_gets_the_answer_its_scopes_promise(
     caller: CallerFactory, seed: Seed, role: Role, tool: str
 ) -> None:
     allowed = TOOL_SCOPES[tool] in ROLE_SCOPES[role]
-    if tool == "screen_entity":
-        pytest.skip("screen_entity waits for the screening client (P4)")
     if tool in WRITES:
         if allowed:
             pytest.skip("a permitted write happens for real; see test_writes.py")
@@ -82,6 +82,10 @@ async def test_each_role_gets_the_answer_its_scopes_promise(
         assert error_code(result) == "not_found"  # above the Role's ceiling: reads as missing
     else:
         assert not result.is_error, result.structured_content
+        if tool == "screen_entity":
+            # The real simulator answers; a deferral would mean it or its breaker is unwell.
+            assert result.structured_content is not None
+            assert result.structured_content["status"] == "completed"
 
 
 async def test_the_customer_a_cif_number_names_is_found(caller: CallerFactory, seed: Seed) -> None:
