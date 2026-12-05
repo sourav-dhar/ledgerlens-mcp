@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<title>API Changelog</title>
+<meta name="kosha:doc_code" content="ENG-GDL-009">
+</head>
+<body>
+<main>
+<h1>API Changelog</h1>
+<table>
+<thead>
+<tr>
+<th>Document control</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Document code</td>
+<td>ENG-GDL-009</td>
+</tr>
+<tr>
+<td>Version</td>
+<td>2026.11</td>
+</tr>
+<tr>
+<td>Status</td>
+<td>Effective</td>
+</tr>
+<tr>
+<td>Effective date</td>
+<td>2026-11-23</td>
+</tr>
+<tr>
+<td>Review due</td>
+<td>2027-05-23</td>
+</tr>
+<tr>
+<td>Department</td>
+<td>Engineering</td>
+</tr>
+<tr>
+<td>Document type</td>
+<td>Guideline</td>
+</tr>
+<tr>
+<td>Owner</td>
+<td>Head of Developer Experience</td>
+</tr>
+<tr>
+<td>Approver</td>
+<td>Head of Platform Engineering</td>
+</tr>
+<tr>
+<td>Classification</td>
+<td>Public</td>
+</tr>
+<tr>
+<td>Regulatory references</td>
+<td>RFC 9700 (BCP 240), Best Current Practice for OAuth 2.0 Security, IETF, January 2025; RFC 9745, The Deprecation HTTP Response Header Field (IETF, March 2025); RFC 8594, The Sunset HTTP Header Field (IETF, May 2019); Standard Webhooks specification v1.0.0, as revised on 18 November 2026; Reserve Bank of India, Authentication mechanisms for digital payment transactions Directions, 2025 (RBI/2025-26/79, 25 September 2025), in force from 1 April 2026</td>
+</tr>
+<tr>
+<td>Tags</td>
+<td>changelog, release-notes, deprecation, sunset, webhooks, rate-limits, error-codes, oauth</td>
+</tr>
+</tbody>
+</table>
+<h2>Revision history</h2>
+<table>
+<thead>
+<tr>
+<th>Version</th>
+<th>Date</th>
+<th>Summary</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2026.11</td>
+<td>2026-11-23</td>
+<td>Added the webhook signature migration and the dedupe-guidance correction.</td>
+</tr>
+<tr>
+<td>2026.10</td>
+<td>2026-10-05</td>
+<td>Added validateVpa and the 2.4 API reference.</td>
+</tr>
+<tr>
+<td>2026.08</td>
+<td>2026-08-17</td>
+<td>Extended the sunset of getPaymentStatusLegacy.</td>
+</tr>
+<tr>
+<td>2026.06</td>
+<td>2026-06-15</td>
+<td>Added the RateLimit headers and four error codes.</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.</p>
+</blockquote>
+<h2>1 How to read this changelog</h2>
+<p>Entries are newest first. Every date is UTC. Each entry is tagged with a category (Added, Changed, Deprecated, Removed, Fixed, Security) and says whether it is <strong>breaking</strong> under ENG-POL-007, the driver, the action you must take and, for deprecations, the sunset date. Entries are never rewritten: a correction or a reversal is a new entry that links back. The label of a release is <code>YYYY.MM</code>. &quot;Aligned with draft-ietf-oauth-v2-1&quot; means Kosha follows the OAuth 2.1 Internet-Draft, which is not an RFC; the baseline Kosha conforms to is RFC 9700.</p>
+<h2>2 2026</h2>
+<h3>2.1 2026-11-23: Webhook signatures move to v2a (Security, Changed)</h3>
+<p>Deliveries carry both <code>v1a</code> and <code>v2a</code> signatures from today. <code>v1a</code> stops on <strong>2027-02-22</strong> at 00:00 UTC. Breaking on that date only. Driver: the Standard Webhooks specification of 18 November 2026 deprecated <code>v1a</code>. Action: verify <code>v2a</code>, which signs the SHA-256 digest of the content with the endpoint ID added. Guide: ENG-GDL-003 version 2.0, section 4.5.</p>
+<h3>2.2 2026-11-23: Webhook dedupe guidance corrected to 80 hours (Fixed)</h3>
+<p>ENG-GDL-003 version 1.0 told receivers to keep <code>webhook-id</code> values for 72 hours. The retry schedule runs for 75 hours 35 minutes, and up to about 79 hours 22 minutes with jitter, so 72 hours was too short. The guidance is now <strong>at least 80 hours</strong>. This corrects the guide and does not change behaviour. Not breaking.</p>
+<h3>2.3 2026-10-05: Added validateVpa; API reference 2.4 (Added)</h3>
+<p><code>POST /v1/vpa-validations</code> checks a UPI VPA before payment. <code>partner_reference</code> is available on V-CIP sessions, and the events <code>vcip.session_completed</code> and <code>account.status_changed</code> are documented. Not breaking. Reference: ENG-API-001 version 2.4.</p>
+<h3>2.4 2026-08-17: Sunset of getPaymentStatusLegacy extended (Changed)</h3>
+<p>The sunset of <code>GET /v1/payments/{transaction_id}/status</code> moves from 2026-09-30 to <strong>2027-03-31</strong>, because several partners had not finished migrating. This <strong>extends</strong> the deprecation announced on 2025-09-30 (entry 3.5) and replaces its sunset date. The <code>Deprecation</code> date is unchanged; <code>Sunset</code> now reads <code>Wed, 31 Mar 2027 23:59:59 GMT</code>. Not breaking. Action: migrate to <code>GET /v1/payments/{transaction_id}</code>.</p>
+<h3>2.5 2026-06-15: Rate-limit headers and four error codes (Added, Changed, Deprecated)</h3>
+<p>Responses carry <code>RateLimit-Policy</code> and <code>RateLimit</code>, which follow an IETF Internet-Draft and are labelled <em>preview</em>. <code>X-RateLimit-Limit</code>, <code>X-RateLimit-Remaining</code> and <code>X-RateLimit-Reset</code> are <strong>deprecated with a sunset of 2027-06-15</strong> (12 months). New codes: <code>duplicate_payment_suspected</code> (409), <code>abnormal_usage_detected</code> (429), <code>version_retired</code> (410), and <code>upstream_timeout</code> (504). <code>createPayment</code> accepts <code>allow_duplicate</code>. Not breaking. Guide: ENG-GDL-005 version 3.0.</p>
+<h3>2.6 2026-05-11: Sandbox magic values extended (Changed)</h3>
+<p>Amounts ending in 21, 37, 66 and 99 force outcomes, a bank account ending 9999 forces a return, and a personal-data guard rejects values that look like a real PAN. Sandbox only. Guide: ENG-GDL-006 version 1.5.</p>
+<h3>2.7 2026-04-27: Payment-creation limit restored to 100 per minute (Changed)</h3>
+<p>This <strong>reverses entry 2.12</strong>: <code>createPayment</code> is again limited to <strong>100 requests per 60 seconds</strong> per client, after a reduction to 60 broke batch payroll runs. Not breaking, since the limit rises.</p>
+<h3>2.8 2026-04-01: Customer authentication required on individual Accounts (Changed, regulatory)</h3>
+<p>A payment from an Account of an individual Customer must carry <code>authentication_id</code>, the identifier of a completed authentication with two distinct factors, one created dynamically. Without it <code>createPayment</code> returns <code>403 authentication_required</code>. Breaking for clients that pay from individual Accounts. Driver: the RBI authentication Directions (RBI/2025-26/79), in force from 1 April 2026. Announced on 2026-02-02, 58 days earlier, under the regulation exception of ENG-POL-007. Accounts of business partners are not affected.</p>
+<h3>2.9 2026-03-02: Idempotency-Key must be a quoted string (Changed)</h3>
+<p>An unquoted <code>Idempotency-Key</code> value now returns <code>400 invalid_request</code>. Announced on 2025-12-02, 90 days earlier (entry 3.1). Breaking for clients that sent bare keys. Action: send <code>&quot;&lt;uuid&gt;&quot;</code> with the quotes. Guide: ENG-GDL-004 version 1.2.</p>
+<h3>2.10 2026-03-02: Access tokens shortened and payments:write bound (Security, Changed)</h3>
+<p>Access tokens now live 10 minutes instead of 15. Tokens with <code>payments:write</code> or <code>kyc:pii</code> must be sender-constrained (mutual TLS or DPoP). PKCE <code>plain</code> is no longer accepted. Announced on 2025-12-02 (entry 3.1). Breaking for clients that cache tokens beyond <code>expires_in</code> or use <code>plain</code>. Guide: ENG-GDL-002 version 2.0.</p>
+<h3>2.11 2026-02-23: Two payment events added (Added)</h3>
+<p><code>payment.credit_delayed</code> and <code>payment.reversed</code> webhooks are sent when a UPI or IMPS payment is debited but not yet credited, or is reversed. Not breaking: subscribe to receive them.</p>
+<h3>2.12 2026-01-12: Payment-creation limit reduced to 60 per minute (Changed)</h3>
+<p><code>createPayment</code> is limited to 60 requests per 60 seconds per client after abusive bursts on shared infrastructure. <strong>Reversed by entry 2.7.</strong> It was not announced in advance, which Kosha treats as a breach of the notice rule in ENG-POL-007 section 3.2, because a limit change to the detriment of clients is breaking.</p>
+<h2>3 2025</h2>
+<h3>3.1 2025-12-02: Deprecations announced for 2026-03-02 (Deprecated)</h3>
+<p>Announced: unquoted <code>Idempotency-Key</code> values, 15-minute access tokens, unbound <code>payments:write</code> tokens and PKCE <code>plain</code>. Sunset: <strong>2026-03-02</strong>. See entries 2.9 and 2.10.</p>
+<h3>3.2 2025-11-10: Payments list and filters (Added)</h3>
+<p><code>GET /v1/payments</code> accepts <code>status</code>, <code>source_account_id</code>, <code>created_from</code> and <code>created_to</code>. Not breaking.</p>
+<h3>3.3 2025-10-01: Account fields renamed (Changed)</h3>
+<p>The balance field <code>ledger_bal</code> is renamed <code>ledger_balance_paise</code>; both are returned for 90 days and <code>ledger_bal</code> is removed on <strong>2025-12-30</strong>. Breaking on that date.</p>
+<h3>3.4 2025-09-30: KYC resource generally available (Added)</h3>
+<p>V-CIP sessions and KYC status leave beta. Not breaking.</p>
+<h3>3.5 2025-09-30: getPaymentStatusLegacy deprecated (Deprecated)</h3>
+<p><code>GET /v1/payments/{transaction_id}/status</code> is deprecated, with <code>Deprecation: @1759190400</code> and a sunset of <strong>2026-09-30</strong>, which is 12 months. The sunset was later extended (entry 2.4).</p>
+<h3>3.6 2025-09-08: Versioning and deprecation policy 1.1 (Changed)</h3>
+<p>ENG-POL-007 version 1.1 adds the 90-day field notice, extended support and the preview category.</p>
+<h3>3.7 2025-07-31: Password grant removed (Removed, Security)</h3>
+<p>The password grant returns <code>unsupported_grant_type</code>. It was deprecated on 2025-01-20 (entry 3.12). Breaking for clients that still used it.</p>
+<h3>3.8 2025-06-02: Webhooks generally available (Added)</h3>
+<p>Endpoints, <code>webhook-id</code>, <code>webhook-timestamp</code> and <code>webhook-signature</code> headers, <code>v1a</code> signatures and the events <code>payment.succeeded</code>, <code>payment.failed</code> and <code>kyc.status_changed</code>. Guide: ENG-GDL-003 version 1.0.</p>
+<h3>3.9 2025-05-19: V-CIP sessions (beta) and replay header (Added)</h3>
+<p><code>POST /v1/kyc/vcip-sessions</code> is available in beta, and replayed responses carry <code>Idempotency-Replayed: true</code>.</p>
+<h3>3.10 2025-04-14: Daily quotas and problem details (Changed)</h3>
+<p>Daily quotas are added to every limit class. Errors use RFC 9457 <code>application/problem+json</code> with <code>code</code> and <code>request_id</code>. Breaking for clients that parsed the earlier error shape; announced 90 days earlier.</p>
+<h3>3.11 2025-03-31: Deprecation header adopted (Added)</h3>
+<p>Kosha sends <code>Deprecation</code> (RFC 9745, published in March 2025) beside <code>Sunset</code> (RFC 8594) on retiring operations.</p>
+<h3>3.12 2025-01-20: OAuth security baseline (Security, Deprecated)</h3>
+<p>Following RFC 9700 (January 2025): the implicit grant is refused, the password grant is deprecated with a sunset of 2025-07-31, and PKCE S256 is required for public clients.</p>
+<h2>4 2024</h2>
+<h3>4.1 2024-11-04: Idempotency-Key required on payments (Changed)</h3>
+<p><code>Idempotency-Key</code> becomes mandatory on <code>POST /v1/payments</code>; a missing key returns <code>400</code>. Breaking for clients that omitted it. Announced 90 days earlier. Guide: ENG-GDL-004 version 1.0.</p>
+<h3>4.2 2024-09-16: NEFT payouts (Added)</h3>
+<p><code>neft</code> is accepted as a rail on <code>POST /v1/payments</code>. Not breaking.</p>
+<h3>4.3 2024-06-10: Account Transactions (Added)</h3>
+<p><code>GET /v1/accounts/{account_id}/transactions</code> is added.</p>
+<h3>4.4 2024-03-18: Public API v1 (Added)</h3>
+<p>Accounts (list, get, balance), payments over UPI and IMPS, and the OAuth 2 client credentials grant.</p>
+<h2>5 Worked examples and edge cases</h2>
+<h3>5.1 An entry that reverses an earlier one</h3>
+<p>A partner reads entry 2.12 (60 per minute) and builds a throttle for 60. Entry 2.7 restores 100 per minute on 2026-04-27. The correct current limit is 100 per minute; the earlier entry is kept, not edited, and the later entry names it.</p>
+<h3>5.2 A deprecation whose sunset was extended</h3>
+<p>The legacy status operation was deprecated on 2025-09-30 with a sunset of 2026-09-30 (entry 3.5). Entry 2.4 moves the sunset to 2027-03-31. A partner that planned to migrate by September 2026 now has until 31 March 2027. The <code>Deprecation</code> header still reads <code>@1759190400</code>; only <code>Sunset</code> changed. After 2027-03-31 the operation returns <code>410 Gone</code>.</p>
+<h3>5.3 A correction that changes no behaviour</h3>
+<p>Entry 2.2 corrected guidance, not the service. A receiver that had followed the 72-hour advice should extend its dedupe store to at least 80 hours, but nothing in Kosha's behaviour changed on 2026-11-23.</p>
+<h3>5.4 Two entries on the same date</h3>
+<p>Several dates, such as 2025-09-30, 2026-03-02 and 2026-11-23, have two entries. They are listed separately because they have different drivers and different breaking status, and where no time is given the change took effect at 00:00 UTC.</p>
+<h2>6 Related documents</h2>
+<ul>
+<li>ENG-API-001 is the API reference.</li>
+<li>ENG-POL-007 explains notice periods, breaking changes and sunsets.</li>
+<li>ENG-GDL-002, ENG-GDL-003, ENG-GDL-004, ENG-GDL-005 and ENG-GDL-006 are the guides these entries refer to.</li>
+</ul>
+</main>
+</body>
+</html>
