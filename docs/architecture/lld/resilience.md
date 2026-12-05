@@ -98,7 +98,7 @@ stateDiagram-v2
 | Aspect | Design |
 |---|---|
 | Window | Count-based sliding window of the last N outcomes. Only a full window is judged (minimum calls = N), so a quiet instance does not trip on its first few failures |
-| What counts | The caller classifies each exception (`is_failure`); an error that is not a failure, such as a `4xx`, is recorded as a healthy answer. The policy places retries inside the breaker, so one logical call is one outcome however many attempts it took |
+| What counts | The caller classifies each exception (`is_failure`); an error that is not a failure, such as a `4xx`, is recorded as a healthy answer. The policy places retries inside the breaker, so one logical call is one outcome however many attempts it took. A `DeadlineExceeded` raised inside the call (the caller's budget ran out before the dependency could answer) is no outcome at all: it is not recorded, and a probe slot it took is given back |
 | Counted as failure | Timeouts, connection errors, `5xx`; not `4xx` |
 | Half-open | Admits a limited number of probe calls (3); other calls fail fast. All three must succeed to close it (a fresh window follows); one failure reopens it for a full open duration. Every outcome carries the epoch of the state it was admitted in, so a slow probe that answers after the breaker moved on is ignored |
 | State scope | In memory, per Lambda execution environment |
