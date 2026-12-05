@@ -127,7 +127,7 @@ Layer 3 is keyed on the verified identity, never on a claim the gateway has not 
 
 | Weight | Tools | Why |
 |---|---|---|
-| 1 | `get_customer_profile`, `get_kyc_status`, `list_kyc_documents`, `get_account_summary`, `get_transaction`, `get_aml_alert`, `get_document`, `get_service_health` | One indexed lookup |
+| 1 | `get_customer_profile`, `get_kyc_status`, `list_kyc_documents`, `list_accounts`, `get_account_summary`, `get_transaction`, `get_aml_alert`, `get_document`, `get_service_health` | One indexed lookup |
 | 2 | `search_customers`, `search_transactions`, `get_spending_insights`, `list_aml_alerts` | Scans a range or aggregates |
 | 3 | `search_knowledge_base`, `screen_entity` | Paid or rate-limited downstream (OpenAI, the screening vendor) |
 | 5 | `raise_dispute`, `flag_transaction_for_review` | Writes: a confused agent should hit the wall after a dozen, not a thousand |

@@ -39,6 +39,7 @@ TOOLS_EACH_NAMES = {
         "get_kyc_status",
         "list_aml_alerts",
         "get_aml_alert",
+        "list_accounts",
         "search_transactions",
         "get_spending_insights",
         "search_knowledge_base",
@@ -189,3 +190,11 @@ async def test_a_verified_caller_without_a_role_is_refused() -> None:
     token = access_token(role=None)
 
     assert await refusal("dispute_triage", {"txn_id": TXN_ID}, token) == "forbidden"
+
+
+async def test_no_prompt_says_that_a_tool_for_finding_accounts_is_missing() -> None:
+    token = access_token(Role.ANALYST)
+
+    for name, arguments in PROMPTS.items():
+        text = await render(name, arguments, token)
+        assert "no tool lists" not in text.lower(), name

@@ -173,6 +173,7 @@ Encoding: `base64url(json(payload)) + "." + base64url(sig)`. Verification failur
 | `get_customer_profile` | `customers:read` | masked unless `kyc:pii` | |
 | `get_kyc_status` | `kyc:read` | masked | PAN and Aadhaar masked to the last 4; the full PAN only when a `kyc:pii` holder passes `reveal_pan: true`, which calls core-api's audited `/kyc/pan` |
 | `list_kyc_documents` | `kyc:read` | no | Metadata only, never document bytes |
+| `list_accounts` | `transactions:read` | account number masked | A Customer's Accounts, oldest first, closed included, with balances; the way to an `account_id` |
 | `get_account_summary` | `transactions:read` | account number always masked; own VPAs masked | Balances with `*_display` strings |
 | `search_transactions` | `transactions:read` | counterparty masked | Signed cursor bound to the filters and the caller; `amount_display` beside `amount_paise` |
 | `get_transaction` | `transactions:read` | counterparty masked; device and location withheld | Includes status history |

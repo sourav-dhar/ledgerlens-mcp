@@ -12,6 +12,7 @@ TOOL_WEIGHTS: Mapping[str, int] = MappingProxyType(
         "get_customer_profile": 1,
         "get_kyc_status": 1,
         "list_kyc_documents": 1,
+        "list_accounts": 1,
         "get_account_summary": 1,
         "get_transaction": 1,
         "get_aml_alert": 1,

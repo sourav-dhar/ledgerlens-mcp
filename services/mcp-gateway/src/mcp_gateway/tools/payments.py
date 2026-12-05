@@ -1,5 +1,5 @@
-"""Payments tools: `get_account_summary`, `search_transactions`, `get_transaction` and
-`get_spending_insights` (LLD §6).
+"""Payments tools: `list_accounts`, `get_account_summary`, `search_transactions`,
+`get_transaction` and `get_spending_insights` (LLD §6).
 
 Money stays integer paise end to end; each amount has a ``*_display`` string beside it for
 people. The account number is never revealed, a counterparty's VPA needs aml:read, the
@@ -32,7 +32,7 @@ from kosha_domain.vocabulary import (
 from mcp_gateway.errors import InvalidArgumentError
 from mcp_gateway.masking import AML_ONLY, AccountNumber, CounterpartyVpa, OwnVpa
 from mcp_gateway.runtime import core_api, cursors, masked_view, principal
-from mcp_gateway.tools.common import READ_ONLY, AccountId, TransactionId, View
+from mcp_gateway.tools.common import READ_ONLY, AccountId, CustomerId, TransactionId, View
 
 MAX_WINDOW = timedelta(days=366)
 
@@ -95,6 +95,37 @@ class AccountSummary(View):
     @property
     def available_balance_display(self) -> str:
         return format_inr(self.available_balance_paise)
+
+
+class AccountEntry(View):
+    """One of a Customer's Accounts: enough to tell them apart and pick one to open."""
+
+    account_id: str
+    account_number: AccountNumber
+    ifsc: str
+    product_code: ProductCode
+    status: AccountStatus
+    opened_at: datetime
+    closed_at: datetime | None
+    ledger_balance_paise: int
+    available_balance_paise: int
+    """Ledger balance less holds: what the Customer can spend now."""
+    last_txn_at: datetime | None
+
+    @computed_field
+    @property
+    def ledger_balance_display(self) -> str:
+        return format_inr(self.ledger_balance_paise)
+
+    @computed_field
+    @property
+    def available_balance_display(self) -> str:
+        return format_inr(self.available_balance_paise)
+
+
+class AccountList(View):
+    accounts: list[AccountEntry]
+    """Oldest first, closed Accounts included."""
 
 
 class Transaction(View):
@@ -206,6 +237,19 @@ class SpendingInsights(View):
     account_id: str
     months: list[MonthlySpend]
     """Oldest first, ending with the current month; quiet months are zeros."""
+
+
+async def list_accounts(ctx: Context, customer_id: CustomerId) -> AccountList:
+    """A Customer's Accounts, oldest first, closed ones included, with their balances.
+
+    Account numbers are masked to their last four digits. Pass an account_id to
+    get_account_summary for its cards and VPAs, or to search_transactions for its activity.
+    """
+    caller = await principal(ctx)
+    found = await core_api(ctx).get(
+        caller.signed_as(), f"/v1/customers/{customer_id}/accounts", AccountList
+    )
+    return await masked_view(ctx, found, caller.scopes)
 
 
 async def get_account_summary(ctx: Context, account_id: AccountId) -> AccountSummary:
@@ -340,6 +384,7 @@ async def get_spending_insights(
 
 
 def register(mcp: FastMCP) -> None:
+    mcp.tool(list_accounts, title="A Customer's Accounts", annotations=READ_ONLY)
     mcp.tool(get_account_summary, title="Account summary", annotations=READ_ONLY)
     mcp.tool(search_transactions, title="Search transactions", annotations=READ_ONLY)
     mcp.tool(get_transaction, title="Transaction detail", annotations=READ_ONLY)

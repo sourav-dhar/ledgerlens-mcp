@@ -2488,6 +2488,139 @@
     },
     "title": "Transaction detail"
   },
+  "list_accounts": {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "A Customer's Accounts, oldest first, closed ones included, with their balances.\n\nAccount numbers are masked to their last four digits. Pass an account_id to\nget_account_summary for its cards and VPAs, or to search_transactions for its activity.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "customer_id": {
+          "description": "A Customer ID: `cus_` followed by a ULID.",
+          "pattern": "^cus_[0-7][0-9A-HJKMNP-TV-Z]{25}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "customer_id"
+      ],
+      "type": "object"
+    },
+    "name": "list_accounts",
+    "outputSchema": {
+      "properties": {
+        "accounts": {
+          "items": {
+            "description": "One of a Customer's Accounts: enough to tell them apart and pick one to open.",
+            "properties": {
+              "account_id": {
+                "type": "string"
+              },
+              "account_number": {
+                "type": "string"
+              },
+              "available_balance_display": {
+                "readOnly": true,
+                "type": "string"
+              },
+              "available_balance_paise": {
+                "type": "integer"
+              },
+              "closed_at": {
+                "anyOf": [
+                  {
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "ifsc": {
+                "type": "string"
+              },
+              "last_txn_at": {
+                "anyOf": [
+                  {
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "ledger_balance_display": {
+                "readOnly": true,
+                "type": "string"
+              },
+              "ledger_balance_paise": {
+                "type": "integer"
+              },
+              "opened_at": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "product_code": {
+                "description": "The deposit product an Account is opened under.",
+                "enum": [
+                  "savings_regular",
+                  "savings_salary",
+                  "current",
+                  "fixed_deposit",
+                  "recurring_deposit"
+                ],
+                "type": "string"
+              },
+              "status": {
+                "enum": [
+                  "pending_activation",
+                  "active",
+                  "kyc_pending",
+                  "dormant",
+                  "inoperative",
+                  "debit_freeze",
+                  "credit_freeze",
+                  "total_freeze",
+                  "lien_marked",
+                  "on_hold",
+                  "pending_closure",
+                  "closed"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "account_id",
+              "account_number",
+              "ifsc",
+              "product_code",
+              "status",
+              "opened_at",
+              "closed_at",
+              "ledger_balance_paise",
+              "available_balance_paise",
+              "last_txn_at",
+              "ledger_balance_display",
+              "available_balance_display"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "accounts"
+      ],
+      "type": "object"
+    },
+    "title": "A Customer's Accounts"
+  },
   "list_aml_alerts": {
     "annotations": {
       "destructiveHint": false,
