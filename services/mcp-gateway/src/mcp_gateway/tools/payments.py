@@ -30,8 +30,8 @@ from kosha_domain.vocabulary import (
     VpaStatus,
 )
 from mcp_gateway.errors import InvalidArgumentError
-from mcp_gateway.masking import AML_ONLY, AccountNumber, CounterpartyVpa, OwnVpa, mask
-from mcp_gateway.runtime import core_api, cursors, principal
+from mcp_gateway.masking import AML_ONLY, AccountNumber, CounterpartyVpa, OwnVpa
+from mcp_gateway.runtime import core_api, cursors, masked_view, principal
 from mcp_gateway.tools.common import READ_ONLY, AccountId, TransactionId, View
 
 MAX_WINDOW = timedelta(days=366)
@@ -214,7 +214,7 @@ async def get_account_summary(ctx: Context, account_id: AccountId) -> AccountSum
     summary = await core_api(ctx).get(
         caller.signed_as(), f"/v1/accounts/{account_id}", AccountSummary
     )
-    return mask(summary, caller.scopes)
+    return await masked_view(ctx, summary, caller.scopes)
 
 
 def _check(
@@ -306,7 +306,9 @@ async def search_transactions(
             sub=caller.sub,
         )
     )
-    return mask(TransactionSearch(items=page.items, next_cursor=next_cursor), caller.scopes)
+    return await masked_view(
+        ctx, TransactionSearch(items=page.items, next_cursor=next_cursor), caller.scopes
+    )
 
 
 async def get_transaction(ctx: Context, txn_id: TransactionId) -> TransactionDetail:
@@ -319,7 +321,7 @@ async def get_transaction(ctx: Context, txn_id: TransactionId) -> TransactionDet
     detail = await core_api(ctx).get(
         caller.signed_as(), f"/v1/transactions/{txn_id}", TransactionDetail
     )
-    return mask(detail, caller.scopes)
+    return await masked_view(ctx, detail, caller.scopes)
 
 
 async def get_spending_insights(

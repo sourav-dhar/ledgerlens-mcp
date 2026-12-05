@@ -14,12 +14,14 @@ import re
 import types
 import typing
 from collections.abc import Iterator
+from pathlib import Path
 
 import pytest
 from fastmcp.tools import FunctionTool, Tool
 from gateway_harness import FakeCoreApi, access_token, gateway
 from pydantic import BaseModel
 
+import mcp_gateway
 from mcp_gateway.masking import AccountNumber, Mobile, masked_fields
 
 pytestmark = pytest.mark.anyio
@@ -115,3 +117,15 @@ async def test_every_tool_output_masks_the_fields_that_look_like_personal_data()
     }
 
     assert missing == {}, f"personal data without a masking rule: {missing}"
+
+
+def test_tools_and_resources_mask_through_masked_view_so_the_audit_cannot_miss_a_reveal() -> None:
+    """A tool that called `mask()` itself would show a Role personal data without saying so."""
+    package = Path(mcp_gateway.__file__).parent
+    offenders = [
+        str(path.relative_to(package))
+        for path in [*(package / "tools").glob("*.py"), package / "resources.py"]
+        if re.search(r"(?<![\w.])mask\(", path.read_text(encoding="utf-8"))
+    ]
+
+    assert offenders == [], f"call masked_view(ctx, view, scopes) instead of mask(): {offenders}"

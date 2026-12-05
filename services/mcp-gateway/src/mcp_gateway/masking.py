@@ -136,3 +136,30 @@ def mask[M: BaseModel](model: M, scopes: Collection[Scope]) -> M:
         else:
             updates[name] = _nested(value, scopes)
     return model.model_copy(update=updates)
+
+
+def reveals_anything(model: BaseModel, scopes: Collection[Scope]) -> bool:
+    """Whether ``model`` shows a caller with ``scopes`` any value masking would have hidden.
+
+    True when a rule that these scopes lift guards a value that is there, in the model or any
+    model nested in it. It is what an audit record means by personal data returned unmasked.
+    """
+    rules = masked_fields(type(model))
+    for name in type(model).model_fields:
+        value = getattr(model, name)
+        if name in rules:
+            if value is not None and rules[name].reveals_to(scopes):
+                return True
+        elif _nested_reveals(value, scopes):
+            return True
+    return False
+
+
+def _nested_reveals(value: Any, scopes: Collection[Scope]) -> bool:
+    match value:
+        case BaseModel():
+            return reveals_anything(value, scopes)
+        case list():
+            return any(_nested_reveals(item, scopes) for item in cast("list[Any]", value))
+        case _:
+            return False

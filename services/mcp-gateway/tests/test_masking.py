@@ -24,6 +24,7 @@ from mcp_gateway.masking import (
     Pan,
     mask,
     masked_fields,
+    reveals_anything,
 )
 
 NONE: frozenset[Scope] = frozenset()
@@ -236,3 +237,40 @@ def test_numbers_reveal_at_most_their_last_four_digits(number: str) -> None:
         assert shown is not None
         assert shown.endswith(number[-4:])
         assert sum(c.isdigit() for c in shown) <= 4
+
+
+# --- Does a view show this caller anything masking would have hidden?
+
+
+def test_nothing_is_revealed_to_a_caller_with_no_scope() -> None:
+    assert not reveals_anything(HOLDER, NONE)
+
+
+def test_kyc_pii_reveals_through_a_nested_list() -> None:
+    assert reveals_anything(HOLDER, frozenset({Scope.KYC_PII}))
+
+
+def test_aml_read_reveals_a_counterparty_vpa_that_is_there() -> None:
+    assert reveals_anything(HOLDER, frozenset({Scope.AML_READ}))
+    assert not reveals_anything(
+        HOLDER.model_copy(update={"counterparty_vpa": None}), frozenset({Scope.AML_READ})
+    )
+
+
+def test_a_field_that_is_never_revealed_does_not_count_however_many_scopes_are_held() -> None:
+    only_what_is_never_shown = Holder(
+        account_number="77310000004321",
+        pan=None,
+        aadhaar="1234",
+        counterparty_vpa=None,
+        contacts=[],
+    )
+
+    assert not reveals_anything(only_what_is_never_shown, frozenset(Scope))
+
+
+@given(holder=holders, scopes=st.frozensets(st.sampled_from(Scope)))
+def test_a_view_reveals_exactly_what_masking_with_these_scopes_changes(
+    holder: Holder, scopes: frozenset[Scope]
+) -> None:
+    assert reveals_anything(holder, scopes) == (mask(holder, scopes) != mask(holder, NONE))

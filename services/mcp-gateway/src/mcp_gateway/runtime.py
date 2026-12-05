@@ -5,7 +5,7 @@ the `Authorize` middleware resolves the principal once per call. Tools read both
 the typed accessors here, so a missing piece is a clear error rather than a `KeyError`.
 """
 
-from collections.abc import AsyncGenerator, Callable
+from collections.abc import AsyncGenerator, Callable, Collection
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import dataclass
 from typing import Any
@@ -13,11 +13,14 @@ from typing import Any
 import httpx
 from fastmcp import FastMCP
 from fastmcp.server.context import Context
+from pydantic import BaseModel
 
 from mcp_gateway.auth.principal import Principal
+from mcp_gateway.auth.scopes import Scope
 from mcp_gateway.clients.core_api import CORE_API, CoreApi
 from mcp_gateway.cursors import Cursors
 from mcp_gateway.errors import DependencyUnavailableError, InternalError
+from mcp_gateway.masking import mask, reveals_anything
 from mcp_gateway.settings import Settings, split_keys
 
 RUNTIME = "runtime"
@@ -114,3 +117,15 @@ async def note_pii_unmasked(ctx: Context) -> None:
     trail = await ctx.get_state(TRAIL)
     if isinstance(trail, Trail):
         trail.pii_unmasked = True
+
+
+async def masked_view[M: BaseModel](ctx: Context, view: M, scopes: Collection[Scope]) -> M:
+    """``view`` as a caller with ``scopes`` may see it.
+
+    If that shows personal data a masked view would hide, the call's audit record says so
+    (``pii_unmasked``). Every tool and resource masks through here, so the record cannot
+    forget what a Role's scopes let it see.
+    """
+    if reveals_anything(view, scopes):
+        await note_pii_unmasked(ctx)
+    return mask(view, scopes)
