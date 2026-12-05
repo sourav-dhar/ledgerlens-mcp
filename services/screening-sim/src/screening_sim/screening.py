@@ -7,16 +7,19 @@ from typing import Annotated, Any, Final
 
 import anyio
 from fastapi import APIRouter, Request
-from pydantic import BaseModel, ConfigDict, StringConstraints
+from pydantic import AwareDatetime, BaseModel, ConfigDict, StringConstraints
 
 from screening_sim.chaos import ChaosState
-from screening_sim.errors import InvalidArgumentError, UnavailableError
+from screening_sim.errors import ErrorResponse, InvalidArgumentError, UnavailableError
 from screening_sim.matching import Decision, Match, decide, find_matches, normalise
 
 HANG_SECONDS: Final = 3600
 _ERRORS: dict[int | str, dict[str, Any]] = {
-    400: {"description": "Invalid argument"},
-    503: {"description": "The vendor is unavailable (chaos); retry shortly"},
+    400: {"model": ErrorResponse, "description": "Invalid argument"},
+    503: {
+        "model": ErrorResponse,
+        "description": "The vendor is unavailable (chaos); retry shortly",
+    },
 }
 
 
@@ -48,10 +51,10 @@ class ScreenRequest(BaseModel):
 
 
 class ScreenResponse(BaseModel):
-    vendor_ref: str
+    vendor_ref: Annotated[str, StringConstraints(pattern=r"^VND-[0-9a-f]{10}$")]
     decision: Decision
     matches: list[Match]
-    screened_at: datetime
+    screened_at: AwareDatetime
 
 
 def build_router(

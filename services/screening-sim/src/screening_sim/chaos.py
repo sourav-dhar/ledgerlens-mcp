@@ -8,6 +8,8 @@ from typing import Final
 from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field
 
+from screening_sim.errors import ErrorResponse
+
 # A minute is longer than any caller waits; `hang` is the knob for forever.
 MAX_LATENCY_MS: Final = 60_000
 
@@ -37,7 +39,7 @@ def build_admin_router(state: ChaosState) -> APIRouter:
     @router.put(
         "/chaos",
         summary="Set the chaos knobs (unset knobs return to their defaults)",
-        responses={400: {"description": "Invalid argument"}},
+        responses={400: {"model": ErrorResponse, "description": "Invalid argument"}},
     )
     async def put_chaos(knobs: ChaosKnobs) -> ChaosKnobs:
         state.knobs = knobs
