@@ -1,22 +1,28 @@
-"""Risk tools: `list_aml_alerts` and `get_aml_alert` (LLD §6).
+"""Risk tools: `list_aml_alerts`, `get_aml_alert` and `screen_entity` (LLD §6).
 
-Both need aml:read, which only investigating Roles hold. The queue is worked soonest SLA
-first and pages through signed cursors over ``(sla_due_at, alert_id)``. An alert's evidence
-uses the payments `Transaction` view, so it carries the same masking rules and display
-amounts as a transaction search.
+The two alert tools need aml:read, which only investigating Roles hold. The queue is worked
+soonest SLA first and pages through signed cursors over ``(sla_due_at, alert_id)``. An
+alert's evidence uses the payments `Transaction` view, so it carries the same masking rules
+and display amounts as a transaction search.
+
+`screen_entity` asks the screening vendor, behind its own breaker, bulkhead and outbound
+quota. When the vendor cannot be asked now the answer is `status: "deferred"` with a reason
+and when to retry: a normal result, never an error, and nothing is recorded for later.
 """
 
 from collections.abc import Mapping
 from datetime import datetime
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastmcp import FastMCP
 from fastmcp.server.context import Context
-from pydantic import Field
+from mcp.types import ToolAnnotations
+from pydantic import Field, StringConstraints
 
 from kosha_domain.lifecycles import AmlAlertStatus
-from kosha_domain.vocabulary import Severity, Typology
-from mcp_gateway.runtime import core_api, cursors, masked_view, principal
+from kosha_domain.vocabulary import ListSource, ScreeningDecision, Severity, Typology
+from mcp_gateway.clients.screening import DeferralReason, Deferred
+from mcp_gateway.runtime import core_api, cursors, masked_view, principal, screening
 from mcp_gateway.tools.common import READ_ONLY, AlertId, CustomerId, View
 from mcp_gateway.tools.payments import Transaction
 
@@ -135,6 +141,75 @@ async def get_aml_alert(ctx: Context, alert_id: AlertId) -> AmlAlert:
     return await masked_view(ctx, alert, caller.scopes)
 
 
+class ScreeningMatch(View):
+    list_source: ListSource
+    matched_name: str
+    match_score: float
+    """How close the vendor judges the match, 0 to 1."""
+
+
+class Screening(View):
+    status: Literal["completed", "deferred"]
+    """``completed``: the vendor answered. ``deferred``: it could not be asked now, nothing
+    was screened and nothing was recorded; ask again after ``retry_after_s``."""
+    decision: ScreeningDecision | None = None
+    """Set when completed. ``potential_match`` and ``true_match`` need a human's review."""
+    matches: list[ScreeningMatch] = Field(default_factory=list[ScreeningMatch])
+    """Set when completed: the watch-list entries the name matched, if any."""
+    vendor_ref: str | None = None
+    screened_at: datetime | None = None
+    retry_after_s: float | None = None
+    """Set when deferred: how long to wait before asking again."""
+    reason: DeferralReason | None = None
+    """Set when deferred: ``vendor_unavailable`` (it failed or timed out), ``circuit_open``
+    (it has been failing, so it is not being asked), ``rate_limited`` (the gateway's own
+    quota toward it is used up) or ``busy`` (too many screenings are in flight)."""
+
+
+SCREENING = ToolAnnotations(
+    read_only_hint=True,
+    destructive_hint=False,
+    idempotent_hint=True,
+    open_world_hint=True,
+)
+
+
+async def screen_entity(
+    ctx: Context,
+    name: Annotated[
+        str,
+        StringConstraints(strip_whitespace=True, min_length=1, max_length=200),
+        Field(description="The name of a person or company, 1 to 200 characters."),
+    ],
+) -> Screening:
+    """Screen a name against the sanctions and politically-exposed-person watch lists.
+
+    This asks an outside screening vendor, which can be slow or down. If the result has
+    `status: "deferred"`, nothing was screened and nothing was recorded: wait
+    `retry_after_s` seconds and call again, and do not treat the name as cleared. A
+    `completed` result carries the `decision` (`clear`, `potential_match` or `true_match`)
+    and each match with its list and score.
+    """
+    caller = await principal(ctx)
+    answer = await screening(ctx).screen(name)
+    if isinstance(answer, Deferred):
+        view = Screening(
+            status="deferred", reason=answer.reason, retry_after_s=answer.retry_after_s
+        )
+    else:
+        view = Screening(
+            status="completed",
+            decision=answer.decision,
+            matches=[
+                ScreeningMatch.model_validate(m, from_attributes=True) for m in answer.matches
+            ],
+            vendor_ref=answer.vendor_ref,
+            screened_at=answer.screened_at,
+        )
+    return await masked_view(ctx, view, caller.scopes)
+
+
 def register(mcp: FastMCP) -> None:
     mcp.tool(list_aml_alerts, title="AML alert queue", annotations=READ_ONLY)
     mcp.tool(get_aml_alert, title="AML alert", annotations=READ_ONLY)
+    mcp.tool(screen_entity, title="Screen a name", annotations=SCREENING)

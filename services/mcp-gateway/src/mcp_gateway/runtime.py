@@ -5,6 +5,7 @@ the `Authorize` middleware resolves the principal once per call. Tools read both
 the typed accessors here, so a missing piece is a clear error rather than a `KeyError`.
 """
 
+import time
 from collections.abc import AsyncGenerator, Awaitable, Callable, Collection
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import dataclass
@@ -21,12 +22,13 @@ from mcp_gateway.auth.scopes import Scope
 from mcp_gateway.breaker_override import DynamoDbOverride
 from mcp_gateway.chaos import ChaosTransport, Effects, Target
 from mcp_gateway.clients.core_api import CORE_API, CoreApi
+from mcp_gateway.clients.screening import SCREENING_SIM, OutboundLimiter, ScreeningVendor
 from mcp_gateway.cursors import Cursors
 from mcp_gateway.errors import DependencyUnavailableError, InternalError
 from mcp_gateway.health import Dependency, InstanceHealth
 from mcp_gateway.masking import mask, reveals_anything
 from mcp_gateway.ratelimit.dynamodb import DYNAMODB_CONFIG
-from mcp_gateway.resilience import core_api_policies
+from mcp_gateway.resilience import core_api_policies, screening_policy
 from mcp_gateway.settings import Settings, split_keys
 
 RUNTIME = "runtime"
@@ -50,6 +52,8 @@ class Runtime:
     """``None`` until cursor keys are configured."""
     health: InstanceHealth | None = None
     """What `get_service_health` reports; filled in as the instance starts."""
+    screening: ScreeningVendor | None = None
+    """The screening vendor's client; ``None`` only in a hand-built runtime."""
 
 
 def _dynamodb_override(settings: Settings) -> DynamoDbOverride | None:
@@ -64,6 +68,7 @@ def _dynamodb_override(settings: Settings) -> DynamoDbOverride | None:
 def _runtime(
     settings: Settings,
     http: httpx.AsyncClient,
+    vendor_http: httpx.AsyncClient,
     health: InstanceHealth,
     override: Callable[[], Awaitable[bool]] | None,
 ) -> Runtime:
@@ -83,8 +88,20 @@ def _runtime(
         breaker=policies.breaker,
         latency_ms=(lambda: None) if client is None else client.latency_ms,
     )
+    screening = ScreeningVendor(
+        vendor_http,
+        policy=screening_policy(settings),
+        limiter=OutboundLimiter(
+            settings.screening_rate_per_s, settings.screening_burst, clock=time.monotonic
+        ),
+        circuit_retry_after_s=settings.screening_breaker_open_for_s,
+    )
+    health.dependencies[SCREENING_SIM] = Dependency(
+        breaker=screening.breaker, latency_ms=screening.latency_ms
+    )
     return Runtime(
         core_api=client,
+        screening=screening,
         cursors=None
         if cursor_keys is None
         else Cursors([k.encode() for k in split_keys(cursor_keys.get_secret_value())]),
@@ -95,28 +112,46 @@ def _runtime(
 def lifespan(
     settings: Settings,
     health: InstanceHealth,
+    *,
     transport: httpx.AsyncBaseTransport | None = None,
     breaker_override: Callable[[], Awaitable[bool]] | None = None,
     chaos_effects: Effects | None = None,
+    screening_transport: httpx.AsyncBaseTransport | None = None,
 ) -> Callable[[FastMCP[Any]], AbstractAsyncContextManager[dict[str, Any]]]:
-    """Open the instance's client to core-api for as long as the server runs."""
+    """Open the instance's clients to core-api and the screening vendor while the server runs."""
 
     @asynccontextmanager
     async def run(_: FastMCP[Any]) -> AsyncGenerator[dict[str, Any]]:
         timeout = httpx.Timeout(
             settings.core_api_timeout_s, connect=settings.core_api_connect_timeout_s
         )
+        vendor_timeout = httpx.Timeout(
+            settings.screening_timeout_s, connect=settings.screening_connect_timeout_s
+        )
         wire = transport
+        vendor_wire = screening_transport
         if settings.chaos_enabled:
             wire = ChaosTransport(
                 transport or httpx.AsyncHTTPTransport(),
                 target=Target.CORE_API,
                 effects=chaos_effects,
             )
-        async with httpx.AsyncClient(
-            base_url=settings.core_api_url, transport=wire, timeout=timeout
-        ) as http:
-            yield {RUNTIME: _runtime(settings, http, health, breaker_override)}
+            vendor_wire = ChaosTransport(
+                screening_transport or httpx.AsyncHTTPTransport(),
+                target=Target.SCREENING_SIM,
+                effects=chaos_effects,
+            )
+        async with (
+            httpx.AsyncClient(
+                base_url=settings.core_api_url, transport=wire, timeout=timeout
+            ) as http,
+            httpx.AsyncClient(
+                base_url=settings.screening_sim_url,
+                transport=vendor_wire,
+                timeout=vendor_timeout,
+            ) as vendor_http,
+        ):
+            yield {RUNTIME: _runtime(settings, http, vendor_http, health, breaker_override)}
 
     return run
 
@@ -142,6 +177,14 @@ def core_api(ctx: Context) -> CoreApi:
     if client is None:
         msg = "core-api is not configured on this gateway"
         raise DependencyUnavailableError(msg, dependency=CORE_API)
+    return client
+
+
+def screening(ctx: Context) -> ScreeningVendor:
+    client = _the_runtime(ctx).screening
+    if client is None:
+        msg = "the screening vendor is not configured on this gateway"
+        raise DependencyUnavailableError(msg, dependency=SCREENING_SIM)
     return client
 
 

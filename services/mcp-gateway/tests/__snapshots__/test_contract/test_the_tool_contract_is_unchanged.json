@@ -3134,6 +3134,143 @@
     },
     "title": "Raise a dispute"
   },
+  "screen_entity": {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true,
+      "readOnlyHint": true
+    },
+    "description": "Screen a name against the sanctions and politically-exposed-person watch lists.\n\nThis asks an outside screening vendor, which can be slow or down. If the result has\n`status: \"deferred\"`, nothing was screened and nothing was recorded: wait\n`retry_after_s` seconds and call again, and do not treat the name as cleared. A\n`completed` result carries the `decision` (`clear`, `potential_match` or `true_match`)\nand each match with its list and score.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "description": "The name of a person or company, 1 to 200 characters.",
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "name": "screen_entity",
+    "outputSchema": {
+      "properties": {
+        "decision": {
+          "anyOf": [
+            {
+              "enum": [
+                "clear",
+                "potential_match",
+                "true_match"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "matches": {
+          "items": {
+            "properties": {
+              "list_source": {
+                "description": "The (synthetic) watch list a Screening matched against.",
+                "enum": [
+                  "un_sc",
+                  "ofac_sdn",
+                  "mha_uapa",
+                  "internal_pep"
+                ],
+                "type": "string"
+              },
+              "match_score": {
+                "type": "number"
+              },
+              "matched_name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "list_source",
+              "matched_name",
+              "match_score"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "enum": [
+                "vendor_unavailable",
+                "circuit_open",
+                "rate_limited",
+                "busy"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "retry_after_s": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "screened_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "status": {
+          "enum": [
+            "completed",
+            "deferred"
+          ],
+          "type": "string"
+        },
+        "vendor_ref": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "type": "object"
+    },
+    "title": "Screen a name"
+  },
   "search_customers": {
     "annotations": {
       "destructiveHint": false,

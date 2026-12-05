@@ -46,7 +46,10 @@ async def test_service_health_reports_ok(client: McpClient) -> None:
         "status": "ok",
         "service": "mcp-gateway",
         "version": __version__,
-        "dependencies": [{"name": "core-api", "breaker_state": "closed", "latency_ms": None}],
+        "dependencies": [
+            {"name": "core-api", "breaker_state": "closed", "latency_ms": None},
+            {"name": "screening-sim", "breaker_state": "closed", "latency_ms": None},
+        ],
         "rate_limiter": "off",  # in memory there is no HTTP app, so no limiter
     }
 

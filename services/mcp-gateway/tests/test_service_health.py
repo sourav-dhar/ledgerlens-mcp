@@ -6,6 +6,7 @@ from typing import Any
 
 import httpx
 import pytest
+from fake_screening import FakeScreeningSim, unavailable
 from fastmcp import Client
 from gateway_harness import SETTINGS, FakeCoreApi, access_token, core_api_error, gateway
 from gateway_http import call, serve
@@ -34,13 +35,14 @@ async def _health(client: Client[Any]) -> dict[str, Any]:
     return result.structured_content
 
 
-async def test_a_fresh_instance_reports_core_api_closed_and_with_no_latency_yet() -> None:
+async def test_a_fresh_instance_reports_both_dependencies_closed_and_with_no_latency_yet() -> None:
     async with Client(gateway(FakeCoreApi(), access_token())) as client:
         health = await _health(client)
 
     assert health["status"] == "ok"
     assert health["dependencies"] == [
-        {"name": "core-api", "breaker_state": "closed", "latency_ms": None}
+        {"name": "core-api", "breaker_state": "closed", "latency_ms": None},
+        {"name": "screening-sim", "breaker_state": "closed", "latency_ms": None},
     ]
 
 
@@ -56,8 +58,9 @@ async def test_an_open_breaker_makes_the_gateway_degraded() -> None:
         health = await _health(client)
 
     assert health["status"] == "degraded"
-    [core_api] = health["dependencies"]
+    core_api, vendor = health["dependencies"]
     assert (core_api["name"], core_api["breaker_state"]) == ("core-api", "open")
+    assert vendor["breaker_state"] == "closed"  # each dependency has its own breaker
 
 
 async def test_latency_appears_once_core_api_has_answered() -> None:
@@ -67,9 +70,34 @@ async def test_latency_appears_once_core_api_has_answered() -> None:
         assert not found.is_error, found.content
         health = await _health(client)
 
-    [core_api] = health["dependencies"]
+    core_api, vendor = health["dependencies"]
     assert isinstance(core_api["latency_ms"], int)
     assert core_api["latency_ms"] >= 0
+    assert vendor["latency_ms"] is None  # nothing has asked the vendor yet
+
+
+async def test_the_vendor_breaker_opening_makes_the_gateway_degraded_and_is_listed() -> None:
+    settings = SETTINGS.model_copy(update={"screening_breaker_window": 2})
+    vendor = FakeScreeningSim(unavailable())
+    server = gateway(FakeCoreApi(), access_token(), settings=settings, screening_transport=vendor)
+    async with Client(server) as client:
+        for _ in range(2):
+            await client.call_tool("screen_entity", {"name": "Ravi Kumar"})
+        health = await _health(client)
+
+    assert health["status"] == "degraded"
+    core_api, screening = health["dependencies"]
+    assert core_api["breaker_state"] == "closed"
+    assert (screening["name"], screening["breaker_state"]) == ("screening-sim", "open")
+
+
+async def test_vendor_latency_appears_once_the_vendor_has_answered() -> None:
+    server = gateway(FakeCoreApi(), access_token(), screening_transport=FakeScreeningSim())
+    async with Client(server) as client:
+        await client.call_tool("screen_entity", {"name": "Ravi Kumar"})
+        health = await _health(client)
+
+    assert isinstance(health["dependencies"][1]["latency_ms"], int)
 
 
 class DownStore(InMemoryStore):
