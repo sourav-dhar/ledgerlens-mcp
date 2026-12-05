@@ -16,7 +16,7 @@ import httpx
 import psycopg
 
 from ingest_worker.prepare import PreparedDocument
-from ingest_worker.settings import CONNECT_TIMEOUT_S, WorkerSettings
+from ingest_worker.settings import CONNECT_TIMEOUT_S, MissingSettings, WorkerSettings
 from kosha_embeddings import (
     DailySpendCap,
     Embedder,
@@ -25,7 +25,7 @@ from kosha_embeddings import (
     embedder_policy,
     passage_input,
 )
-from kosha_resilience import Policy
+from kosha_resilience import Deadline, Policy
 
 ROLE = "kosha_ingest"
 
@@ -33,8 +33,8 @@ ROLE = "kosha_ingest"
 @dataclass
 class ChunkEmbedder:
     base_url: str
-    api_key: str
-    database_url: str
+    api_key: str = field(repr=False)
+    database_url: str = field(repr=False)
     tokens_per_day: int
     requests_per_minute: int = 500
     tokens_per_minute: int = 1_000_000
@@ -50,14 +50,19 @@ class ChunkEmbedder:
                 tokens_per_minute=self.tokens_per_minute,
             )
 
-    def __call__(self, prepared: PreparedDocument) -> list[list[float]]:
+    def __call__(
+        self, prepared: PreparedDocument, deadline_s: float | None = None
+    ) -> list[list[float]]:
+        """One vector per chunk, within ``deadline_s`` if given (what the invocation has
+        left); running out of it is ``EmbeddingsUnavailable("deadline")``."""
         texts = [
             passage_input(prepared.document.title, chunk.section_path, chunk.content)
             for chunk in prepared.chunks
         ]
-        return asyncio.run(self._embed(texts))
+        deadline = None if deadline_s is None else Deadline.after(deadline_s)
+        return asyncio.run(self._embed(texts, deadline))
 
-    async def _embed(self, texts: list[str]) -> list[list[float]]:
+    async def _embed(self, texts: list[str], deadline: Deadline | None) -> list[list[float]]:
         @asynccontextmanager
         async def connect() -> AsyncGenerator[psycopg.AsyncConnection]:
             async with await psycopg.AsyncConnection.connect(
@@ -78,17 +83,19 @@ class ChunkEmbedder:
                     PostgresSpendLedger(connect=connect, role=ROLE), self.tokens_per_day
                 ),
             )
-            return await embedder.embed(texts)
+            return await embedder.embed(texts, deadline=deadline)
 
 
 def from_settings(settings: WorkerSettings, database_url: str) -> ChunkEmbedder | None:
     """The embedder the settings describe, or ``None`` when no embeddings endpoint is set."""
     if not settings.embeddings_base_url:
         return None
-    api_key = settings.openai_api_key.get_secret_value() if settings.openai_api_key else "unset"
+    if settings.openai_api_key is None:
+        msg = "EMBEDDINGS_BASE_URL is set but OPENAI_API_KEY is not"
+        raise MissingSettings(msg)
     return ChunkEmbedder(
         base_url=settings.embeddings_base_url,
-        api_key=api_key,
+        api_key=settings.openai_api_key.get_secret_value(),
         database_url=database_url,
         tokens_per_day=settings.embedding_tokens_per_day,
     )

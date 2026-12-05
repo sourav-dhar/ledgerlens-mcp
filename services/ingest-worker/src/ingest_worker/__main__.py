@@ -28,6 +28,7 @@ from ingest_worker.embedding import from_settings
 from ingest_worker.prepare import PreparedDocument, UnreadableDocument, prepare
 from ingest_worker.settings import CONNECT_TIMEOUT_S, MissingSettings, WorkerSettings, clients
 from ingest_worker.store import Outcome, ingest, needs_write
+from kosha_embeddings import EmbeddingsUnavailable
 
 if TYPE_CHECKING:
     from mypy_boto3_s3.client import S3Client
@@ -45,10 +46,12 @@ def _say(message: str) -> None:
 def load(
     conn: psycopg.Connection,
     folder: Path,
-    embed: Callable[[PreparedDocument], Sequence[Sequence[float]]] | None = None,
+    embed: Callable[[PreparedDocument, float | None], Sequence[Sequence[float]]] | None = None,
 ) -> Counter[str]:
     """Ingest every corpus file under ``folder``; with ``embed``, each document that needs a
-    write is embedded first (a document already stored with its vectors costs nothing)."""
+    write is embedded first (a document already stored with its vectors costs nothing). A
+    document that cannot be embedded now is stored for full-text search and counted; a later
+    run adds its vectors."""
     counts: Counter[str] = Counter()
     for path in _files(folder):
         key = path.relative_to(folder).as_posix()
@@ -58,7 +61,13 @@ def load(
             _say(str(exc))
             counts["unreadable"] += 1
             continue
-        vectors = embed(prepared) if embed is not None and needs_write(conn, prepared) else None
+        vectors = None
+        if embed is not None and needs_write(conn, prepared):
+            try:
+                vectors = embed(prepared, None)
+            except EmbeddingsUnavailable as exc:
+                _say(f"{path.name}: stored without vectors ({exc.reason})")
+                counts["without vectors"] += 1
         outcome = ingest(conn, prepared, s3_uri=f"s3://{BUCKET}/{key}", vectors=vectors)
         counts[outcome.value] += 1
     return counts
@@ -87,6 +96,7 @@ def _queue_arn(sqs: "SQSClient", url: str) -> str:
 def _poll(settings: WorkerSettings, *, retry_s: float = 5) -> None:
     try:
         database_url, queue_url = settings.required()
+        embed = from_settings(settings, database_url)
     except MissingSettings as exc:
         sys.exit(str(exc))
     s3, sqs = clients()
@@ -96,7 +106,7 @@ def _poll(settings: WorkerSettings, *, retry_s: float = 5) -> None:
         queue_url=queue_url,
         connect=lambda: psycopg.connect(database_url, connect_timeout=CONNECT_TIMEOUT_S),
         backoff_base_s=settings.backoff_base_s,
-        embed=from_settings(settings, database_url),
+        embed=embed,
     )
     while True:  # the queue may not exist yet, as when LocalStack restarts
         try:
@@ -161,13 +171,22 @@ def main(argv: Sequence[str] | None = None) -> None:
     url = os.environ.get("DATABASE_URL")
     if not url:
         sys.exit("DATABASE_URL is not set")
+    try:
+        embed = from_settings(WorkerSettings(), url)
+    except MissingSettings as exc:
+        sys.exit(str(exc))
     with psycopg.connect(url) as conn:
-        counts = load(conn, args.folder, from_settings(WorkerSettings(), url))
+        counts = load(conn, args.folder, embed)
     loaded = (Outcome.INGESTED, Outcome.REPLACED, Outcome.UNCHANGED)
     summary = ", ".join(f"{counts[o.value]} {o.value}" for o in loaded)
     unreadable = counts["unreadable"]
     total = sum(counts.values())
-    _say(f"{total} files: {summary}" + (f", {unreadable} unreadable" if unreadable else ""))
+    pending = counts["without vectors"]
+    total -= pending  # counted once more above, alongside the outcome
+    extra = (f", {unreadable} unreadable" if unreadable else "") + (
+        f", {pending} without vectors" if pending else ""
+    )
+    _say(f"{total} files: {summary}{extra}")
     if unreadable:
         sys.exit(f"{unreadable} file{'s' if unreadable > 1 else ''} could not be ingested")
 

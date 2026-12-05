@@ -308,9 +308,10 @@ def _operation_text(
     return "\n\n".join(parts)
 
 
-MAX_TEXT_CHARS = 2 * MAX_FILE_BYTES
-"""The most text one document may become. References (an OpenAPI ``$ref`` written out at each
-use) can turn a small file into hundreds of megabytes; corpus documents are tens of kilobytes."""
+MAX_TEXT_CHARS = 1_000_000
+"""The most text one document may become: about 250,000 tokens, a twentieth of the daily
+embedding cap, so no one file can spend it. References (an OpenAPI ``$ref`` written out at
+each use) can turn a small file into far more; corpus documents are tens of kilobytes."""
 
 
 def _check_text(chunks: list[ChunkRecord], filename: str = "") -> None:
@@ -446,7 +447,10 @@ def prepare(data: bytes, filename: str) -> PreparedDocument:
     else:
         blocks = _blocks(data, source_format, filename)
         record, chunks = _record(blocks, source_format, filename), _chunks(blocks)
-    _check_text(list(chunks), filename)
+    try:
+        _check_text(list(chunks), filename)
+    except LimitExceeded as exc:  # the file's size, so a refusal (permanent), not an error
+        raise UnreadableDocument(str(exc)) from exc
     if not chunks:
         msg = f"{filename}: no sections below the title, so nothing to retrieve"
         raise UnreadableDocument(msg)

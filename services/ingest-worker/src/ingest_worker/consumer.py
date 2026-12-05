@@ -12,6 +12,7 @@ import logging
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from pathlib import Path, PurePath
 from typing import TYPE_CHECKING, Any
 from urllib.parse import unquote_plus
@@ -23,6 +24,7 @@ from ingest_worker.prepare import MAX_FILE_BYTES, PreparedDocument, UnreadableDo
 from ingest_worker.sandbox import ReadDeadline, prepare_isolated
 from ingest_worker.settings import POLL_WAIT_S
 from ingest_worker.store import ingest, needs_write, seen
+from kosha_embeddings import EmbeddingsUnavailable, Reason
 
 if TYPE_CHECKING:
     from mypy_boto3_s3.client import S3Client
@@ -75,6 +77,19 @@ def _code(exc: ClientError) -> str:
 INGESTED_SUFFIXES = frozenset({".md", ".pdf", ".docx", ".html", ".yaml"})
 """What the bucket may hold that ingestion reads. Anything else (a folder marker, a file a
 sync tool left behind) is acknowledged and logged, not parked: it is not a failed document."""
+
+MAX_VISIBILITY_S = 43_200
+"""SQS's longest visibility timeout, 12 hours."""
+
+
+class VectorsPending(Exception):  # noqa: N818 (a state, not an error of the code)
+    """The document is stored for full-text search, but embedding it failed (``reason``); its
+    message goes back to the queue so a later delivery adds the vectors."""
+
+    def __init__(self, reason: Reason, key: str) -> None:
+        super().__init__(f"{key}: stored without vectors ({reason}); vectors pending")
+        self.reason: Reason = reason
+
 
 MIN_REMAINING_MS = 15_000
 """Lambda time a record needs to be worth starting. A read is also given only what is left
@@ -157,11 +172,11 @@ class Consumer:
     connect: Callable[[], psycopg.Connection]
     backoff_base_s: int = 30
     read: Callable[[bytes, str, float | None], PreparedDocument] = prepare_isolated
-    embed: Callable[[PreparedDocument], Sequence[Sequence[float]]] | None = None
-    """One vector per chunk (``embedding.ChunkEmbedder``); asked only when a write is due.
-    Without it, documents are stored for full-text search alone."""
     """How a downloaded file is read: in a memory- and time-limited child process, because the
     bucket's files are untrusted. Tests of the queue logic may read in-process."""
+    embed: Callable[[PreparedDocument, float | None], Sequence[Sequence[float]]] | None = None
+    """One vector per chunk within the seconds given (``embedding.ChunkEmbedder``); asked
+    only when a write is due. Without it, documents are stored for full-text search alone."""
 
     def handle(
         self, event: dict[str, Any], remaining_ms: Callable[[], int] | None = None
@@ -184,6 +199,10 @@ class Consumer:
             except ReadDeadline as exc:  # the invocation's time, not the file: next one, at once
                 self._return(record, 0, str(exc))
                 failures.append({"itemIdentifier": record["messageId"]})
+            except VectorsPending as exc:  # stored for words; back for its vectors
+                receives = int(record.get("attributes", {}).get("ApproximateReceiveCount", 1))
+                self._return(record, self._vectors_retry_s(exc.reason, receives), str(exc))
+                failures.append({"itemIdentifier": record["messageId"]})
             except Exception as exc:  # each failure is classified, logged and reported
                 permanent = _permanent(exc)
                 receives = int(record.get("attributes", {}).get("ApproximateReceiveCount", 1))
@@ -192,6 +211,18 @@ class Consumer:
                 self._return(record, hide_s, f"{kind} failure on receive {receives}: {exc}")
                 failures.append({"itemIdentifier": record["messageId"]})
         return {"batchItemFailures": failures}
+
+    def _vectors_retry_s(self, reason: Reason, receives: int) -> int:
+        """When to try a document's vectors again: at once if the invocation ran out of
+        time, at 00:00 UTC if the day's cap is spent (at most SQS's 12 hours), and after the
+        usual backoff otherwise."""
+        if reason == "deadline":
+            return 0
+        if reason == "spend_cap":
+            now = datetime.now(UTC)
+            midnight = datetime.combine(now.date() + timedelta(days=1), datetime.min.time(), UTC)
+            return min(int((midnight - now).total_seconds()) + 1, MAX_VISIBILITY_S)
+        return backoff(receives, base_s=self.backoff_base_s)
 
     def _return(self, record: dict[str, Any], hide_s: int, why: str) -> None:
         """Hide ``record`` for ``hide_s`` before it returns. If SQS refuses, the message
@@ -223,11 +254,14 @@ class Consumer:
                 # The read may use what the invocation has left, less time to write the result.
                 wall_s = (remaining_ms() - WRITE_RESERVE_MS) / 1000 if remaining_ms else None
                 prepared = self.read(data, found.key.rsplit("/", 1)[-1], wall_s)
-                vectors = (
-                    self.embed(prepared)
-                    if self.embed is not None and needs_write(conn, prepared)
-                    else None
-                )
+                vectors = None
+                if self.embed is not None and needs_write(conn, prepared):
+                    left_s = (remaining_ms() - WRITE_RESERVE_MS) / 1000 if remaining_ms else None
+                    try:
+                        vectors = self.embed(prepared, left_s)
+                    except EmbeddingsUnavailable as exc:
+                        self._store_for_words(conn, found, prepared)
+                        raise VectorsPending(exc.reason, found.key) from exc
                 outcome = ingest(
                     conn,
                     prepared,
@@ -237,6 +271,20 @@ class Consumer:
                     vectors=vectors,
                 )
             logger.info("%s %s (%s)", outcome.value, found.key, found.event_id)
+
+    def _store_for_words(
+        self, conn: psycopg.Connection, found: _Object, prepared: PreparedDocument
+    ) -> None:
+        """Store the document without vectors, so it is searchable by words at once. The
+        event is not recorded as applied: its next delivery embeds the document and rewrites
+        it with its vectors."""
+        outcome = ingest(
+            conn,
+            prepared,
+            s3_uri=f"s3://{found.bucket}/{found.key}",
+            is_current=lambda: self._current(found),
+        )
+        logger.info("%s %s for words alone; its vectors are pending", outcome.value, found.key)
 
     def _download(self, found: _Object) -> bytes | None:
         """The object's bytes, read no further than ingestion's size limit; ``None`` if it was

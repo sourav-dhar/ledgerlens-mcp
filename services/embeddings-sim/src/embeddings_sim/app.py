@@ -1,5 +1,6 @@
 """The simulator: ``POST /v1/embeddings`` as OpenAI answers it, plus health and chaos."""
 
+import asyncio
 import logging
 import math
 from random import SystemRandom
@@ -32,7 +33,11 @@ class Chaos(BaseModel):
 
     error_rate: float = Field(default=0.0, ge=0.0, le=1.0)
     throttle: bool = False
-    """Answer every request ``429`` with ``Retry-After: 1``, as OpenAI does at its limits."""
+    """Answer every request ``429`` with a ``Retry-After``, as OpenAI does at its limits."""
+    retry_after_s: int = Field(default=1, ge=0, le=60)
+    """The wait a throttled answer names."""
+    latency_ms: int = Field(default=0, ge=0, le=30_000)
+    """Added before every answer, to play a slow OpenAI."""
 
 
 def _tokens(text: str) -> int:
@@ -57,11 +62,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.post("/v1/embeddings", summary="Create embeddings (OpenAI-compatible)")
     async def embeddings(request: EmbeddingRequest, response: Response) -> object:
         knobs = chaos["knobs"]
+        if knobs.latency_ms:
+            await asyncio.sleep(knobs.latency_ms / 1000)
         if knobs.throttle:
             return JSONResponse(
                 {"error": {"message": "Rate limit reached", "type": "requests"}},
                 status_code=429,
-                headers={"Retry-After": "1"},
+                headers={"Retry-After": str(knobs.retry_after_s)},
             )
         if knobs.error_rate and _dice.random() < knobs.error_rate:
             return JSONResponse({"error": {"message": "injected failure"}}, status_code=500)

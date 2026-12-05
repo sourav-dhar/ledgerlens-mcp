@@ -31,20 +31,26 @@ _SEARCH = """
 # RAG LLD §2: the 50 nearest chunks by cosine distance and the 50 best by ts_rank_cd, each
 # numbered by rank, fused by reciprocal rank. Row-level security filters every CTE, so the
 # ceiling holds whatever the query does. A chunk without a vector cannot be a vector hit.
+# The vector is a parameter in the ORDER BY itself, so the HNSW index can serve it (a
+# column from another CTE there cannot); the index's candidates, which ``relaxed_order``
+# may return slightly out of order, are then ranked by exact distance, ties by chunk.
 _HYBRID = """
     WITH params AS (
-        SELECT websearch_to_tsquery('english', %(q)s) AS tsq, %(vector)s::vector AS vec
+        SELECT websearch_to_tsquery('english', %(q)s) AS tsq
     ),
-    vector_hits AS (
-        SELECT c.chunk_id, row_number() OVER (ORDER BY c.embedding <=> p.vec) AS rank
+    vector_candidates AS MATERIALIZED (
+        SELECT c.chunk_id, c.embedding <=> %(vector)s::vector AS distance
         FROM kb.chunks c
         JOIN kb.documents d USING (doc_id)
-        CROSS JOIN params p
         WHERE c.embedding IS NOT NULL
           AND d.status = 'effective'
           AND (%(departments)s::text[] IS NULL OR d.department::text = ANY(%(departments)s))
-        ORDER BY c.embedding <=> p.vec
+        ORDER BY c.embedding <=> %(vector)s::vector
         LIMIT 50
+    ),
+    vector_hits AS (
+        SELECT chunk_id, row_number() OVER (ORDER BY distance, chunk_id) AS rank
+        FROM vector_candidates
     ),
     text_hits AS (
         SELECT c.chunk_id,

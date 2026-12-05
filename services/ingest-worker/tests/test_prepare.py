@@ -536,3 +536,10 @@ def test_a_table_with_an_empty_first_row_is_not_a_crash() -> None:
 
     with pytest.raises(UnreadableDocument, match="document-control"):
         prepare(page, "x.html")
+
+
+def test_a_document_too_long_to_embed_within_the_daily_cap_is_refused() -> None:
+    body = "## 5 Procedure\n\n" + ("A reasonable sentence about procedure. " * 30_000)
+
+    with pytest.raises(UnreadableDocument, match="characters of text"):
+        prepare(_markdown_document(body), "CMP-SOP-004@3.1.md")

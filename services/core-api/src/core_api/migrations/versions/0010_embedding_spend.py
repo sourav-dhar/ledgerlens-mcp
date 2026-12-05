@@ -23,9 +23,32 @@ def upgrade() -> None:
         requests bigint NOT NULL DEFAULT 0 CHECK (requests >= 0),
         updated_at timestamptz NOT NULL DEFAULT now()
     );
-    GRANT SELECT, INSERT, UPDATE ON ops.embedding_spend TO kosha_app, kosha_ingest;
+    -- The request roles read the day's spend and add to it through this function only, so
+    -- neither can lower or reset it: SECURITY DEFINER, with a fixed search path.
+    CREATE FUNCTION ops.add_embedding_spend(spend_day date, spend_tokens bigint)
+        RETURNS void LANGUAGE plpgsql SECURITY DEFINER
+        SET search_path = pg_catalog, ops
+    AS $$
+    BEGIN
+        IF spend_tokens < 0 THEN
+            RAISE EXCEPTION 'embedding spend cannot be negative: %', spend_tokens;
+        END IF;
+        INSERT INTO ops.embedding_spend (day, tokens, requests)
+        VALUES (spend_day, spend_tokens, 1)
+        ON CONFLICT (day) DO UPDATE SET
+            tokens = ops.embedding_spend.tokens + EXCLUDED.tokens,
+            requests = ops.embedding_spend.requests + 1,
+            updated_at = now();
+    END
+    $$;
+    REVOKE ALL ON FUNCTION ops.add_embedding_spend(date, bigint) FROM PUBLIC;
+    GRANT EXECUTE ON FUNCTION ops.add_embedding_spend(date, bigint) TO kosha_app, kosha_ingest;
+    GRANT SELECT ON ops.embedding_spend TO kosha_app, kosha_ingest;
     """)
 
 
 def downgrade() -> None:
-    op.execute("DROP TABLE ops.embedding_spend")
+    op.execute("""
+    DROP FUNCTION ops.add_embedding_spend(date, bigint);
+    DROP TABLE ops.embedding_spend;
+    """)
