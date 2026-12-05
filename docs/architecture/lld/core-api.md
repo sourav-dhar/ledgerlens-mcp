@@ -10,7 +10,8 @@ services/core-api/src/core_api/
 ├── settings.py
 ├── deps.py                # Caller from the gateway's signed headers (ADR 0013); Database
 ├── errors.py              # ApiError family, database-error mapping, one error body
-├── deadline.py            # X-Request-Deadline: ASGI middleware + the context variable the unit of work reads
+├── budget.py              # framework-free: the request-deadline ContextVar, the 100 ms margin, is_spent, the timeout
+├── deadline.py            # X-Request-Deadline: the ASGI middleware that reads the header
 ├── health.py              # /healthz (liveness), /readyz (database at the shipped revision)
 ├── db/
 │   ├── database.py        # Database: AsyncConnectionPool (min 0, max 2) + unit_of_work
@@ -63,7 +64,7 @@ Every unit of work opens with one statement that sets, transaction-locally (`set
 |---|---|---|
 | `role` | `kosha_app` | Grants, `forbid_change()` and row-level security apply even when the login role is the owner (locally, a superuser) |
 | `transaction_read_only` | `on` for reads | A read route cannot write by mistake |
-| `statement_timeout` | `min(remaining - 100 ms, DB_STATEMENT_TIMEOUT_MS)`; the 3 s cap alone when the request carries no deadline (§2a) | A runaway query answers `504` instead of holding the connection, and never outlives the caller |
+| `statement_timeout` | `min(remaining - 100 ms, DB_STATEMENT_TIMEOUT_MS)` with `remaining` read when this statement is built, after the connection is in hand (§2a); the 3 s cap alone when the request carries no deadline | A runaway query answers `504` instead of holding the connection, and never outlives the caller |
 | `kosha.actor`, `kosha.kb_ceiling` | From the `X-Kosha-Actor` and `X-Kosha-Kb-Ceiling` headers, once their signature verifies (ADR 0013) | Audit and knowledge-base RLS; no ceiling means no KB rows |
 
 Because each setting ends with the transaction, a pooled connection never carries one caller's identity into another's request.
@@ -73,8 +74,8 @@ Because each setting ends with the transaction, a pooled connection never carrie
 The gateway sends `X-Request-Deadline` (epoch milliseconds, already less its 150 ms hop margin; resilience LLD §2). `DeadlineMiddleware` (`deadline.py`) is a pure ASGI middleware, so the value reaches the handlers through a `ContextVar` and no route signature carries it:
 
 - **Unusable or missing header:** no deadline; the request behaves exactly as without the feature. The header comes from the network and never fails a request.
-- **Under 100 ms of budget left after the 100 ms response margin:** the middleware answers `504 deadline_exceeded` itself, before routing, authentication or the database, so a request nobody is waiting for costs nothing.
-- **Otherwise:** `unit_of_work` sets `statement_timeout` to `min(remaining - 100 ms, 3 s)` in the same single `set_config` round trip (floored at 1 ms, since 0 would disable it). A budget that runs out between the middleware and the unit of work answers `504` before a connection is taken.
+- **Nothing left after the 100 ms response margin** (`remaining <= 100 ms`, `budget.is_spent`, the one definition both layers use): the middleware answers `504 deadline_exceeded` itself, before routing, authentication or the database, so a request that cannot be answered in time takes no connection. Any budget beyond the margin is admitted, including the ~150 ms the gateway sends for a call a client shortened; the gateway, not `core-api`, keeps such calls from starting (resilience LLD §2).
+- **Otherwise:** `unit_of_work` repeats the spent check before taking a connection, then waits for one for at most `min(DB_POOL_TIMEOUT_S, remaining - 100 ms)`; a wait the deadline cut short is `504 deadline_exceeded`, not the pool's `503`. Only once the connection is in hand does it set `statement_timeout` to `min(remaining - 100 ms, 3 s)` in whole milliseconds, floored at 1 ms (0 would disable it), in the same single `set_config` round trip. Pool wait and connect time are therefore subtracted from the budget, and the statement ends inside the deadline.
 - **Probes:** `/healthz` and `/readyz` bypass the middleware, so an orchestrator is never told a healthy instance is late.
 
 A statement the shortened timeout cancels raises `QueryCanceled`, which `from_database_error` already maps to `504 deadline_exceeded`.
