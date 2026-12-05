@@ -19,6 +19,7 @@ from pydantic import BaseModel
 from mcp_gateway.auth.principal import Principal
 from mcp_gateway.auth.scopes import Scope
 from mcp_gateway.breaker_override import DynamoDbOverride
+from mcp_gateway.chaos import ChaosTransport, Effects
 from mcp_gateway.clients.core_api import CORE_API, CoreApi
 from mcp_gateway.cursors import Cursors
 from mcp_gateway.errors import DependencyUnavailableError, InternalError
@@ -96,6 +97,7 @@ def lifespan(
     health: InstanceHealth,
     transport: httpx.AsyncBaseTransport | None = None,
     breaker_override: Callable[[], Awaitable[bool]] | None = None,
+    chaos_effects: Effects | None = None,
 ) -> Callable[[FastMCP[Any]], AbstractAsyncContextManager[dict[str, Any]]]:
     """Open the instance's client to core-api for as long as the server runs."""
 
@@ -104,8 +106,13 @@ def lifespan(
         timeout = httpx.Timeout(
             settings.core_api_timeout_s, connect=settings.core_api_connect_timeout_s
         )
+        wire = transport
+        if settings.chaos_enabled:
+            wire = ChaosTransport(
+                transport or httpx.AsyncHTTPTransport(), target=CORE_API, effects=chaos_effects
+            )
         async with httpx.AsyncClient(
-            base_url=settings.core_api_url, transport=transport, timeout=timeout
+            base_url=settings.core_api_url, transport=wire, timeout=timeout
         ) as http:
             yield {RUNTIME: _runtime(settings, http, health, breaker_override)}
 

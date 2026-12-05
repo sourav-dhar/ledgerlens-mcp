@@ -11,12 +11,14 @@ from starlette.responses import JSONResponse
 
 from mcp_gateway import SERVICE_NAME, __version__, health, prompts, resources
 from mcp_gateway.auth.provider import build_auth
+from mcp_gateway.chaos import Effects
 from mcp_gateway.errors import ErrorResults
 from mcp_gateway.middleware.audit import Audit
 from mcp_gateway.middleware.authorize import Authorize, TokenSource
+from mcp_gateway.middleware.chaos import ChaosStage
 from mcp_gateway.middleware.deadline import DeadlineStage
 from mcp_gateway.runtime import lifespan
-from mcp_gateway.settings import Settings
+from mcp_gateway.settings import Settings, split_keys
 from mcp_gateway.tools import customers, knowledge, kyc, ops, payments, risk, writes
 
 INSTRUCTIONS = """\
@@ -48,12 +50,14 @@ def create_server(
     token_source: TokenSource = get_access_token,
     jwks_client: httpx2.AsyncClient | None = None,
     breaker_override: Callable[[], Awaitable[bool]] | None = None,
+    chaos_effects: Effects | None = None,
 ) -> FastMCP:
     """Build the MCP server with every tool registered.
 
     ``core_api_transport``, ``token_source`` and ``jwks_client`` exist for tests: the first
     routes calls to an in-process core-api, the second supplies the identity JWT verification
-    would, and the third fetches the identity provider's key set.
+    would, the third fetches the identity provider's key set, and ``chaos_effects`` replaces
+    what an injected fault sleeps and rolls with, so a test neither waits nor gambles.
     """
     settings = settings or Settings()
     instance_health = health.InstanceHealth(rate_limits_shared=bool(settings.rate_limit_table))
@@ -62,7 +66,9 @@ def create_server(
         instructions=INSTRUCTIONS,
         auth=build_auth(settings, jwks_client),
         version=__version__,
-        lifespan=lifespan(settings, instance_health, core_api_transport, breaker_override),
+        lifespan=lifespan(
+            settings, instance_health, core_api_transport, breaker_override, chaos_effects
+        ),
         mask_error_details=True,
         strict_input_validation=True,
     )
@@ -80,6 +86,14 @@ def create_server(
     mcp.add_middleware(
         Authorize(machine_roles=settings.machine_client_roles, token_source=token_source)
     )
+    if settings.chaos_enabled:
+        key = settings.chaos_key
+        mcp.add_middleware(
+            ChaosStage(
+                key=None if key is None else key.get_secret_value().encode(),
+                operators=split_keys(settings.chaos_operator_clients),
+            )
+        )
     mcp.add_middleware(DeadlineStage())
     ops.register(mcp)
     customers.register(mcp)
