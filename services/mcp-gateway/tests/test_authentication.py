@@ -6,69 +6,20 @@ JWKS the gateway fetches, so what is verified here is the real verification path
 """
 
 import re
-from collections.abc import AsyncGenerator, Callable
-from contextlib import asynccontextmanager
-from typing import Any
+from collections.abc import Callable
 
 import pytest
-from gateway_harness import FakeCoreApi
-from httpx import ASGITransport, AsyncClient, Response
-from identity_provider import AUDIENCE, ISSUER, JWKS_URI, PUBLIC_URL, FakeIdentityProvider
+from gateway_http import AUTH, call, health, serve
+from httpx import Response
+from identity_provider import AUDIENCE, ISSUER, PUBLIC_URL, FakeIdentityProvider
 from pydantic import ValidationError
 
-from mcp_gateway.app import serve_http
 from mcp_gateway.auth.scopes import Role, Scope
-from mcp_gateway.server import create_server
 from mcp_gateway.settings import Settings
 
 pytestmark = pytest.mark.anyio
 
-ACCEPT_BOTH = {"Accept": "application/json, text/event-stream"}
 CUSTOMER = "cus_01ARZ3NDEKTSV4RRFFQ69G5FAV"
-AUTH = {
-    "jwt_issuer": ISSUER,
-    "jwt_jwks_uri": JWKS_URI,
-    "public_url": PUBLIC_URL,
-    "jwt_audience": AUDIENCE,
-}
-
-
-def _settings(**overrides: Any) -> Settings:
-    return Settings.model_validate({"core_api_backoff_s": 0, **AUTH, **overrides})
-
-
-@asynccontextmanager
-async def serve(idp: FakeIdentityProvider, **overrides: Any) -> AsyncGenerator[AsyncClient]:
-    settings = _settings(**overrides)
-    server = create_server(settings, core_api_transport=FakeCoreApi(), jwks_client=idp.client())
-    app = serve_http(server, settings)
-    async with (
-        app.router.lifespan_context(app),
-        AsyncClient(transport=ASGITransport(app=app), base_url=PUBLIC_URL) as http,
-    ):
-        yield http
-
-
-async def call(
-    http: AsyncClient, tool: str, arguments: dict[str, Any], token: str | None
-) -> Response:
-    headers = dict(ACCEPT_BOTH)
-    if token is not None:
-        headers["Authorization"] = f"Bearer {token}"
-    return await http.post(
-        "/mcp",
-        headers=headers,
-        json={
-            "jsonrpc": "2.0",
-            "id": 1,
-            "method": "tools/call",
-            "params": {"name": tool, "arguments": arguments},
-        },
-    )
-
-
-async def health(http: AsyncClient, token: str | None) -> Response:
-    return await call(http, "get_service_health", {}, token)
 
 
 def error_code(response: Response) -> str:

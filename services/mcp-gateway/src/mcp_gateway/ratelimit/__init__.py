@@ -8,6 +8,7 @@ from mcp_gateway.ratelimit.buckets import (
     Policy,
     StoreUnavailableError,
 )
+from mcp_gateway.ratelimit.factory import build_limiter
 from mcp_gateway.ratelimit.limiter import Decision, RateLimiter
 
 __all__ = [
@@ -19,4 +20,5 @@ __all__ = [
     "Policy",
     "RateLimiter",
     "StoreUnavailableError",
+    "build_limiter",
 ]
