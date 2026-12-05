@@ -161,7 +161,7 @@ async def screen_entity(
 
 | `reason` | When | `retry_after_s` |
 |---|---|---|
-| `vendor_unavailable` | The vendor failed or timed out, after its retries (a connect error, a timeout, `502`, `503` or `504` is tried once more, pausing at least as long as its `Retry-After`; a `500`, or a connection that broke after the request was sent, is not repeated, since the vendor may already have screened the name) | The vendor's `Retry-After` if it sent a finite one (at most 30 s), else 5 s |
+| `vendor_unavailable` | The vendor failed or timed out at its attempt cap, after its retries (a connect error, a timeout, `502`, `503` or `504` is tried once more, pausing at least as long as its `Retry-After`; a `500`, or a connection that broke after the request was sent, is not repeated, since the vendor may already have screened the name) | The vendor's `Retry-After` if it sent a finite one (at most 30 s), else 5 s |
 | `circuit_open` | The vendor's breaker is open (or forced open by an operator): the vendor is not called, and no quota token is spent | What is left of the breaker's open time (at least 1 s); for a forced one, the 5 s the flag is cached |
 | `rate_limited` | The gateway's own outbound quota toward the vendor (5 screenings per second per instance, burst 5: one token per screening, retries not charged) is empty, or the vendor itself answered `429`: the call is refused at once, never queued | The time until a token is free, or the vendor's `Retry-After` (1 s if it gave none) |
 | `busy` | All 8 bulkhead slots toward the vendor are in flight | 1 s |

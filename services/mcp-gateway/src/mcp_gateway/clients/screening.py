@@ -3,8 +3,9 @@
 The vendor is an outside party: its calls are not signed and carry none of core-api's
 headers. It has its own breaker, bulkhead and outbound quota, and it can be down without
 anything else being down, so a screening that cannot be done now is *deferred*, not failed:
-the client answers `Deferred` with why and when to ask again, and only a caller's mistake
-(a rejected name) or a defect is an error.
+the client answers `Deferred` with why and when to ask again. Only a caller's mistake (a
+rejected name), a defect, or a budget that ran out before the vendor could answer is an error
+(`deadline_exceeded`): none of them says anything about the vendor.
 """
 
 import logging

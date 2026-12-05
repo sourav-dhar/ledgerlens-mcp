@@ -690,24 +690,24 @@ async def test_a_screening_the_vendor_was_asked_keeps_its_quota_token_when_the_b
     assert all(isinstance(a, Deferred) and a.reason == "rate_limited" for a in answers[2:])
 
 
-class FailsThenHangs(httpx.AsyncBaseTransport):
-    """A vendor that answers 503 first and then stops answering."""
+class NeverAnswers(httpx.AsyncBaseTransport):
+    """A vendor that takes the request and says nothing, every time."""
 
     def __init__(self) -> None:
         self.asked = 0
 
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:  # noqa: ARG002
         self.asked += 1
-        if self.asked == 1:
-            await asyncio.sleep(3600)  # cut at the attempt cap: the vendor's doing
         await asyncio.sleep(3600)
         raise AssertionError("unreachable")  # pragma: no cover
 
 
 async def test_a_vendor_that_failed_and_then_ran_out_of_budget_is_deferred_and_counted() -> None:
-    sim = FailsThenHangs()
+    sim = NeverAnswers()
     vendor = _vendor(sim, screening_attempt_cap_s=0.08, screening_breaker_window=1)
-    token = CURRENT.set(Deadline.after(0.25))  # the retry fits its cap but not cap plus margin
+    # The first attempt is cut at the 80 ms cap (the vendor's doing). The retry then fits its cap
+    # but not cap plus margin, so the budget limits it: the first attempt is what the call shows.
+    token = CURRENT.set(Deadline.after(0.25))
     try:
         answer = await vendor.screen("Ravi Kumar")
     finally:
