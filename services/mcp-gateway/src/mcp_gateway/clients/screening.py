@@ -240,15 +240,23 @@ class ScreeningVendor:
         if wait_s > 0:
             return Deferred("rate_limited", math.ceil(wait_s * 100) / 100)
 
+        started = False
+
+        async def attempt() -> httpx.Response:
+            nonlocal started
+            started = True
+            return await self._attempt(name)
+
         try:
             response = await self._policy.execute(
-                lambda: self._attempt(name), classify=_classify, deadline=CURRENT.get()
+                attempt, classify=_classify, deadline=CURRENT.get()
             )
         except (_Failure, _Throttled, AttemptTimeout, CircuitOpen, BulkheadFull) as exc:
             return self._deferral(exc)
         except DeadlineExceeded as exc:
-            self._limiter.give_back()
-            msg = "the screening vendor could not be asked within the request's budget"
+            if not started:
+                self._limiter.give_back()  # only a screening that never reached the vendor is free
+            msg = "the time allowed for this screening ran out"
             raise DeadlineExceededError(msg) from exc
         try:
             return Screened.model_validate_json(response.content)

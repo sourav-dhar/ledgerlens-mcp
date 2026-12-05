@@ -80,16 +80,24 @@ class Retrier:
         deadline: Deadline | None = None,
     ) -> T:
         attempt = 1
+        earlier: Exception | None = None  # the failure the last retry followed
         while True:
-            timeout_s = self._attempt_cap_s
-            if deadline is not None:
-                timeout_s = deadline.attempt_timeout(
-                    cap_s=self._attempt_cap_s, margin_s=self._margin_s
-                )
             try:
+                timeout_s = self._attempt_cap_s
+                if deadline is not None:
+                    timeout_s = deadline.attempt_timeout(
+                        cap_s=self._attempt_cap_s, margin_s=self._margin_s
+                    )
                 result = await self._attempt(
                     call, timeout_s, budget_limited=timeout_s < self._attempt_cap_s
                 )
+            except DeadlineExceeded:
+                # The budget ran out before this attempt could tell us anything. If an earlier
+                # attempt did fail, that failure is what the dependency did, and it must not be
+                # thrown away: a retry that does not fit leaves the original failure (§3).
+                if earlier is not None:
+                    raise earlier from None
+                raise
             except Exception as exc:
                 decision = classify(exc)
                 if decision is None or attempt >= self._max_attempts:
@@ -99,6 +107,7 @@ class Retrier:
                     raise
                 if not self._budget.withdraw():
                     raise
+                earlier = exc
             else:
                 self._budget.deposit()
                 return result

@@ -16,7 +16,7 @@ deadline → bulkhead → circuit breaker → retry (with budget) → timeout �
 | Bulkhead | `BulkheadFull` | Caps concurrent calls per dependency before any work queues up |
 | Circuit breaker | `CircuitOpen` | Retries happen inside the breaker, so one logical call counts once toward the failure rate |
 | Retry | last error | Only for idempotent operations; each attempt gets a fresh per-attempt timeout bounded by the deadline |
-| Timeout | `AttemptTimeout` | Per-attempt cap = `min(remaining_budget - margin, attempt_cap)` |
+| Timeout | `AttemptTimeout`, or `DeadlineExceeded` when the budget set the limit (§4) | Per-attempt cap = `min(remaining_budget - margin, attempt_cap)` |
 
 Per-dependency defaults (all overridable in settings):
 
@@ -76,7 +76,7 @@ Full jitter (AWS Architecture Blog, "Exponential Backoff and Jitter") spreads re
 | Retryable | Connect errors, timeouts, `502`/`503`/`504`, `429` honouring `Retry-After` |
 | Never retried | `4xx` other than `429`; any write without an idempotency key. A write is retried only with its original key, never a new one |
 | Retry budget | Token bucket per dependency: each success deposits 0.1 token, each retry withdraws 1. Empty budget means no retry; retries can add at most ~10% load. Counted in whole units (`successes_per_retry = 10`) because ten additions of `0.1` do not sum to `1.0` in floating point. The LLD gave no starting balance and without one a cold instance could never retry, so a fresh budget holds 3 retries and banks at most 10. A skipped retry spends nothing |
-| Deadline aware | A retry is skipped, and its pause not slept, if `delay + attempt_cap` would exceed the remaining budget. `Retry-After` is a floor under the jittered delay: the pause is the larger of the two |
+| Deadline aware | A retry is skipped, and its pause not slept, if `delay + attempt_cap` would exceed the remaining budget. `Retry-After` is a floor under the jittered delay: the pause is the larger of the two. If a retry that did start is then ended by the budget (its limit shorter than the attempt cap), what is raised and recorded is the failure the retry followed, never the retry's own `DeadlineExceeded`: an attempt that never got the time to tell us anything must not erase one that did |
 
 ## 4. Circuit breaker
 
@@ -98,7 +98,7 @@ stateDiagram-v2
 | Aspect | Design |
 |---|---|
 | Window | Count-based sliding window of the last N outcomes. Only a full window is judged (minimum calls = N), so a quiet instance does not trip on its first few failures |
-| What counts | The caller classifies each exception (`is_failure`); an error that is not a failure, such as a `4xx`, is recorded as a healthy answer. The policy places retries inside the breaker, so one logical call is one outcome however many attempts it took. A `DeadlineExceeded` raised inside the call (too little budget was left to start an attempt, so the dependency was never asked) is no outcome at all, and neither is a call that is cancelled (a caller's timeout, a shutdown): not recorded, and a probe slot it took is given back while the breaker is still in the half-open episode that admitted it. An `AttemptTimeout` is different: the dependency was asked and given the attempt cap, and did not answer in time, which is a failure. But an attempt whose time limit was set by the caller's budget (less than the cap) that does not finish is `DeadlineExceeded`, not `AttemptTimeout`: a caller choosing a short budget must not be able to make a healthy dependency look slow and open its breaker for everyone |
+| What counts | The caller classifies each exception (`is_failure`); an error that is not a failure, such as a `4xx`, is recorded as a healthy answer. The policy places retries inside the breaker, so one logical call is one outcome however many attempts it took. A `DeadlineExceeded` raised inside the call (the budget ran out: too little was left to start an attempt, or an attempt's limit was set by the budget and it did not finish) is no outcome at all, unless an earlier attempt of the same call failed, in which case that failure is what is raised and recorded (§3), and neither is a call that is cancelled (a caller's timeout, a shutdown): not recorded, and a probe slot it took is given back while the breaker is still in the half-open episode that admitted it. An `AttemptTimeout` is different: the dependency was asked and given the attempt cap, and did not answer in time, which is a failure. But an attempt whose time limit was set by the caller's budget (less than the cap) that does not finish is `DeadlineExceeded`, not `AttemptTimeout`: a caller choosing a short budget must not be able to make a healthy dependency look slow and open its breaker for everyone |
 | Counted as failure | Timeouts, connection errors, `5xx`; not `4xx` |
 | Half-open | Admits a limited number of probe calls (3 in flight at a time, not 3 in total); other calls fail fast. All three must succeed to close it (a fresh window follows); one failure reopens it for a full open duration. Every outcome carries the epoch of the state it was admitted in, so a slow probe that answers after the breaker moved on is ignored |
 | State scope | In memory, per Lambda execution environment |
@@ -122,7 +122,7 @@ Each layer stops a different kind of excess, so no single one has to be perfect 
 | 3 | Fair share per principal | Gateway, **after** JWT validation | `(client_id, sub)` | 60 tokens/min, burst 20 | `429` + `Retry-After` | P3 |
 | 4 | Ceiling per client | Gateway, same request | `client_id` | 300 tokens/min, burst 100 | `429` + `Retry-After` | P3 |
 | 5 | Cost weights | Gateway | Tool | Tokens per call, below | Fewer calls per minute for costly tools | P3 |
-| 6 | Outbound quotas | Client side, per downstream | Dependency | OpenAI: the account's RPM/TPM and a daily spend cap; `screening-sim`: 5 screenings per second per instance, burst 5 (an in-memory token bucket, one token per screening, retries not charged, returned if the call never reaches the vendor; an open breaker is answered before the bucket is asked) | Degrade (`full_text`, `deferred` with `reason: rate_limited` and the wait for a token); never queue | `screening-sim` ✅ (P4); OpenAI P5 |
+| 6 | Outbound quotas | Client side, per downstream | Dependency | OpenAI: the account's RPM/TPM and a daily spend cap; `screening-sim`: 5 screenings per second per instance, burst 5 (an in-memory token bucket, one token per screening, retries not charged, returned only if no attempt reached the vendor: a screening the vendor was asked keeps its token, so a short caller budget cannot lift the quota; an open breaker is answered before the bucket is asked) | Degrade (`full_text`, `deferred` with `reason: rate_limited` and the wait for a token); never queue | `screening-sim` ✅ (P4); OpenAI P5 |
 | 7 | Concurrency ceilings | Lambda reserved concurrency; SQS event-source maximum concurrency | Function | Gateway 20; `core-api` 10; each worker 2 | Throttled invocations; SQS keeps the backlog | P6 |
 | 8 | Connection budget | `core-api` pool, `statement_timeout` | Instance | 2 connections; 3 s per statement | `503` / `504` (built in P2) | ✅ |
 
@@ -178,7 +178,7 @@ update(
 | Dependency down | Affected tools | Behaviour | Signal to client |
 |---|---|---|---|
 | OpenAI | `search_knowledge_base` | Full-text-only ranking | `degraded: true`, `degraded_reason: "embeddings_unavailable"` |
-| `screening-sim` | `screen_entity` | No synchronous result, and nothing recorded for later (no worker exists to replay it). Deferred when the breaker is open, the outbound quota is empty, the bulkhead is full, or the vendor fails or times out after its retries; a rejected name (`400`) is `invalid_argument` and never counts against the breaker | `status: "deferred"` with `reason` (`vendor_unavailable`, `circuit_open`, `rate_limited`, `busy`) and `retry_after_s`; a normal result, never `isError` (**built in P4**) |
+| `screening-sim` | `screen_entity` | No synchronous result, and nothing recorded for later (no worker exists to replay it). Deferred when the breaker is open, the outbound quota is empty, the bulkhead is full, or the vendor fails or times out at its attempt cap after its retries; a rejected name (`400`) is `invalid_argument` and never counts against the breaker | `status: "deferred"` with `reason` (`vendor_unavailable`, `circuit_open`, `rate_limited`, `busy`) and `retry_after_s`; a normal result, never `isError` (**built in P4**) |
 | DynamoDB | all | Rate limiting falls back to per-instance buckets (fail soft); breaker overrides ignored | Metric + alarm only |
 | SQS | `raise_dispute`, `flag_transaction_for_review` | Unaffected: events stay in `ops.outbox` until SQS recovers | none |
 | PostgreSQL | all data tools | `dependency_unavailable` after breaker opens | Error with `retry_after_s` |

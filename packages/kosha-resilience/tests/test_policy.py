@@ -209,3 +209,40 @@ async def test_timeouts_the_attempt_cap_caused_still_open_it() -> None:
 
 def test_a_policy_says_how_long_one_attempt_may_take_when_the_budget_does_not_shorten_it() -> None:
     assert policy(FakeClock()).attempt_cap_s == 2.0
+
+
+async def test_the_breaker_hears_of_a_failure_that_a_budget_limited_retry_followed() -> None:
+    clock = FakeClock()
+    guarded = Policy(
+        bulkhead=Bulkhead("core-api", limit=4),
+        breaker=CircuitBreaker(
+            "core-api",
+            window=1,
+            failure_threshold=0.5,
+            open_for_s=15.0,
+            clock=clock,
+            is_failure=lambda exc: isinstance(exc, Unavailable),
+        ),
+        retrier=Retrier(
+            max_attempts=2,
+            attempt_cap_s=0.04,
+            sleep=clock.sleep,
+            uniform=lambda low, _high: low,
+            budget=RetryBudget(initial_retries=3),
+        ),
+    )
+    attempts = 0
+
+    async def call() -> str:
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1:
+            clock.advance(0.48)  # leaves 0.12 s: the retry's limit will be the budget's 0.02 s
+            raise Unavailable
+        await asyncio.sleep(3600)
+        return "never"
+
+    with pytest.raises(Unavailable):
+        await guarded.execute(call, classify=transient, deadline=Deadline.after(0.6, clock=clock))
+
+    assert guarded.breaker.state is BreakerState.OPEN  # it was a real failure of the dependency
