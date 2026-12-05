@@ -1,0 +1,20 @@
+[project]
+name = "kosha-embeddings"
+version = "0.5.0"
+description = "The OpenAI embeddings client: a resilience policy, its own rate limiter and a daily spend cap"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "httpx>=0.28",
+    "kosha-resilience",
+    "pydantic>=2.12",
+]
+
+[build-system]
+requires = ["uv_build>=0.13,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "kosha_embeddings"
+
+[tool.uv.sources]
+kosha-resilience = { workspace = true }

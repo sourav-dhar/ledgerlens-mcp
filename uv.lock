@@ -8,6 +8,7 @@ members = [
     "kosha-corpus",
     "kosha-datagen",
     "kosha-domain",
+    "kosha-embeddings",
     "kosha-ingest-worker",
     "kosha-mcp-gateway",
     "kosha-resilience",
@@ -905,6 +906,23 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [{ name = "cryptography", specifier = ">=50" }]
+
+[[package]]
+name = "kosha-embeddings"
+version = "0.5.0"
+source = { editable = "packages/kosha-embeddings" }
+dependencies = [
+    { name = "httpx" },
+    { name = "kosha-resilience" },
+    { name = "pydantic" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "httpx", specifier = ">=0.28" },
+    { name = "kosha-resilience", editable = "packages/kosha-resilience" },
+    { name = "pydantic", specifier = ">=2.12" },
+]
 
 [[package]]
 name = "kosha-ingest-worker"
