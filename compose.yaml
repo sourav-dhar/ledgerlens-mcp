@@ -36,6 +36,10 @@ services:
     image: localstack/localstack:4.14@sha256:3ebc37595918b8accb852f8048fef2aff047d465167edd655528065b07bc364a
     environment:
       SERVICES: dynamodb
+      # The region the init script creates the table in, and `awslocal` reads: it must be the
+      # gateway's, because LocalStack keeps a table per region. In another one the gateway
+      # finds no table and quietly limits per instance instead.
+      AWS_DEFAULT_REGION: eu-north-1
     ports: ["127.0.0.1:${LOCALSTACK_PORT:-4566}:4566"]
     volumes:
       - ./docker/localstack/10-rate-limit-table.sh:/etc/localstack/init/ready.d/10-rate-limit-table.sh:ro
