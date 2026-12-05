@@ -8,6 +8,7 @@ The gateway is the only component MCP clients talk to. It owns the protocol, ide
 services/mcp-gateway/src/mcp_gateway/
 ├── app.py               # create_app(settings) -> ASGI app; FastMCP server + /healthz + RFC 9728 route
 ├── server.py            # create_server(settings): pipeline order, tool registration, probes
+├── chaos.py             # the header's parser and HMAC check (ArmedFault), and ChaosTransport: wraps a downstream's httpx transport and applies the armed fault
 ├── runtime.py           # lifespan: one core-api client per instance; typed accessors for tools
 ├── settings.py          # pydantic-settings; every timeout and limit is explicit
 ├── auth/
@@ -20,7 +21,7 @@ services/mcp-gateway/src/mcp_gateway/
 │   ├── rate_limit.py    # stage 3, ASGI: prices the call from its body, charges the verified principal, 429 + RateLimit headers (ADR 0015)
 │   ├── deadline.py      # request budget, X-Request-Deadline propagation
 │   ├── load_shed.py     # stage 1, ASGI, outermost: in-flight limit
-│   ├── chaos.py         # HMAC-verified fault injection (non-prod + operator scope)
+│   ├── chaos.py         # stage 5: arms the fault of a signed X-Kosha-Chaos header for an allow-listed operator client; every other header is ignored and logged
 │   └── audit.py         # stage 9: wraps Authorize, one record per tool call, bounded write that never fails the call
 ├── tools/
 │   ├── common.py        # READ_ONLY annotations, ID types, View base (ignores fields it does not declare)
@@ -75,7 +76,7 @@ flowchart LR
 | 2 | Authenticate | `401` + `WWW-Authenticate` with `resource_metadata` | RS256 only; `iss`, `exp`, `nbf`, `token_use = access`, `aud` when configured; JWKS cached 1 h, refetched on an unknown `kid` at most once per `JWKS_REFRESH_INTERVAL_S` ([ADR 0018](../../adr/0018-access-tokens-verified-by-fastmcp-jwt-with-a-token-use-check.md)) |
 | 3 | Rate limit | `429` + `Retry-After` + `RateLimit-Policy` / `RateLimit` | Two token buckets, `(client_id, sub)` and `client_id`, charged the tool's weight; only a verified identity is charged, anonymous requests fall through to `401`; body capped at 1 MiB (`413`) because it is read to price the call ([resilience §6](resilience.md#6-rate-limiting-in-layers)) |
 | 4 | Authorize | tool error `forbidden` (`403` semantics) | Scope from `TOOL_SCOPES`; KB ceiling from role |
-| 5 | Chaos | ignored if invalid | Only honoured when `CHAOS_ENABLED` and principal has the operator role |
+| 5 | Chaos | never rejects: an invalid header is ignored | Built only when `CHAOS_ENABLED` is true: a disabled gateway has no chaos stage and its core-api client has no chaos wrapper. Honours `X-Kosha-Chaos` only for a verified `client_id` listed in `CHAOS_OPERATOR_CLIENTS` (there is no operator Role: plan §4 and [ADR 0016](../../adr/0016-one-role-per-principal-scopes-capped-by-role.md) are unchanged), signed with `CHAOS_KEY`, unexpired and at most 15 minutes ahead. After `Authorize` so the client is verified, before stage 6 so the fault is held for the whole call. A rejected header is logged at `WARNING` with a reason code and nothing else of it; the audit record has no free-form field, so the attempt is not in it ([resilience §9](resilience.md#9-chaos-header)) |
 | 6 | Deadline | tool error `deadline_exceeded` | Budget = `min(client hint, TOOL_BUDGET[tool])`, held for the call in a context variable so no tool passes it along; core-api is sent `X-Request-Deadline` (the deadline less a 150 ms hop margin) and every attempt is bounded by it. A budget under 300 ms at the start refuses the call before anyone downstream is asked ([resilience §7](resilience.md#7-load-shedding)). The client hint is the `X-Client-Timeout-Ms` header, a plain positive integer; it can shorten a budget and never lengthen it, and anything else is ignored |
 | 7 | Tool | per taxonomy | Pydantic validation errors map to `invalid_argument` |
 | 8 | Mask | — | Pure function of (payload, principal) |
