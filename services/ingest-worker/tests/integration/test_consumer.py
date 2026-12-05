@@ -1,0 +1,271 @@
+"""The queue consumer, against S3 and SQS in LocalStack and the scratch database.
+
+Objects are uploaded to a bucket whose notifications feed the queue, as in AWS; each test
+receives the messages and hands them to the consumer in the shape Lambda would.
+"""
+
+import time
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+import psycopg
+import pytest
+from corpus_files import corpus_file
+from httpx import AsyncClient
+from localstack_container import IngestQueue
+
+from ingest_worker.consumer import Consumer, lambda_event, poll, redrive
+from ingest_worker.handler import handler
+
+if TYPE_CHECKING:
+    from mypy_boto3_s3.client import S3Client
+    from mypy_boto3_sqs.client import SQSClient
+    from mypy_boto3_sqs.type_defs import MessageTypeDef
+
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
+
+
+@dataclass
+class Pipeline:
+    """A bucket that notifies a queue, and the consumer of that queue."""
+
+    s3: "S3Client"
+    sqs: "SQSClient"
+    bucket: str
+    queue: IngestQueue
+    consumer: Consumer
+
+    def upload(self, key: str, body: bytes) -> None:
+        self.s3.put_object(Bucket=self.bucket, Key=key, Body=body)
+
+    def receive(self, wait_s: int = 10) -> dict[str, Any]:
+        """The next document notifications on the queue, as the Lambda event SQS would send.
+
+        S3 announces a new notification configuration with a test event, which may arrive in
+        a receive of its own; it is deleted here so a test hands the consumer documents only.
+        """
+        deadline = time.monotonic() + wait_s
+        while time.monotonic() < deadline:
+            received = self.sqs.receive_message(
+                QueueUrl=self.queue.url,
+                MaxNumberOfMessages=5,
+                WaitTimeSeconds=1,
+                MessageSystemAttributeNames=["ApproximateReceiveCount"],
+            ).get("Messages", [])
+            documents: list[MessageTypeDef] = []
+            for message in received:
+                if "s3:TestEvent" in message.get("Body", ""):
+                    self.sqs.delete_message(
+                        QueueUrl=self.queue.url, ReceiptHandle=message.get("ReceiptHandle", "")
+                    )
+                else:
+                    documents.append(message)
+            if documents:
+                return lambda_event(documents, self.queue.arn)
+        return lambda_event([], self.queue.arn)
+
+
+@pytest.fixture
+def pipeline(
+    s3: "S3Client",
+    sqs: "SQSClient",
+    notifying_bucket: str,
+    ingest_queue: IngestQueue,
+    api_database_url: str,
+) -> Pipeline:
+    consumer = Consumer(
+        s3=s3,
+        sqs=sqs,
+        queue_url=ingest_queue.url,
+        connect=lambda: psycopg.connect(api_database_url),
+        backoff_base_s=1,
+    )
+    return Pipeline(s3, sqs, notifying_bucket, ingest_queue, consumer)
+
+
+async def _search(api: AsyncClient, word: str) -> list[str]:
+    response = await api.get("/v1/kb/search", params={"q": word})
+    assert response.status_code == 200, response.text
+    return [r["doc_code"] for r in response.json()["results"]]
+
+
+async def test_an_uploaded_document_is_ingested_from_its_notification(
+    api: AsyncClient, pipeline: Pipeline
+) -> None:
+    pipeline.upload("compliance/CMP-SOP-991@1.0.md", corpus_file("CMP-SOP-991", "sapodilla"))
+
+    result = pipeline.consumer.handle(pipeline.receive())
+
+    assert result == {"batchItemFailures": []}
+    assert await _search(api, "sapodilla") == ["CMP-SOP-991"]
+
+
+async def test_a_second_delivery_of_one_event_has_no_effect(
+    api: AsyncClient, pipeline: Pipeline
+) -> None:
+    key = "compliance/CMP-SOP-992@1.0.md"
+    pipeline.upload(key, corpus_file("CMP-SOP-992", "pitanga"))
+    first = pipeline.receive()
+    pipeline.consumer.handle(first)
+    # The object changes without a notification, then SQS delivers the first event again.
+    pipeline.s3.put_bucket_notification_configuration(
+        Bucket=pipeline.bucket, NotificationConfiguration={}
+    )
+    pipeline.upload(key, corpus_file("CMP-SOP-992", "carambola"))
+    [delivered] = first["Records"]
+    pipeline.sqs.send_message(QueueUrl=pipeline.queue.url, MessageBody=delivered["body"])
+
+    result = pipeline.consumer.handle(pipeline.receive())
+
+    assert result == {"batchItemFailures": []}
+    assert await _search(api, "carambola") == []
+    assert await _search(api, "pitanga") == ["CMP-SOP-992"]
+
+
+def _flaky(url: str, failures: int) -> Callable[[], psycopg.Connection]:
+    """Connects like the real thing after ``failures`` refused connections."""
+    left = [failures]
+
+    def connect() -> psycopg.Connection:
+        if left[0]:
+            left[0] -= 1
+            raise psycopg.OperationalError("connection reset by peer (injected)")
+        return psycopg.connect(url)
+
+    return connect
+
+
+async def test_a_transient_failure_hides_the_message_longer_on_each_receive(
+    api: AsyncClient, pipeline: Pipeline, api_database_url: str
+) -> None:
+    pipeline.consumer.connect = _flaky(api_database_url, failures=2)
+    pipeline.upload("compliance/CMP-SOP-993@1.0.md", corpus_file("CMP-SOP-993", "duku"))
+
+    first = pipeline.consumer.handle(pipeline.receive())
+    assert pipeline.receive(wait_s=0)["Records"] == []  # hidden for 1 s
+    second = pipeline.consumer.handle(pipeline.receive(wait_s=3))  # receive count 2
+    hidden_until = time.monotonic() + 1.5
+    while time.monotonic() < hidden_until:  # now hidden for 2 s
+        assert pipeline.receive(wait_s=0)["Records"] == []
+    third = pipeline.consumer.handle(pipeline.receive(wait_s=3))
+
+    assert len(first["batchItemFailures"]) == len(second["batchItemFailures"]) == 1
+    assert third == {"batchItemFailures": []}
+    assert await _search(api, "duku") == ["CMP-SOP-993"]
+
+
+def _parked(pipeline: Pipeline) -> list[str]:
+    """The bodies waiting in the dead-letter queue."""
+    received = pipeline.sqs.receive_message(
+        QueueUrl=pipeline.queue.dlq_url, MaxNumberOfMessages=10, WaitTimeSeconds=1
+    ).get("Messages", [])
+    for message in received:  # put back at once, so a later look sees them too
+        pipeline.sqs.change_message_visibility(
+            QueueUrl=pipeline.queue.dlq_url,
+            ReceiptHandle=message.get("ReceiptHandle", ""),
+            VisibilityTimeout=0,
+        )
+    return [m.get("Body", "") for m in received]
+
+
+def _until_parked(pipeline: Pipeline) -> None:
+    """Receive and fail until SQS moves the message to the DLQ (three receives)."""
+    for _ in range(4):
+        pipeline.consumer.handle(pipeline.receive(wait_s=3))
+    assert len(_parked(pipeline)) == 1
+
+
+def test_a_file_that_can_never_be_a_document_is_parked_after_three_receives(
+    pipeline: Pipeline,
+) -> None:
+    pipeline.upload("compliance/CMP-SOP-994@1.0.md", b"## 1 No control block\n")
+
+    results = [pipeline.consumer.handle(pipeline.receive(wait_s=3)) for _ in range(3)]
+
+    # No backoff for a permanent failure: each receive comes straight back.
+    assert all(len(r["batchItemFailures"]) == 1 for r in results)
+    assert pipeline.receive(wait_s=2)["Records"] == []
+    [parked] = _parked(pipeline)
+    assert "CMP-SOP-994%401.0.md" in parked
+
+
+async def test_only_the_failed_message_of_a_batch_returns(
+    api: AsyncClient, pipeline: Pipeline
+) -> None:
+    pipeline.upload("compliance/CMP-SOP-995@1.0.md", b"## 1 No control block\n")
+    pipeline.upload("compliance/CMP-SOP-996@1.0.md", corpus_file("CMP-SOP-996", "rollinia"))
+    batch = pipeline.receive()
+    while len(batch["Records"]) < 2:  # the two notifications may arrive apart
+        batch["Records"] += pipeline.receive(wait_s=3)["Records"]
+
+    result = pipeline.consumer.handle(batch)
+
+    poison = next(r["messageId"] for r in batch["Records"] if "CMP-SOP-995" in r["body"])
+    assert result == {"batchItemFailures": [{"itemIdentifier": poison}]}
+    assert await _search(api, "rollinia") == ["CMP-SOP-996"]
+
+
+async def test_a_parked_message_is_redriven_and_ingested_once_the_file_is_fixed(
+    api: AsyncClient, pipeline: Pipeline
+) -> None:
+    key = "compliance/CMP-SOP-997@1.0.md"
+    pipeline.upload(key, b"## 1 No control block\n")
+    _until_parked(pipeline)
+    pipeline.s3.put_bucket_notification_configuration(
+        Bucket=pipeline.bucket, NotificationConfiguration={}
+    )
+    pipeline.upload(key, corpus_file("CMP-SOP-997", "santol"))  # the cause, fixed
+
+    moved = redrive(pipeline.sqs, dlq_arn=pipeline.queue.dlq_arn, queue_arn=pipeline.queue.arn)
+    result = pipeline.consumer.handle(pipeline.receive())
+
+    assert moved == 1
+    assert result == {"batchItemFailures": []}
+    assert await _search(api, "santol") == ["CMP-SOP-997"]
+    assert _parked(pipeline) == []
+
+
+async def test_the_poller_ingests_and_deletes_what_it_handled(
+    api: AsyncClient, pipeline: Pipeline, tmp_path: Path
+) -> None:
+    pipeline.upload("compliance/CMP-SOP-998@1.0.md", corpus_file("CMP-SOP-998", "marang"))
+    heartbeat = tmp_path / "heartbeat"
+
+    poll(pipeline.consumer, queue_arn=pipeline.queue.arn, rounds=3, wait_s=2, heartbeat=heartbeat)
+
+    assert await _search(api, "marang") == ["CMP-SOP-998"]
+    assert heartbeat.exists()
+    attributes = pipeline.sqs.get_queue_attributes(
+        QueueUrl=pipeline.queue.url,
+        AttributeNames=["ApproximateNumberOfMessages", "ApproximateNumberOfMessagesNotVisible"],
+    )["Attributes"]
+    assert attributes == {
+        "ApproximateNumberOfMessages": "0",
+        "ApproximateNumberOfMessagesNotVisible": "0",
+    }
+
+
+async def test_the_lambda_handler_builds_its_consumer_from_the_environment(
+    api: AsyncClient,
+    pipeline: Pipeline,
+    api_database_url: str,
+    dynamodb_endpoint: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for name, value in {
+        "DATABASE_URL": api_database_url,
+        "INGEST_QUEUE_URL": pipeline.queue.url,
+        "AWS_ENDPOINT_URL": dynamodb_endpoint,
+        "AWS_DEFAULT_REGION": "eu-north-1",
+        "AWS_ACCESS_KEY_ID": "test",
+        "AWS_SECRET_ACCESS_KEY": "test",
+    }.items():
+        monkeypatch.setenv(name, value)
+    pipeline.upload("compliance/CMP-SOP-999@1.0.md", corpus_file("CMP-SOP-999", "bilimbi"))
+
+    result = handler(pipeline.receive(), None)
+
+    assert result == {"batchItemFailures": []}
+    assert await _search(api, "bilimbi") == ["CMP-SOP-999"]

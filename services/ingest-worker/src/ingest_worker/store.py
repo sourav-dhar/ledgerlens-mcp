@@ -17,6 +17,8 @@ from kosha_domain.ids import IdPrefix, new_id
 from kosha_domain.vocabulary import DocumentStatus
 
 ROLE = "kosha_ingest"
+CONSUMER = "ingest-worker"
+"""This consumer's name in ``ops.processed_events``, which other consumers share."""
 
 
 class Outcome(StrEnum):
@@ -26,6 +28,8 @@ class Outcome(StrEnum):
     """The same version with different bytes: its record and chunks replaced."""
     UNCHANGED = "unchanged"
     """The same bytes as the stored version: nothing written."""
+    DUPLICATE = "duplicate"
+    """The event was applied before (SQS delivers at least once): nothing written."""
 
 
 def _version_key(version: str) -> tuple[int, ...]:
@@ -106,8 +110,18 @@ def _settle_versions(
     return status.value, previous, following
 
 
-def ingest(conn: psycopg.Connection, prepared: PreparedDocument, *, s3_uri: str) -> Outcome:
-    """Store ``prepared`` unless the same bytes are already stored for its version."""
+def ingest(
+    conn: psycopg.Connection,
+    prepared: PreparedDocument,
+    *,
+    s3_uri: str,
+    event_id: str | None = None,
+) -> Outcome:
+    """Store ``prepared`` unless the same bytes are already stored for its version.
+
+    With ``event_id``, the event is recorded in ``ops.processed_events`` in the same
+    transaction, and an event already recorded changes nothing: a redelivery cannot apply a
+    stale object over a newer one."""
     record = prepared.document
     params: dict[str, object] = {
         "doc_code": record.doc_code,
@@ -132,6 +146,14 @@ def ingest(conn: psycopg.Connection, prepared: PreparedDocument, *, s3_uri: str)
         # Every version of one code takes its turn: two ingests of a code would otherwise
         # lock each other's rows in opposite orders, or both insert an effective version.
         conn.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", [record.doc_code])
+        if event_id is not None:
+            first = conn.execute(
+                "INSERT INTO ops.processed_events (consumer, event_id) VALUES (%s, %s)"
+                " ON CONFLICT DO NOTHING RETURNING event_id",
+                [CONSUMER, event_id],
+            ).fetchone()
+            if first is None:
+                return Outcome.DUPLICATE
         found = conn.cursor(row_factory=dict_row).execute(_FIND, params).fetchone()
         if found is not None and found["sha256"] == prepared.sha256:
             return Outcome.UNCHANGED
