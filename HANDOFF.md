@@ -2,7 +2,7 @@
 
 > Read at the start of every session; rewrite at the end of every session. Durable lessons go to [MEMORY.md](MEMORY.md), standing rules to [CLAUDE.md](CLAUDE.md).
 
-**Last updated:** 2026-12-05 · **Current release:** v0.3.0 (0.3.1 pending in #39) · **Phase in progress:** P3 MCP gateway: foundation (#23), real-data tests and KYC (#28), payments tools (#30), AML-alert tools (#31), knowledge tools (#32), write tools (#33), PII guard and HTTP authentication (#36), rate limits (#37), audit (this PR) · **Next:** load shedding, resources and prompts
+**Last updated:** 2026-12-05 · **Current release:** v0.3.0 (0.3.1 pending in #39) · **Phase in progress:** P3 MCP gateway: foundation (#23), real-data tests and KYC (#28), payments tools (#30), AML-alert tools (#31), knowledge tools (#32), write tools (#33), PII guard and HTTP authentication (#36), rate limits (#37), audit (#40), load shedding (this PR) · **Next:** resources and prompts, then the P3 exit run
 
 ## Where things stand
 
@@ -18,6 +18,7 @@ P2 is complete (see the core-api LLD §8 failure matrix). P3's foundation landed
 | Cursors | `cursors.py` | HMAC-signed `{v, k, q, sub, exp}` (LLD §5), wired with `CURSOR_KEYS`; `search_transactions` and `list_aml_alerts` bind their filters (lists sorted, `limit` excluded) and the caller, so a cursor cannot cross searches |
 | Authentication | `auth/verifier.py`, `auth/provider.py` | Stage 2: FastMCP's `JWTVerifier` (RS256 only, cached JWKS, one refetch per `JWKS_REFRESH_INTERVAL_S` on an unknown `kid`, `iss`, `exp`, `nbf`, `aud` when `JWT_AUDIENCE` is set) plus `token_use == access`; a missing or bad token is `401` with `WWW-Authenticate` naming the RFC 9728 metadata (`/.well-known/oauth-protected-resource/mcp`). `JWT_ISSUER`, `JWT_JWKS_URI` (https) and `PUBLIC_URL` are all-or-none; with none the gateway starts and `Authorize` refuses every call ([ADR 0018](docs/adr/0018-access-tokens-verified-by-fastmcp-jwt-with-a-token-use-check.md)) |
 | PII guard | `tests/test_pii_guard.py` | Walks every registered tool's output model, however nested, and fails on a mobile, email, date of birth, PAN, Aadhaar, account number or VPA field with no masking rule |
+| Load shedding | `middleware/load_shed.py`, `http_errors.py` | Stage 1, outermost (`app.add_middleware`, so outside FastMCP's authentication): an instance already answering `MAX_IN_FLIGHT` (64) MCP requests answers the next `503` with `Retry-After: 1` and the `overloaded` error body, without verifying its token (proved with a token whose new `kid` would force a JWKS fetch). Only the MCP path is counted; probes are never shed; a slot is released however the request ends. Shedding for a spent request budget waits for the deadline stage in P4 (`kosha-resilience`). On Lambda an environment serves one request at a time, so this guards stuck instances and container runs |
 | Audit | `audit.py`, `middleware/audit.py` | Stage 9: wraps `Authorize`, inside `ErrorResults`. One record per tool call with the caller's Role and client, the tool, the identifiers among the arguments, outcome (`denied` for an identity or scope refusal), error code, latency and the trace ID the caller was given; arguments are only hashed. `audit_id` is minted once per call; the write is bounded by `AUDIT_TIMEOUT_S` (1 s) and never fails the call (logged). A tool marks `pii_unmasked` through the call's trail (`note_pii_unmasked`), as `get_kyc_status` does on a reveal, which leaves two records: core-api's, in the unmasking transaction, and the gateway's. A verified caller with no Role is recorded as `unassigned`; with no verified identity nothing is written (nobody to sign as) |
 | Rate limiting | `ratelimit/`, `middleware/rate_limit.py` | Stage 3, after authentication and before dispatch: two token buckets per verified call, `(client_id, sub)` 60/min burst 20 and `client_id` 300/min burst 100 (settings `PRINCIPAL_*`, `CLIENT_*`), charged the tool's weight from `TOOL_WEIGHTS` (held to the resilience LLD by a test) and any other MCP request 1 token. Over the limit: `429`, `Retry-After`, `RateLimit-Policy`, `RateLimit` and the error body with `retry_after_s`; allowed answers carry the same headers. Anonymous and forged requests are never charged (`401`); bodies over 1 MiB are `413`. Buckets are shared in DynamoDB (`RATE_LIMIT_TABLE`, conditional writes, TTL one hour, boto3 on threads with short timeouts); a refusal refunds the other bucket; when the table is down or contended the instance limits with its own buckets (`RateLimiter.degraded`) and returns to the shared ones on the next success. Without `RATE_LIMIT_TABLE` each instance limits by itself ([ADR 0015](docs/adr/0015-layered-rate-limits-weighted-and-fail-soft.md)) |
 | Runtime | `runtime.py`, `server.py` | Lifespan opens one core-api client per instance; without `INTERNAL_SIGNING_KEY` tools answer `dependency_unavailable`. Middleware order: `ErrorResults` outermost, then `Authorize` |
@@ -54,9 +55,8 @@ Read first: LLD mcp-gateway §2-§7, ADR 0015 (rate limits) and 0017 (write conf
 
 1. Branch `feat/p3-<slug>` from an up-to-date `main`.
 2. 15 of 16 tools are live; `screen_entity` waits for P4's screening client.
-3. **Load shedding** (stage 1, resilience LLD §7): `503` with `Retry-After` when in-flight requests exceed `MAX_IN_FLIGHT` (default 64) or the remaining budget is too small; an ASGI middleware outside authentication, so it must not need a verified identity; and the deadline stage (6) it shares a budget with.
-4. **Resources and prompts** (LLD §2: `resources.py` for `kb://{department}/{doc_code}` and `customer://{customer_id}`, through the same ceiling, masking and 12 KB budget as the tools; `prompts.py`). Every tool module already has an end-to-end file; new modules follow `tests/integration/test_knowledge_end_to_end.py` (real core-api, committed rows, unique per test).
-5. **The P3 exit run:** the tool matrix against the compose stack itself (`uv run poe up`), once the seed below is done.
+3. **Resources and prompts** (LLD §2: `resources.py` for `kb://{department}/{doc_code}` and `customer://{customer_id}`, through the same ceiling, masking and 12 KB budget as the tools; `prompts.py`). Every tool module already has an end-to-end file; new modules follow `tests/integration/test_knowledge_end_to_end.py` (real core-api, committed rows, unique per test).
+4. **The P3 exit run:** the tool matrix against the compose stack itself (`uv run poe up`), once the seed below is done.
 
 ## Open items
 
@@ -72,4 +72,4 @@ Read first: LLD mcp-gateway §2-§7, ADR 0015 (rate limits) and 0017 (write conf
 
 ## Suggested opening prompt for the next session
 
-> Continue LedgerLens: P3 continued per HANDOFF.md, starting with load shedding.
+> Continue LedgerLens: P3 continued per HANDOFF.md, starting with resources and prompts.
