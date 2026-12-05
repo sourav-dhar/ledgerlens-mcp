@@ -46,6 +46,7 @@ kosha-core-api = { workspace = true }
 kosha-mcp-gateway = { workspace = true }
 kosha-screening-sim = { workspace = true }
 kosha-ingest-worker = { workspace = true }
+kosha-embeddings-sim = { workspace = true }
 
 # ---------------------------------------------------------------- ruff
 [tool.ruff]
@@ -103,7 +104,7 @@ filterwarnings = ["error"]
 
 [tool.coverage.run]
 branch = true
-source_pkgs = ["kosha_domain", "kosha_datagen", "kosha_corpus", "kosha_embeddings", "ingest_worker", "kosha_resilience", "core_api", "mcp_gateway", "screening_sim"]
+source_pkgs = ["kosha_domain", "kosha_datagen", "kosha_corpus", "kosha_embeddings", "ingest_worker", "embeddings_sim", "kosha_resilience", "core_api", "mcp_gateway", "screening_sim"]
 # Alembic runs env.py and the revisions (literal DDL) against a real database; the
 # integration suite asserts what they create, which line coverage cannot express.
 omit = ["**/tests/**", "**/migrations/env.py", "**/migrations/versions/*"]
@@ -133,6 +134,7 @@ docs = { cmd = "mkdocs serve", help = "Preview the docs site" }
 corpus-load = { cmd = "python -m ingest_worker load corpus", help = "Ingest corpus/ into $DATABASE_URL through the ingestion pipeline (repeatable: unchanged files are skipped)", env = { DATABASE_URL.default = "postgresql://kosha:kosha-local-only@127.0.0.1:55432/kosha" } }
 corpus-upload = { cmd = "python -m ingest_worker upload corpus", help = "Put corpus/ in the local stack's corpus bucket; its notifications queue each file for the ingest worker", env = { AWS_ENDPOINT_URL.default = "http://127.0.0.1:4566", AWS_DEFAULT_REGION.default = "eu-north-1", AWS_ACCESS_KEY_ID.default = "test", AWS_SECRET_ACCESS_KEY.default = "test" } }
 redrive = { cmd = "python -m ingest_worker redrive", help = "Move the messages parked in the ingest dead-letter queue back to the queue, once the cause is fixed", env = { AWS_ENDPOINT_URL.default = "http://127.0.0.1:4566", AWS_DEFAULT_REGION.default = "eu-north-1", AWS_ACCESS_KEY_ID.default = "test", AWS_SECRET_ACCESS_KEY.default = "test", INGEST_QUEUE_URL.default = "http://127.0.0.1:4566/000000000000/kosha-ingest", INGEST_DLQ_URL.default = "http://127.0.0.1:4566/000000000000/kosha-ingest-dlq" } }
+embeddings-record = { cmd = "python scripts/record_embeddings.py", help = "Record the vectors the embeddings simulator replays, embedding what is missing with the real OpenAI API (OPENAI_API_KEY; a few cents for the whole corpus)" }
 corpus-build = { cmd = "python -m kosha_corpus --out corpus", help = "Render the knowledge-base corpus into corpus/ from its sources (committed; CI fails if it is stale)" }
 readme-assets = { cmd = "python scripts/readme_assets.py", help = "Regenerate the README's figures (version, tool and ADR counts are read from the repo)" }
 docs-check = { cmd = "python scripts/check_mermaid.py", help = "Parse every Mermaid diagram with Mermaid's CLI (needs Node.js 20+)" }
