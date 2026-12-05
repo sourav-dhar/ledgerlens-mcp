@@ -16,6 +16,7 @@ from identity_provider import AUDIENCE, ISSUER, JWKS_URI, PUBLIC_URL, FakeIdenti
 from signed import TEST_KEY
 
 from mcp_gateway.app import serve_http
+from mcp_gateway.chaos import Effects
 from mcp_gateway.ratelimit import RateLimiter
 from mcp_gateway.server import create_server
 from mcp_gateway.settings import Settings
@@ -41,11 +42,15 @@ async def serve(
     *,
     limiter: RateLimiter | None = None,
     core_api: FakeCoreApi | None = None,
+    chaos_effects: Effects | None = None,
     **overrides: Any,
 ) -> AsyncGenerator[AsyncClient]:
     settings = settings_with_identity(**overrides)
     server = create_server(
-        settings, core_api_transport=core_api or FakeCoreApi(), jwks_client=idp.client()
+        settings,
+        core_api_transport=core_api or FakeCoreApi(),
+        jwks_client=idp.client(),
+        chaos_effects=chaos_effects,
     )
     app = serve_http(server, settings, limiter=limiter)
     async with (

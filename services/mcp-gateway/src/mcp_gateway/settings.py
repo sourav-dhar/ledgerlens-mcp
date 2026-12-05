@@ -90,6 +90,14 @@ class Settings(BaseSettings):
     client_burst: int = Field(default=100, ge=1)
     """The ceiling of everyone acting through one OAuth client."""
 
+    chaos_enabled: bool = False
+    """Honour signed fault-injection headers (resilience LLD §9). Off unless a demo or a
+    resilience test turns it on; a disabled gateway has no chaos stage and wraps nothing."""
+    chaos_key: SecretStr | None = None
+    """The key chaos headers are signed with; without one every header is ignored."""
+    chaos_operator_clients: str = ""
+    """Comma-separated OAuth client IDs whose verified calls may arm a fault."""
+
     machine_client_roles: dict[str, Role] = {}
     """Role of each service client that authenticates with client credentials (ADR 0016),
     as JSON: `{"e2e-runner": "demo_readonly"}`."""
@@ -106,7 +114,7 @@ class Settings(BaseSettings):
             raise ValueError(msg)
         return self
 
-    @field_validator("internal_signing_key", "cursor_keys")
+    @field_validator("internal_signing_key", "cursor_keys", "chaos_key")
     @classmethod
     def _keys_are_long_enough(cls, value: SecretStr | None) -> SecretStr | None:
         if value is not None and any(
