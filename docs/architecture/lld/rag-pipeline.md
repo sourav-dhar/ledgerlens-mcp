@@ -20,15 +20,20 @@ flowchart LR
 
 *Notice: the queue absorbs bursts and OpenAI rate limits; a document that keeps failing lands in the DLQ instead of blocking the others.*
 
+**Built so far (P5 slice 1):** the corpus, and parse, chunk and upsert, run by `poe corpus-load` from `corpus/` on disk (85 files in about four seconds). The S3 bucket, the queue and the consumer's recovery rows come in slice 2; the embed step, with the OpenAI client and its quota, in slice 3. Until then chunks are stored with `embedding = NULL`, which full-text search does not need.
+
 | Step | Detail |
 |---|---|
-| Parse | Markdown: `markdown-it-py` AST. PDF: `pymupdf` text + table extraction. DOCX: `python-docx`. HTML: `selectolax`. OpenAPI: one chunk per operation (method, path, params, responses) |
-| Header block | Every document starts with a metadata block (doc code, version, status, effective date, owner, classification, regulatory refs). Parsed into `kb.documents`; missing block fails the document |
-| Chunking | Split on headings; keep `section_path` (`4 › 4.2 Enhanced Due Diligence`); split long sections at paragraph boundaries to ~600 tokens with 80-token overlap; tables kept whole when < 1,200 tokens |
+| Corpus | 72 documents in 85 versions, authored as Markdown sources with front matter ([packages/kosha-corpus](https://github.com/sourav-dhar/ledgerlens-mcp/tree/main/packages/kosha-corpus), its `catalogue.toml` and `AUTHORING.md`) and rendered by `poe corpus-build` into `corpus/`: 60 Markdown, 15 PDF (reportlab, with a DejaVu Sans subset for ₹), 6 DOCX (`python-docx`), 3 HTML and 1 OpenAPI. Every renderer is pure and stores its output uncompressed, so a rebuild is byte-identical on any machine; `corpus/` is committed and CI fails if a rebuild changes it |
+| Parse | One reader per format into the same blocks (heading, text, table). Markdown: `markdown-it-py`. HTML: `selectolax`. DOCX: `python-docx`, heading levels from the paragraph styles. PDF: `pdfplumber` (pdfminer.six), not PyMuPDF, whose AGPL licence does not suit an MIT repository shipping it in an image; headings come back from the generator's bold sizes, tables from their ruled grid, list items from the gap after their marker, and a paragraph or table split by a page break is joined. OpenAPI: one chunk per operation (method, path, tags, summary, description, parameters, responses), named by its `operationId`. A test reads every committed PDF, DOCX and HTML file and requires the same record, sections and words as its Markdown rendering |
+| Header block | Every document opens with a title and a document-control table (doc code, version, status, effective date, review due, department, type, owner, approver, classification, regulatory refs, tags); the OpenAPI document carries the same fields under `info.x-kosha-document`. Parsed into `kb.documents`. A file without one, in an unknown format, or with a value outside the vocabulary raises `UnreadableDocument`, a permanent failure |
+| Chunking | Split on headings below the title; `section_path` names ancestors by their number and the innermost heading in full (`4 › 4.2 Enhanced Due Diligence`); the revision history is a chunk, the disclaimer is not. A long section is packed at paragraph boundaries to ~600 tokens, each piece after the first opening with the last ~80 tokens of the one before; a table is never cut |
+| Token counts | Estimated at four characters per token: chunk sizing needs no more, and spend is counted from the usage the embedding call reports, so the 1.7 MB tiktoken table stays out of the image |
 | Contextual prefix | Each chunk is embedded as `"{title} — {section_path}\n\n{content}"` so short chunks keep their context |
 | Embedding | Batches of 64; `dimensions=1024`; retried with full jitter on `429`/`5xx`; token counts recorded |
-| Idempotency | `sha256` of the source file: unchanged files are skipped; changed files replace their chunks in one transaction |
-| Versions | A new version with `status = effective` sets the previous version to `superseded` in the same transaction |
+| Idempotency | `sha256` of the source file: the same bytes for a stored version are `unchanged` and skipped; changed bytes are `replaced`, record and chunks, in one transaction |
+| Versions | A new version with `status = effective` demotes the effective version it replaces to `superseded` before it is written (the index allows one effective version per code) and records `supersedes_doc_id`, in the same transaction. SQS does not keep order, so an older version that arrives after a newer effective one is stored as `superseded` |
+| Writer | The `kosha_ingest` role (revision 0009), the only one that may write `kb.*` ([data model §7](data-model.md#7-row-level-security-for-the-knowledge-base)) |
 
 DLQ handling: an alarm fires when `ApproximateNumberOfMessagesVisible > 0` on `ingest-dlq`. `poe corpus:redrive` starts an SQS redrive back to the main queue after the cause is fixed.
 

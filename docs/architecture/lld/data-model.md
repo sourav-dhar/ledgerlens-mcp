@@ -532,6 +532,8 @@ async with uow.read_only() as tx:
 | `analyst` | `confidential` |
 | `compliance_officer` | `restricted` |
 
+**Who writes the knowledge base.** Only `kosha_ingest` (revision 0009), the role the ingest worker runs as: `INSERT`/`UPDATE` on `kb.documents`, `INSERT`/`UPDATE`/`DELETE` on `kb.chunks` (a changed file replaces its chunks), `INSERT` on `ops.processed_events`, and unfiltered policies (`documents_ingest`, `chunks_ingest`) because it writes every classification. `kosha_app` keeps `SELECT` alone, so nothing in the API path can change the corpus; a test asserts it. The seed loader never writes `kb.*`: the corpus arrives only through ingestion (`poe corpus-load`).
+
 `set_config(..., true)` scopes the value to the transaction, so a pooled connection cannot leak a ceiling to the next request. `FORCE` applies the policy even to the table owner. An unknown ceiling fails the cast to `kb.classification`, so the query fails closed rather than defaulting. `chunks.classification` is pinned to its document's by a composite foreign key with `ON UPDATE CASCADE`, so reclassifying a document re-filters its chunks.
 
 ## 8. PII handling
