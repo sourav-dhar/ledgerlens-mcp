@@ -28,7 +28,7 @@ services/mcp-gateway/src/mcp_gateway/
 │   ├── customers.py     # search_customers, get_customer_profile
 │   ├── kyc.py           # get_kyc_status, list_kyc_documents
 │   ├── payments.py      # get_account_summary, search_transactions, get_transaction, get_spending_insights
-│   ├── risk.py          # list_aml_alerts, get_aml_alert, screen_entity
+│   ├── risk.py          # list_aml_alerts, get_aml_alert, screen_entity (deferred, never an error, when the vendor cannot be asked)
 │   ├── writes.py        # raise_dispute, flag_transaction_for_review
 │   ├── knowledge.py     # search_knowledge_base, get_document
 │   └── ops.py           # get_service_health
@@ -47,7 +47,7 @@ services/mcp-gateway/src/mcp_gateway/
 ├── errors.py            # error taxonomy; ErrorResults middleware -> isError results with a structured body
 └── clients/
     ├── core_api.py      # typed httpx client wrapped in kosha_resilience policies
-    └── screening.py     # typed httpx client for screening-sim, behind its own breaker
+    └── screening.py     # typed httpx client for screening-sim: own breaker, bulkhead, retries and outbound token bucket; unsigned; answers Screened or Deferred
 ```
 
 Tools are thin: validate input, check scope, call one `clients.*` method, mask, return. Domain logic lives in `core-api`.
@@ -139,6 +139,37 @@ def register(mcp: FastMCP) -> None:
 | Write tools carry `destructiveHint: False, idempotentHint: True` | Accurate hints help clients decide when to confirm |
 | Write tools request confirmation via MCP elicitation when the client supports it, in either protocol era (`input_required` on 2026-07-28 connections, `elicitation/create` before) | Falls back to an explicit `confirm: true` only when the client cannot ask; ignored when it can, since a model sets arguments ([ADR 0017](../../adr/0017-writes-confirmed-by-elicitation-in-either-protocol-era.md)) |
 
+### `screen_entity`: completed or deferred
+
+The one tool whose downstream is an outside party. Its answer is a normal result with a `status`, so an agent cannot mistake a vendor outage for a clean screening and is never told that a call failed when nothing about it was wrong.
+
+```python
+async def screen_entity(
+    ctx: Context,
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)],
+) -> Screening:
+    """Screen a name against the sanctions and PEP watch lists (the docstring tells an agent what deferred means)."""
+```
+
+| Field | `completed` | `deferred` |
+|---|---|---|
+| `status` | `"completed"` | `"deferred"` |
+| `decision` | `clear`, `potential_match` or `true_match` | `null` |
+| `matches` | Each with `list_source` (`un_sc`, `ofac_sdn`, `mha_uapa`, `internal_pep`), `matched_name`, `match_score` | `[]` |
+| `vendor_ref`, `screened_at` | The vendor's reference and UTC timestamp | `null` |
+| `retry_after_s`, `reason` | `null` | When to ask again, and why (below) |
+
+| `reason` | When | `retry_after_s` |
+|---|---|---|
+| `vendor_unavailable` | The vendor failed or timed out, after its retries (a connect error, a timeout, `502`, `503` or `504` is tried once more; a `500` is not retried) | The vendor's `Retry-After` if it sent one, else 5 s |
+| `circuit_open` | The vendor's breaker is open (or forced open): the vendor is not called | The breaker's open duration (30 s) |
+| `rate_limited` | The gateway's own outbound quota toward the vendor (5 requests per second, burst 5) is empty: the call is refused at once, never queued | The time until a token is free |
+| `busy` | All 8 bulkhead slots toward the vendor are in flight | 1 s |
+
+A deferral is **not** an `isError` result and the audit record counts it as a success; nothing is stored for later, because no worker exists to replay it. A bad `name` (empty or blank after trimming, over 200 characters, not a string) is `invalid_argument` before any call, and the value is never echoed back; a name the vendor itself rejects (`400`) is `invalid_argument` too, and is neither retried nor counted against the vendor's breaker. An exhausted request budget is `deadline_exceeded` from the deadline stage, like any tool. The tool is read-only and idempotent, and its `openWorldHint` is `true`: it reaches outside the system.
+
+The vendor is an external party, so its calls are **not signed** and carry neither `X-Request-Deadline` nor any core-api header; the call's deadline still bounds the attempts. The screening client accepts the HTTP transport, so a chaos wrapper (`target=screening-sim`) can sit in front of it. `get_service_health` lists `screening-sim` beside `core-api`, with its own breaker state and latency, and reports `degraded` while that breaker is open.
+
 ## 4. Error taxonomy
 
 Tool failures are returned as MCP tool results with `isError: true` and a structured body, so the model can reason about them. Protocol-level failures use HTTP status codes.
@@ -190,7 +221,7 @@ Encoding: `base64url(json(payload)) + "." + base64url(sig)`. Verification failur
 | `get_spending_insights` | `transactions:read` | no | Aggregates only |
 | `list_aml_alerts` | `aml:read` | masked | Soonest SLA first; signed cursor over `(sla_due_at, alert_id)` bound to the filters and the caller |
 | `get_aml_alert` | `aml:read` | masked | Rule thresholds, narrative and the triggering Transactions in the payments view (counterparties visible with `aml:read`; no device detail) |
-| `screen_entity` | `screening:run` | n/a | Behind vendor breaker; `status: deferred` when open |
+| `screen_entity` | `screening:run` | n/a | Own breaker, bulkhead and outbound quota; `status: deferred` with a `reason` and `retry_after_s` when the vendor cannot be asked now (never an error); the name is validated, never echoed, never recorded |
 | `raise_dispute` | `disputes:write` | n/a | Idempotent (`idempotency_key`, `replayed` on a retry), confirmed by the user (ADR 0017), audited, emits outbox event; amounts with `*_display` |
 | `flag_transaction_for_review` | `reviews:write` | n/a | Idempotent, confirmed by the user (ADR 0017), audited, marks the Transaction flagged, emits outbox event |
 | `search_knowledge_base` | `kb:read` | n/a | Role's ceiling enforced by RLS; best-first passages with citations under a reference-only `notice`; at most 8 passages and 12 KB (`omitted` counts the rest; RAG LLD §4) |
