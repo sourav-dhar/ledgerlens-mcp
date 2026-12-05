@@ -164,8 +164,8 @@ update(
 
 | Signal | Threshold | Response |
 |---|---|---|
-| In-flight requests per instance | > `MAX_IN_FLIGHT` (default 64) | `503` + `Retry-After: 1` |
-| Remaining budget at tool start | < tool's minimum (e.g. 300 ms) | `deadline_exceeded` without calling downstream |
+| In-flight requests per instance | >= `MAX_IN_FLIGHT` (default 64), counting MCP requests only | `503` + `Retry-After: 1` (**built in P3**). On Lambda an environment serves one request at a time, so there this guards a stuck instance and local or container runs; reserved concurrency (layer 7) does the shedding |
+| Remaining budget at tool start | < tool's minimum (e.g. 300 ms) | `deadline_exceeded` without calling downstream (P4, with the deadline) |
 | Breaker open for the tool's only dependency | open | `dependency_unavailable` immediately |
 
 ## 8. Degradation matrix
