@@ -4,6 +4,7 @@
 not follow would make every signed header in the end-to-end tests quietly ignored.
 """
 
+import json
 from pathlib import Path
 
 import yaml
@@ -29,4 +30,6 @@ def test_the_e2e_gateway_trusts_the_key_and_operator_the_test_signer_uses() -> N
 def test_the_operator_has_a_role_because_a_machine_client_has_no_groups() -> None:
     environment = _gateway_environment()
 
-    assert OPERATOR in environment["MACHINE_CLIENT_ROLES"]
+    # The e2e tests mint the operator's token with the analyst's scopes: a different Role would
+    # make the write they send `forbidden`, and a similarly named client would not be this one.
+    assert json.loads(environment["MACHINE_CLIENT_ROLES"]) == {OPERATOR: "analyst"}

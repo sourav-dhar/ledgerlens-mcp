@@ -1,8 +1,14 @@
 """What P4 built, seen on the running stack: a lost response, a forced breaker, a healing one.
 
 These need the e2e override (`compose.e2e.yaml`): chaos is on for one operator client, and the
-simulator's own fault knobs are reachable on its published port. Each test puts back what it
-changed, whatever happens: a breaker the test left open would fail the tests after it.
+simulator's own fault knobs (`CHAOS_ADMIN_ENABLED` in the base compose file) are reachable on
+its published port. A test that changes the vendor's breaker or the simulator ends, pass or
+fail, with the simulator reset and the breaker closed (`vendor_restored`): a breaker left open
+would otherwise fail the tests that run after it for a reason that has nothing to do with them.
+
+`ops-console` is the one fixed identity in the suite. The chaos operator allow-list is exact and
+a machine client's `sub` is its `client_id`, so it cannot be unique per run; its bucket (20
+tokens, one more a second) holds the two writes of the lost-response test (5 tokens each).
 """
 
 import asyncio
@@ -10,7 +16,7 @@ import time
 import uuid
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import boto3
 import httpx
@@ -32,6 +38,9 @@ from e2e_stack import (
 from identity_provider import FakeIdentityProvider
 
 from mcp_gateway.auth.scopes import ROLE_SCOPES, Role
+
+if TYPE_CHECKING:
+    from mypy_boto3_dynamodb.client import DynamoDBClient
 
 pytestmark = pytest.mark.anyio
 
@@ -81,7 +90,7 @@ async def until_state(
     pytest.fail(f"{dependency}'s breaker was never {wanted} within {within_s} s (last: {seen})")
 
 
-def table() -> Any:
+def table() -> "DynamoDBClient":
     return boto3.client(  # pyright: ignore[reportUnknownMemberType]
         "dynamodb",
         endpoint_url=DYNAMODB,
@@ -91,16 +100,46 @@ def table() -> Any:
     )
 
 
+VENDOR_FLAG = {"pk": {"S": "breaker#screening-sim"}, "forced": {"BOOL": True}}
+
+
+async def reset_vendor_breaker(caller: CallerFactory) -> None:
+    """Whatever state the vendor's breaker is in, leave it closed with an empty window.
+
+    Forcing it open and clearing the flag does it: leaving forced-open goes to closed and clears
+    the window (resilience LLD section 4), so a test can then count from zero.
+    """
+    table().put_item(TableName=RATE_LIMIT_TABLE, Item=VENDOR_FLAG)
+    try:
+        await until_state(caller, "screening-sim", "forced_open", within_s=20)
+    finally:
+        table().delete_item(TableName=RATE_LIMIT_TABLE, Key={"pk": VENDOR_FLAG["pk"]})
+    await until_state(caller, "screening-sim", "closed", within_s=20)
+
+
+@pytest.fixture
+async def vendor_restored(caller: CallerFactory) -> AsyncGenerator[None]:
+    """After the test, pass or fail: the simulator healthy and the vendor's breaker closed."""
+    try:
+        yield
+    finally:
+        async with httpx.AsyncClient(base_url=SCREENING) as sim:
+            await sim.delete("/admin/chaos")
+        if breaker_state(await health(caller(Role.ANALYST)), "screening-sim") != "closed":
+            await reset_vendor_breaker(caller)
+
+
 @asynccontextmanager
 async def vendor_down() -> AsyncGenerator[None]:
     """The simulator answers every screening with a 503, until the block ends."""
     async with httpx.AsyncClient(base_url=SCREENING) as sim:
         put = await sim.put("/admin/chaos", json={"error_rate": 1.0})
-        assert put.status_code == 200, "the simulator's chaos admin is off: use `poe up-e2e`"
+        assert put.status_code == 200, "the simulator's chaos admin is off (CHAOS_ADMIN_ENABLED)"
         try:
             yield
         finally:
-            await sim.delete("/admin/chaos")
+            reset = await sim.delete("/admin/chaos")
+            assert reset.status_code == 200, "the simulator's faults could not be cleared"
 
 
 async def test_the_gateway_reports_its_rate_limiter_as_shared_not_degraded(
@@ -141,34 +180,27 @@ async def test_a_response_lost_after_the_commit_is_written_once_and_replays_on_r
         struck = await flag(http, fault="lost")  # delivered and committed; every answer discarded
         assert struck["isError"], "the caller must not have seen the write's answer"
         assert struck["structuredContent"]["error"]["code"] == "deadline_exceeded"
-        assert (
-            count(
-                db, "SELECT count(*) FROM ops.transaction_reviews WHERE txn_id = %s", args["txn_id"]
-            )
-            == 1
-        )
-        [(review_id,)] = db.execute(
-            "SELECT review_id FROM ops.transaction_reviews WHERE txn_id = %s", [args["txn_id"]]
+        assert reviews_of(db, seed.lost_txn_id) == 1  # it was written, though nobody was told
+        [(review_id, committed_key)] = db.execute(
+            "SELECT review_id, idempotency_key FROM ops.transaction_reviews WHERE txn_id = %s",
+            [seed.lost_txn_id],
         ).fetchall()
+        assert committed_key == args["idempotency_key"]  # the caller's key is what was committed
 
         retried = await flag(http, fault=None)  # the caller asks again with the same key
 
     assert not retried["isError"], retried
     assert retried["structuredContent"]["replayed"] is True
     assert retried["structuredContent"]["review_id"] == review_id
-    # Two lost attempts and a retry, and still one review and one outbox event.
-    assert (
-        count(db, "SELECT count(*) FROM ops.transaction_reviews WHERE txn_id = %s", args["txn_id"])
-        == 1
-    )
+    # However many times the answer was lost, and the retry: one review, one outbox event.
+    assert reviews_of(db, seed.lost_txn_id) == 1
     assert count(db, "SELECT count(*) FROM ops.outbox WHERE aggregate_id = %s", review_id) == 1
 
 
-async def test_an_operator_can_force_the_vendor_breaker_open_and_clear_it_for_every_instance(
-    caller: CallerFactory,
+async def test_an_operator_can_force_the_vendor_breaker_open_and_clear_it(
+    caller: CallerFactory, vendor_restored: None
 ) -> None:
-    flag = {"pk": {"S": "breaker#screening-sim"}, "forced": {"BOOL": True}}
-    table().put_item(TableName=RATE_LIMIT_TABLE, Item=flag)
+    table().put_item(TableName=RATE_LIMIT_TABLE, Item=VENDOR_FLAG)
     try:
         await until_state(caller, "screening-sim", "forced_open", within_s=20)
         report = await health(caller(Role.ANALYST))
@@ -178,35 +210,38 @@ async def test_an_operator_can_force_the_vendor_breaker_open_and_clear_it_for_ev
         refused = await screen(caller(Role.ANALYST))
         assert (refused["status"], refused["reason"]) == ("deferred", "circuit_open")
     finally:
-        table().delete_item(TableName=RATE_LIMIT_TABLE, Key={"pk": flag["pk"]})
+        table().delete_item(TableName=RATE_LIMIT_TABLE, Key={"pk": VENDOR_FLAG["pk"]})
+        await until_state(caller, "screening-sim", "closed", within_s=20)
 
-    await until_state(caller, "screening-sim", "closed", within_s=20)
     assert (await screen(caller(Role.ANALYST)))["status"] == "completed"
 
 
 async def test_the_vendor_breaker_opens_when_the_vendor_fails_and_closes_when_it_heals(
-    caller: CallerFactory,
+    caller: CallerFactory, vendor_restored: None
 ) -> None:
+    await reset_vendor_breaker(caller)  # an empty window: the count below is exact
+
     async with vendor_down():
-        reasons: list[str] = []
-        for _ in range(14):
+        answers: list[dict[str, Any]] = []
+        for _ in range(11):  # a window of ten failures opens it; the eleventh finds it open
             # A fresh principal each time: a session costs its handshake as well as the call,
             # so a few screenings empty one principal's bucket. The pause keeps under the
             # instance's own quota of five screenings a second.
-            answer = await screen(caller(Role.ANALYST))
-            assert answer["status"] == "deferred", answer  # never an error result
-            reasons.append(answer["reason"])
-            if answer["reason"] == "circuit_open":
-                break
+            answers.append(await screen(caller(Role.ANALYST)))
             await asyncio.sleep(0.3)
 
-        assert reasons[0] == "vendor_unavailable"
-        assert reasons[-1] == "circuit_open", reasons  # it opened, within a window of ten
+        assert {a["status"] for a in answers} == {"deferred"}  # never an error result
+        assert [a["reason"] for a in answers] == ["vendor_unavailable"] * 10 + ["circuit_open"]
+        assert 25 < answers[-1]["retry_after_s"] <= 30  # the 30 s open duration, a little spent
         assert breaker_state(await health(caller(Role.ANALYST)), "core-api") == "closed"
 
-    # The vendor is back. The breaker lets calls through again after its open duration (30 s),
-    # three probes in a row close it, and a screening completes again.
+    # The vendor is back. The breaker lets probes through after its open duration (30 s); it
+    # takes three successful probes in a row to close it, not one.
     await until_state(caller, "screening-sim", "half_open", within_s=45, every_s=3)
-    for _ in range(3):
+    for probe in (1, 2):
         assert (await screen(caller(Role.ANALYST)))["status"] == "completed"
-    await until_state(caller, "screening-sim", "closed", within_s=10)
+        assert breaker_state(await health(caller(Role.ANALYST)), "screening-sim") == "half_open", (
+            f"closed after {probe} probe(s)"
+        )
+    assert (await screen(caller(Role.ANALYST)))["status"] == "completed"
+    assert breaker_state(await health(caller(Role.ANALYST)), "screening-sim") == "closed"
