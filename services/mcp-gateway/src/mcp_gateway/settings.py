@@ -19,7 +19,8 @@ class Settings(BaseSettings):
     every tool that needs core-api answers `dependency_unavailable`.
     """
 
-    model_config = SettingsConfigDict(extra="ignore", frozen=True)
+    # A rejected value must not be echoed: the startup error of a bad key would carry the key.
+    model_config = SettingsConfigDict(extra="ignore", frozen=True, hide_input_in_errors=True)
 
     host: str = "127.0.0.1"
     port: int = 8000
@@ -94,7 +95,9 @@ class Settings(BaseSettings):
     """Honour signed fault-injection headers (resilience LLD §9). Off unless a demo or a
     resilience test turns it on; a disabled gateway has no chaos stage and wraps nothing."""
     chaos_key: SecretStr | None = None
-    """The key chaos headers are signed with; without one every header is ignored."""
+    """The key chaos headers are signed with; without one every header is ignored. Unset, or
+    at least 32 bytes: an empty value stops startup even with chaos disabled, so compose and
+    IaC must omit the variable rather than leave it empty."""
     chaos_operator_clients: str = ""
     """Comma-separated OAuth client IDs whose verified calls may arm a fault."""
 
