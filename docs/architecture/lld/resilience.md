@@ -58,7 +58,7 @@ The deadline is an absolute UTC timestamp (not a duration), so clock time spent 
 
 On the wire it is `X-Request-Deadline`: a plain integer count of epoch milliseconds, already reduced by the hop margin. The header comes from the network, so anything else (missing, empty, non-digits, zero, more than 16 digits) means no deadline and never fails the request. A spent budget, or one smaller than the margin, starts nothing: `DeadlineExceeded` (`kosha_resilience.deadline`).
 
-`core-api` honours the header in an ASGI middleware: under 100 ms of budget after its 100 ms margin it answers `504 deadline_exceeded` before touching the database (the probes are exempt), otherwise the transaction's `statement_timeout` is `min(remaining - 100 ms, 3 s)` ([core-api LLD §2a](core-api.md)).
+**The budget chain across the two hops.** The gateway sends its deadline less 150 ms. `core-api` keeps a further 100 ms for the response to travel home and refuses only when nothing is left after it (remaining at most 100 ms); otherwise the transaction's `statement_timeout` is `min(remaining - 100 ms, 3 s)`, measured once a connection is in hand ([core-api LLD §2a](core-api.md)). So an attempt that starts with less than 150 + 100 = 250 ms left would reach `core-api` already refused, and the gateway must not start one: enforced by the gateway's per-attempt margin (§1, §7).
 
 ## 3. Retry with full jitter and a budget
 
@@ -170,7 +170,7 @@ update(
 | Signal | Threshold | Response |
 |---|---|---|
 | In-flight requests per instance | >= `MAX_IN_FLIGHT` (default 64), counting MCP requests only | `503` + `Retry-After: 1` (**built in P3**). On Lambda an environment serves one request at a time, so there this guards a stuck instance and local or container runs; reserved concurrency (layer 7) does the shedding |
-| Remaining budget at tool start | < 300 ms | `deadline_exceeded` without calling downstream (**built in P4**, with the deadline stage) |
+| Remaining budget at tool start | < 0.45 s (the 250 ms two-hop floor above, plus room for the call to be worth making) | `deadline_exceeded` without calling downstream (**built in P4**, with the deadline stage) |
 | Breaker open for the tool's only dependency | open | `dependency_unavailable` immediately (**built in P4**) |
 
 ## 8. Degradation matrix
