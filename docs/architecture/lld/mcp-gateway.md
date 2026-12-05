@@ -19,7 +19,7 @@ services/mcp-gateway/src/mcp_gateway/
 │   ├── authorize.py     # stage 4: principal from the token, scope from TOOL_SCOPES (fail closed)
 │   ├── rate_limit.py    # stage 3, ASGI: prices the call from its body, charges the verified principal, 429 + RateLimit headers (ADR 0015)
 │   ├── deadline.py      # request budget, X-Request-Deadline propagation
-│   ├── load_shed.py     # stage 1, ASGI, outermost: in-flight limit (P3); minimum remaining budget joins with the deadline stage (P4)
+│   ├── load_shed.py     # stage 1, ASGI, outermost: in-flight limit
 │   ├── chaos.py         # HMAC-verified fault injection (non-prod + operator scope)
 │   └── audit.py         # stage 9: wraps Authorize, one record per tool call, bounded write that never fails the call
 ├── tools/
@@ -71,7 +71,7 @@ flowchart LR
 
 | Order | Stage | Rejects with | Notes |
 |---|---|---|---|
-| 1 | Load shed | `503` + `Retry-After: 1` + the `overloaded` error body | In-flight MCP requests >= `MAX_IN_FLIGHT` (built); no usable budget (P4, needs the deadline stage). Outside authentication, so a refused request costs no signature verification; probes are never counted or shed |
+| 1 | Load shed | `503` + `Retry-After: 1` + the `overloaded` error body | In-flight MCP requests >= `MAX_IN_FLIGHT` (built); a budget too small to start is refused at stage 6 instead, because the tool is not known yet at stage 1. Outside authentication, so a refused request costs no signature verification; probes are never counted or shed |
 | 2 | Authenticate | `401` + `WWW-Authenticate` with `resource_metadata` | RS256 only; `iss`, `exp`, `nbf`, `token_use = access`, `aud` when configured; JWKS cached 1 h, refetched on an unknown `kid` at most once per `JWKS_REFRESH_INTERVAL_S` ([ADR 0018](../../adr/0018-access-tokens-verified-by-fastmcp-jwt-with-a-token-use-check.md)) |
 | 3 | Rate limit | `429` + `Retry-After` + `RateLimit-Policy` / `RateLimit` | Two token buckets, `(client_id, sub)` and `client_id`, charged the tool's weight; only a verified identity is charged, anonymous requests fall through to `401`; body capped at 1 MiB (`413`) because it is read to price the call ([resilience §6](resilience.md#6-rate-limiting-in-layers)) |
 | 4 | Authorize | tool error `forbidden` (`403` semantics) | Scope from `TOOL_SCOPES`; KB ceiling from role |

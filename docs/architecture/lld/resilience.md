@@ -168,8 +168,8 @@ update(
 | Signal | Threshold | Response |
 |---|---|---|
 | In-flight requests per instance | >= `MAX_IN_FLIGHT` (default 64), counting MCP requests only | `503` + `Retry-After: 1` (**built in P3**). On Lambda an environment serves one request at a time, so there this guards a stuck instance and local or container runs; reserved concurrency (layer 7) does the shedding |
-| Remaining budget at tool start | < tool's minimum (e.g. 300 ms) | `deadline_exceeded` without calling downstream (P4, with the deadline) |
-| Breaker open for the tool's only dependency | open | `dependency_unavailable` immediately |
+| Remaining budget at tool start | < 300 ms | `deadline_exceeded` without calling downstream (**built in P4**, with the deadline stage) |
+| Breaker open for the tool's only dependency | open | `dependency_unavailable` immediately (**built in P4**) |
 
 ## 8. Degradation matrix
 
@@ -229,10 +229,10 @@ flowchart LR
 | Identity provider rotates keys | JWT names an unknown `kid` | Request waits on one refetch | Refetch JWKS once (rate-limited), then validate; cached keys serve during outages (10 min + grace) | Auth-failure rate normal | P3 |
 | Rate-limit store (DynamoDB) down | Store errors | Per-instance buckets (fail soft, §6) | Back to shared buckets on first success | `rate_limiter_degraded` back to 0 | P3 |
 | Bad deploy | Canary alarms: error rate, latency, pre-traffic hook | 10% of traffic for 5 minutes | CodeDeploy shifts the alias back | Alarms clear | P6 |
-| Transient consumer error (OpenAI `429`, connection reset) | Exception in the consumer | Message returns to the queue | Visibility timeout grows with the receive count (`ChangeMessageVisibility`, exponential), so short outages retry with backoff instead of reaching the DLQ | Queue age drains | P4 |
-| Poison message | `maxReceiveCount` exceeded | Message parked in the DLQ | **Manual**: fix, then `poe redrive` (SQS message move task) | DLQ empty | P4 |
-| Duplicate delivery | `event_id` already in `ops.processed_events` | No second effect | Acknowledge and skip | Effect applied once | P4 (table now) |
-| Outbox relay crash or missed run | Outbox lag | Events wait in `ops.outbox`; nothing is lost | Next run (10 s) resumes; `SKIP LOCKED` lets runs overlap safely; EventBridge Scheduler retries a failed invocation | `outbox_lag_seconds` < 120 | P4 |
+| Transient consumer error (OpenAI `429`, connection reset) | Exception in the consumer | Message returns to the queue | Visibility timeout grows with the receive count (`ChangeMessageVisibility`, exponential), so short outages retry with backoff instead of reaching the DLQ | Queue age drains | P5 |
+| Poison message | `maxReceiveCount` exceeded | Message parked in the DLQ | **Manual**: fix, then `poe redrive` (SQS message move task) | DLQ empty | P5 |
+| Duplicate delivery | `event_id` already in `ops.processed_events` | No second effect | Acknowledge and skip | Effect applied once | P5 (table since P2) |
+| Outbox relay crash or missed run | Outbox lag | Events wait in `ops.outbox`; nothing is lost | Next run (10 s) resumes; `SKIP LOCKED` lets runs overlap safely; EventBridge Scheduler retries a failed invocation | `outbox_lag_seconds` < 120 | P6 |
 | NAT instance fails | EC2 status checks | Internet-bound calls fail; breakers open; OpenAI → full text, secrets served from cache | EC2 automatic recovery restarts the instance on healthy hardware | Breakers close | P6 |
 | RDS host failure (single-AZ) | RDS event, `/readyz` 503 | Every data tool answers `dependency_unavailable` quickly (breaker) | RDS replaces the host; pools reconnect via `check` | Synthetic probe green | P6 |
 | Database storage filling | Free-storage alarm | None needed | Storage autoscaling (20 → 40 GB) | Alarm clears | P6 |
@@ -242,4 +242,4 @@ flowchart LR
 
 **Synthetic probe.** A scheduled Lambda calls `core-api` `/readyz` and one cheap read tool through the gateway with client credentials every 5 minutes, publishing `synthetic_success`. It catches what per-request metrics cannot: a stack that is quietly receiving no traffic.
 
-**Proving it.** Each automatic row gets a test that injects the failure (chaos header, LocalStack fault, killed container) and asserts the recovery and its signal; P4's exit criterion, "breaker lifecycle demonstrated in tests", grows to cover this table.
+**Proving it.** Each automatic row gets a test that injects the failure (chaos header, LocalStack fault, killed container) and asserts the recovery and its signal; P4's exit criterion, "breaker lifecycle demonstrated in tests", grows to cover the rows of this table tagged P4 ([plan v1.3](../../plans/v1.3-worker-recovery-rows-follow-the-workers.md) moves the worker rows to the phases that build the workers).
