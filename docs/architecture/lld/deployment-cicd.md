@@ -12,6 +12,7 @@ flowchart LR
         types["Type check<br/>pyright strict"]
         unit["Unit + property tests"]
         integ["Integration tests<br/>testcontainers, LocalStack"]
+        e2e["End-to-end<br/>compose, identity, LocalStack"]
         sec["Security<br/>gitleaks, bandit, pip-audit"]
         build["Build images<br/>buildx, arm64, cache"]
         scan["Trivy scan"]
