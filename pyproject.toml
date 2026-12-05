@@ -123,6 +123,6 @@ up-e2e = { cmd = "docker compose -f compose.yaml -f compose.e2e.yaml up --build 
 test-e2e = { cmd = "pytest tests/e2e -m e2e", help = "End-to-end tests against the running stack (poe up-e2e first)" }
 down = { cmd = "docker compose -f compose.yaml -f compose.e2e.yaml down", help = "Stop the local stack, either flavour" }
 docs = { cmd = "mkdocs serve", help = "Preview the docs site" }
-readme-assets = { cmd = "python scripts/readme_assets.py", help = "Regenerate the README's animated SVGs (version, tool and ADR counts are read from the repo)" }
+readme-assets = { cmd = "python scripts/readme_assets.py", help = "Regenerate the README's figures (version, tool and ADR counts are read from the repo)" }
 docs-check = { cmd = "python scripts/check_mermaid.py", help = "Parse every Mermaid diagram with Mermaid's CLI (needs Node.js 20+)" }
 tunnel = { cmd = "ngrok http 8700", help = "Expose the local MCP gateway (dev only)" }
