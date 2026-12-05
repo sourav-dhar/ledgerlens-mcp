@@ -15,6 +15,7 @@ def main() -> None:
         log_level=settings.log_level,
         proxy_headers=True,
         server_header=False,
+        timeout_graceful_shutdown=5,
     )
 
 
