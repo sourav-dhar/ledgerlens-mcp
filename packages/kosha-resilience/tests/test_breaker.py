@@ -363,14 +363,63 @@ async def test_a_spent_budget_inside_a_probe_says_nothing_about_the_dependency()
     assert circuit.state is BreakerState.CLOSED
 
 
-async def test_a_spent_budget_does_not_dilute_the_window_of_a_closed_breaker() -> None:
-    circuit = breaker()
+async def test_a_spent_budget_does_not_count_toward_the_window_of_a_closed_breaker() -> None:
+    circuit = breaker(failure_threshold=0.75)
     await _run(circuit, "ff")
 
-    for _ in range(2):  # recorded as healthy answers these would fill the window: f, f, s, s
+    for _ in range(2):  # counted as healthy answers, the window would become f, f, s, s
         with pytest.raises(DeadlineExceeded):
             await circuit.call(_out_of_time)
-
     assert circuit.state is BreakerState.CLOSED
-    await _run(circuit, "ff")  # the window is still f, f, f, f
+
+    await _run(circuit, "ff")  # the window is f, f, f, f: three quarters failed
     assert circuit.state is BreakerState.OPEN
+
+
+async def test_a_spent_budget_from_an_earlier_episode_does_not_free_a_slot_in_a_later_one() -> None:
+    clock = FakeClock()
+    circuit = await _half_open(clock)
+    gate, hold = asyncio.Event(), asyncio.Event()
+
+    async def slow_then_out_of_time() -> str:
+        await gate.wait()
+        raise DeadlineExceeded("the request budget ran out")
+
+    async def held() -> str:
+        await hold.wait()
+        return "ok"
+
+    stale = asyncio.create_task(circuit.call(slow_then_out_of_time))
+    await asyncio.sleep(0)
+    await _run(circuit, "f")  # a second probe fails: open again, the first still out
+    clock.advance(15.0)
+    assert circuit.state is BreakerState.HALF_OPEN  # a new episode
+
+    probes = [asyncio.create_task(circuit.call(held)) for _ in range(3)]
+    await asyncio.sleep(0)
+    gate.set()
+    with pytest.raises(DeadlineExceeded):
+        await stale  # the old probe's budget runs out in the middle of the new episode
+
+    with pytest.raises(CircuitOpen):  # still three in flight: its release must not free a slot
+        await circuit.call(succeed)
+    hold.set()
+    await asyncio.gather(*probes)
+    assert circuit.state is BreakerState.CLOSED
+
+
+async def test_a_cancelled_probe_gives_its_slot_back() -> None:
+    circuit = await _half_open(FakeClock())
+
+    async def hangs() -> str:
+        await asyncio.Event().wait()
+        return "never"
+
+    # The audit write is bounded by an asyncio.timeout around the policy: it cancels the probe.
+    with pytest.raises(TimeoutError):
+        async with asyncio.timeout(0.01):
+            await circuit.call(hangs)
+
+    assert circuit.state is BreakerState.HALF_OPEN
+    await _run(circuit, "sss")  # a leaked slot would refuse the third probe and wedge it
+    assert circuit.state is BreakerState.CLOSED

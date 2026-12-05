@@ -9,7 +9,7 @@ from hypothesis import strategies as st
 from hypothesis.stateful import RuleBasedStateMachine, precondition, rule
 
 from kosha_resilience.breaker import ALLOWED_TRANSITIONS, BreakerState, CircuitBreaker
-from kosha_resilience.errors import CircuitOpen
+from kosha_resilience.errors import CircuitOpen, DeadlineExceeded
 
 OPEN_FOR_S = 15.0
 OVERRIDE_TTL_S = 5.0
@@ -52,7 +52,7 @@ class BreakerMachine(RuleBasedStateMachine):
                 raise outcome
             return "ok"
 
-        with contextlib.suppress(CircuitOpen, Boom, Healthy4xx):
+        with contextlib.suppress(CircuitOpen, Boom, Healthy4xx, DeadlineExceeded):
             asyncio.run(self.circuit.call(downstream))
 
     @rule()
@@ -62,6 +62,37 @@ class BreakerMachine(RuleBasedStateMachine):
     @rule()
     def a_call_fails(self) -> None:
         self._call(Boom)
+
+    @rule()
+    def the_window_fails(self) -> None:
+        for _ in range(6):  # a whole window, so that the breaker is often open or half-open
+            self._call(Boom)
+
+    @precondition(
+        lambda self: (
+            self.circuit.state in (BreakerState.CLOSED, BreakerState.HALF_OPEN) and not self.forced
+        )
+    )
+    @rule()
+    def a_call_runs_out_of_budget(self) -> None:
+        state = self.circuit.state  # read first: it may settle open -> half-open by itself
+        transitions = len(self.transitions)
+        self._call(DeadlineExceeded)
+        assert self.circuit.state is state  # it says nothing about the dependency
+        assert len(self.transitions) == transitions
+
+    @rule()
+    def the_cool_down_passes(self) -> None:
+        self.clock.advance(OPEN_FOR_S)
+
+    @precondition(lambda self: self.circuit.state is BreakerState.HALF_OPEN and not self.forced)
+    @rule()
+    def probes_that_run_out_of_budget_leave_the_slots_free(self) -> None:
+        for _ in range(3):  # as many as there are probe slots: a leak per call would wedge it
+            self._call(DeadlineExceeded)
+        before = self.reached_downstream
+        self._call(None)
+        assert self.reached_downstream == before + 1  # a probe is still admitted
 
     @rule()
     def a_call_gets_a_client_error(self) -> None:

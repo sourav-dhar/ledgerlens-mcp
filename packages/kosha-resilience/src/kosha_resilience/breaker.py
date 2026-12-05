@@ -132,17 +132,30 @@ class CircuitBreaker:
         try:
             result = await call()
         except DeadlineExceeded:
-            # The caller's budget ran out before the dependency could answer: it says nothing
-            # about the dependency, so it is neither a success nor a failure, and a probe
-            # slot it took goes back so the breaker cannot wedge half-open.
-            if probing and epoch == self._epoch and self._probes_admitted > 0:
-                self._probes_admitted -= 1
+            # Too little budget was left to ask the dependency anything: it says nothing about
+            # the dependency, so it is neither a success nor a failure (see `_release`).
+            self._release(probing=probing, epoch=epoch)
             raise
         except Exception as exc:
             self._record(failed=self._is_failure(exc), epoch=epoch)
             raise
+        except BaseException:
+            # Cancelled (a caller's timeout, a shutdown): no outcome either. Without this a
+            # probe cancelled in half-open would keep its slot for ever and the breaker would
+            # refuse every call on this instance until it was recycled.
+            self._release(probing=probing, epoch=epoch)
+            raise
         self._record(failed=False, epoch=epoch)
         return result
+
+    def _release(self, *, probing: bool, epoch: int) -> None:
+        """Give back the probe slot a call took that ended with no outcome.
+
+        Only while the breaker is still in the half-open episode that admitted the call: a
+        later episode has counted its own probes and this one is not among them.
+        """
+        if probing and epoch == self._epoch:
+            self._probes_admitted -= 1
 
     def _record(self, *, failed: bool, epoch: int) -> None:
         if epoch != self._epoch:
