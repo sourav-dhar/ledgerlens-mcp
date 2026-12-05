@@ -15,7 +15,16 @@ import uuid
 from enum import StrEnum
 from typing import ClassVar, override
 
-from fastmcp.exceptions import ResourceError, ToolError, ValidationError
+from fastmcp.exceptions import (
+    NotFoundError as UnknownItemError,
+)
+from fastmcp.exceptions import (
+    PromptError,
+    ResourceError,
+    ToolError,
+    ValidationError,
+)
+from fastmcp.prompts.base import PromptResult
 from fastmcp.resources.base import ResourceResult
 from fastmcp.server.middleware import CallNext, Middleware, MiddlewareContext
 from fastmcp.tools.base import ToolResult
@@ -211,6 +220,33 @@ class ErrorResults(Middleware):
         context: MiddlewareContext[mt.ReadResourceRequestParams],
         call_next: CallNext[mt.ReadResourceRequestParams, ResourceResult],
     ) -> ResourceResult:
+        return await self._failing_with_a_body(
+            context, call_next, what=str(context.message.uri), fail_with=ResourceError
+        )
+
+    @override
+    async def on_get_prompt(
+        self,
+        context: MiddlewareContext[mt.GetPromptRequestParams],
+        call_next: CallNext[mt.GetPromptRequestParams, PromptResult],
+    ) -> PromptResult:
+        return await self._failing_with_a_body(
+            context, call_next, what=context.message.name, fail_with=PromptError
+        )
+
+    async def _failing_with_a_body[P, R](
+        self,
+        context: MiddlewareContext[P],
+        call_next: CallNext[P, R],
+        *,
+        what: str,
+        fail_with: type[Exception],
+    ) -> R:
+        """Run ``call_next``; a failure ends the request with the error body as its message.
+
+        A resource read or a prompt has no error result as a tool call does, so the body
+        travels as the text of the request's error, the same shape a tool's carries.
+        """
         trace_id = uuid.uuid4().hex
         if context.fastmcp_context is not None:
             await context.fastmcp_context.set_state(TRACE_ID, trace_id, serializable=False)
@@ -228,10 +264,10 @@ class ErrorResults(Middleware):
             body = ErrorBody(
                 code=ErrorCode.INVALID_ARGUMENT, message=_describe(exc), trace_id=trace_id
             )
-        except (ToolError, ResourceError):
-            logger.error(  # noqa: TRY400
-                "resource %s failed unexpectedly; trace_id=%s", context.message.uri, trace_id
-            )
+        except UnknownItemError:
+            body = ErrorBody(code=ErrorCode.NOT_FOUND, message="no such item", trace_id=trace_id)
+        except (ToolError, ResourceError, PromptError):
+            logger.error("%s failed unexpectedly; trace_id=%s", what, trace_id)  # noqa: TRY400
             body = ErrorBody(code=ErrorCode.INTERNAL, message=INTERNAL_MESSAGE, trace_id=trace_id)
         payload = {"error": body.model_dump(mode="json", exclude_none=True)}
-        raise ResourceError(json.dumps(payload))
+        raise fail_with(json.dumps(payload))
