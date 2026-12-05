@@ -96,7 +96,8 @@ class Retrier:
                 # attempt did fail, that failure is what the dependency did, and it must not be
                 # thrown away: a retry that does not fit leaves the original failure (§3).
                 if earlier is not None:
-                    raise earlier from None
+                    # Not `from`: it keeps the failure's own cause, which is what we are showing.
+                    raise earlier  # noqa: B904
                 raise
             except Exception as exc:
                 decision = classify(exc)
