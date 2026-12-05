@@ -17,7 +17,7 @@ services/mcp-gateway/src/mcp_gateway/
 │   └── scopes.py        # Scope, Role, ROLE_SCOPES, ROLE_KB_CEILING, TOOL_SCOPES (plan §4, §6 below)
 ├── middleware/
 │   ├── authorize.py     # stage 4: principal from the token, scope from TOOL_SCOPES (fail closed)
-│   ├── rate_limit.py    # DynamoDB token bucket -> 429 + Retry-After
+│   ├── rate_limit.py    # stage 3, ASGI: prices the call from its body, charges the verified principal, 429 + RateLimit headers (ADR 0015)
 │   ├── deadline.py      # request budget, X-Request-Deadline propagation
 │   ├── load_shed.py     # in-flight limit, minimum remaining budget
 │   ├── chaos.py         # HMAC-verified fault injection (non-prod + operator scope)
@@ -33,6 +33,12 @@ services/mcp-gateway/src/mcp_gateway/
 │   └── ops.py           # get_service_health
 ├── resources.py         # kb://{department}/{doc_code}, customer://{customer_id}
 ├── prompts.py           # investigate_suspicious_activity, kyc_periodic_review, dispute_triage
+├── ratelimit/
+│   ├── buckets.py       # Limit, Policy, BucketStore port (compare-and-set), InMemoryStore
+│   ├── limiter.py       # RateLimiter: principal and client buckets in parallel, refund on refusal, fail soft
+│   ├── dynamodb.py      # DynamoDbStore: conditional writes, TTL, short timeouts (boto3 on worker threads)
+│   ├── weights.py       # TOOL_WEIGHTS (resilience LLD §6)
+│   └── factory.py       # build_limiter(settings)
 ├── masking.py           # role-aware field masking (pure functions)
 ├── cursors.py           # HMAC-signed opaque pagination cursors
 ├── confirmation.py      # has the user agreed to this write? elicitation in either era, else confirm (ADR 0017)
@@ -66,7 +72,7 @@ flowchart LR
 |---|---|---|---|
 | 1 | Load shed | `503` + `Retry-After` | In-flight > `MAX_IN_FLIGHT` or no usable budget |
 | 2 | Authenticate | `401` + `WWW-Authenticate` with `resource_metadata` | RS256 only; `iss`, `exp`, `nbf`, `token_use = access`, `aud` when configured; JWKS cached 1 h, refetched on an unknown `kid` at most once per `JWKS_REFRESH_INTERVAL_S` ([ADR 0018](../../adr/0018-access-tokens-verified-by-fastmcp-jwt-with-a-token-use-check.md)) |
-| 3 | Rate limit | `429` + `Retry-After` | Token bucket keyed by the verified `client_id` (DynamoDB conditional update) |
+| 3 | Rate limit | `429` + `Retry-After` + `RateLimit-Policy` / `RateLimit` | Two token buckets, `(client_id, sub)` and `client_id`, charged the tool's weight; only a verified identity is charged, anonymous requests fall through to `401`; body capped at 1 MiB (`413`) because it is read to price the call ([resilience §6](resilience.md#6-rate-limiting-in-layers)) |
 | 4 | Authorize | tool error `forbidden` (`403` semantics) | Scope from `TOOL_SCOPES`; KB ceiling from role |
 | 5 | Chaos | ignored if invalid | Only honoured when `CHAOS_ENABLED` and principal has the operator role |
 | 6 | Deadline | — | Budget = `min(client hint, TOOL_BUDGET[tool])` |
