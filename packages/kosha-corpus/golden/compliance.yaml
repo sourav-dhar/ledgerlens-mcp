@@ -1,0 +1,130 @@
+# Evaluation questions over the Compliance (CMP) documents. Sections cite the most specific heading
+# that answers the question. Everything here is synthetic; regulations cited are real.
+- id: cmp-01
+  question: "A customer put exactly ten lakh in cash through a deposit machine in one go. Do we file a cash transaction report for it?"
+  kind: edge_case
+  expected:
+    - { doc_code: CMP-SOP-003, section: "3" }
+  answer: "No. A cash transaction is reportable only if it is more than ₹10,00,000, so exactly ₹10,00,000 is not a CTR item (₹10,00,001 is). The deposit is still reviewed for structuring under CMP-SOP-002."
+  min_classification: restricted
+
+- id: cmp-02
+  question: "Once the Principal Officer has made up their mind that something is suspicious, how long do we have to get the STR to FIU-IND?"
+  kind: fact
+  expected:
+    - { doc_code: CMP-SOP-003, section: "4.2" }
+  answer: "Promptly, and not later than seven working days after the Principal Officer is satisfied the transaction is suspicious. The clock starts at satisfaction, not at the alert date."
+  min_classification: restricted
+
+- id: cmp-03
+  question: "The Principal Officer recorded that she was satisfied on Monday 5 January 2026. What is the last day to file the STR?"
+  kind: edge_case
+  expected:
+    - { doc_code: CMP-SOP-003, section: "4.2" }
+  answer: "Tuesday 13 January 2026. Kosha counts every day except Sundays and public holidays as a working day, so Saturday 10 January counts and Sunday 11 January does not."
+  min_classification: restricted
+
+- id: cmp-04
+  question: "What shareholding makes someone a beneficial owner of a company, and is the test the same for a trust?"
+  kind: table_lookup
+  expected:
+    - { doc_code: CMP-SOP-004, section: "5" }
+  answer: "For a company the test is more than 10% of shares, capital or profits (or control). For a trust a beneficiary is caught at 10% or more. Partnerships use more than 10% and unincorporated associations more than 15%."
+  min_classification: confidential
+
+- id: cmp-05
+  question: "A member of a registered society holds exactly 15% of its property. Do we treat them as a beneficial owner?"
+  kind: edge_case
+  expected:
+    - { doc_code: CMP-SOP-004, section: "5" }
+  answer: "No. For an unincorporated association or body of individuals the threshold is more than 15%, so exactly 15% is not enough (unlike a trust, where 10% or more is caught)."
+  min_classification: confidential
+
+- id: cmp-06
+  question: "For someone onboarded remotely without Aadhaar OTP e-KYC, what has to be true of their first transaction?"
+  kind: fact
+  expected:
+    - { doc_code: CMP-SOP-004, section: "4.2.1" }
+  answer: "The first transaction must be a credit from the applicant's own existing KYC-complied bank account. The Customer is also categorised high risk until verified face to face or by V-CIP."
+  min_classification: confidential
+
+- id: cmp-07
+  question: "A high-severity AML alert just landed. How fast does L1 have to pick it up and when must the L2 investigation be done?"
+  kind: table_lookup
+  expected:
+    - { doc_code: CMP-SOP-002, section: "4.2" }
+  answer: "L1 acknowledges within 4 hours and finishes triage within 1 working day; L2 completes the investigation within 3 working days. The Principal Officer is told on L2's recommendation."
+  min_classification: confidential
+
+- id: cmp-08
+  question: "A dormant account has a standing instruction that fired for ₹1.5 lakh. Does that count as reactivation and raise the dormant-account alert?"
+  kind: edge_case
+  expected:
+    - { doc_code: CMP-SOP-002, section: "7" }
+  answer: "Not by itself. A standing instruction is not Customer-initiated activity, so it neither clears dormancy nor fires the first limb of dormant_reactivation. The alert fires if the mandate was created or changed in the last 30 days, or if a credit of ₹1,50,000 or more arrives and leaves within 24 hours."
+  min_classification: confidential
+
+- id: cmp-09
+  question: "An old note says non-face-to-face EDD sits in paragraph 40 of the KYC Master Direction. Where does that rule live now?"
+  kind: version_trap
+  expected:
+    - { doc_code: CMP-POL-001, section: "6" }
+    - { doc_code: CMP-SOP-004, section: "4.2.1" }
+  answer: "Paragraph 44 of the Reserve Bank of India (Commercial Banks – Know Your Customer) Directions, 2025. RBI repealed the 2016 Master Direction on 28 November 2025 and renumbered its content."
+  min_classification: confidential
+
+- id: cmp-10
+  question: "The sanctions screening call came back 429 while an applicant was waiting. What happens to the application?"
+  kind: cross_reference
+  expected:
+    - { doc_code: CMP-SOP-005, section: "6" }
+    - { doc_code: CMP-GDL-011, section: "6.3" }
+  answer: "The vendor's 429 RATE_LIMITED response (limit of 5 screenings per second) makes the screening deferred. The Account is not activated, retries run every 5 minutes for up to 4 hours, then the Head of Financial Crime Operations decides. A deferred item is never treated as clear."
+  min_classification: internal
+
+- id: cmp-11
+  question: "A former customer whose account closed three years ago has asked us to erase everything we hold. What do we tell them?"
+  kind: edge_case
+  expected:
+    - { doc_code: CMP-POL-006, section: "5.1" }
+  answer: "Identification records and the account file must be kept for five years after the later of the end of the relationship and account closure, because the PMLA is a law requiring retention. For an account closed on 10 June 2022 that is until 10 June 2027. Data no law needs, such as marketing profiles, is erased now."
+  min_classification: internal
+
+- id: cmp-12
+  question: "A card network processed a transaction in Singapore at 22:00 IST on Friday 8 November 2024. When must the data be back in India?"
+  kind: edge_case
+  expected:
+    - { doc_code: CMP-POL-008, section: "3.3" }
+  answer: "By 22:00 IST on Saturday 9 November 2024. The rule is one business day or 24 hours from processing, whichever is earlier, and over a weekend the 24 hours expires first."
+  min_classification: internal
+
+- id: cmp-13
+  question: "Is the payment data localisation policy up to date, or has its review slipped?"
+  kind: version_trap
+  expected:
+    - { doc_code: CMP-POL-008, section: "7" }
+  answer: "Its review is overdue: version 1.2 (effective 4 November 2024) was due for review on 4 November 2026. It stays in force until the Board approves a successor."
+  min_classification: internal
+
+- id: cmp-14
+  question: "We want to appoint a chief compliance officer who is 56 but has been in compliance continuously since 50. Are they eligible?"
+  kind: edge_case
+  expected:
+    - { doc_code: CMP-POL-009, section: "4.1" }
+  answer: "Yes. The age cap is 55 at appointment, with a proviso for a person continuously associated with the Compliance function. The 2020 RBI circular had no such proviso."
+  min_classification: confidential
+
+- id: cmp-15
+  question: "The 15th falls on a Sunday this month. When do we actually file the monthly cash transaction report?"
+  kind: edge_case
+  expected:
+    - { doc_code: CMP-GDL-007, section: "2" }
+  answer: "On the last working day before the 15th, as Kosha's internal practice (the rule states no carry-over). For October 2026 cash, due Sunday 15 November 2026, that means Saturday 14 November 2026."
+  min_classification: internal
+
+- id: cmp-16
+  question: "By what date each year do we file the FATCA and CRS statement of reportable accounts, and who signs it?"
+  kind: out_of_scope
+  expected: []
+  answer: "The compliance documents do not answer this. CMP-GDL-007 says tax reporting such as FATCA and CRS is owned outside Compliance and is not tracked in the regulatory reporting calendar."
+  min_classification: public
