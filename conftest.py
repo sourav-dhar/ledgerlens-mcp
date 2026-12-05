@@ -12,8 +12,9 @@ from typing import Any
 import pytest
 
 # Shared fixtures (tests/support is on pytest's pythonpath): one Postgres container per
-# session, and one scratch database that API tests commit to.
-pytest_plugins = ["pg_container", "api_database"]
+# session, one LocalStack for the AWS adapters, and one scratch database that API tests
+# commit to.
+pytest_plugins = ["pg_container", "api_database", "localstack_container"]
 
 
 @pytest.fixture(scope="session")

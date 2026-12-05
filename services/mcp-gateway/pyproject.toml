@@ -9,6 +9,7 @@ dependencies = [
     "pydantic-settings>=2.16",
     "httpx>=0.28.1",
     "kosha-domain",
+    "boto3>=1.44.19",
 ]
 
 [project.scripts]

@@ -53,6 +53,10 @@ class Settings(BaseSettings):
     """The gateway's public base URL: the resource identifier in the Protected Resource
     Metadata and the ``WWW-Authenticate`` challenge (RFC 9728)."""
 
+    rate_limit_table: str | None = None
+    """The DynamoDB table holding the buckets, shared by every instance. Unset, each instance
+    limits by itself. The region, credentials and (locally) endpoint come from the standard
+    ``AWS_*`` environment variables."""
     principal_per_minute: int = Field(default=60, ge=1)
     principal_burst: int = Field(default=20, ge=1)
     """Each verified principal's fair share: tokens refilled per minute, and held at most."""
