@@ -34,7 +34,7 @@ def build(settings: Settings, database: Database, http: httpx.AsyncClient) -> Em
     return Embedder(
         http=http,
         api_key=key,
-        policy=embedder_policy(attempts=1, attempt_cap_s=2.0),
+        policy=embedder_policy(attempts=2, attempt_cap_s=2.0, bulkhead=8),  # resilience §1
         limiter=RequestLimiter(
             requests_per_minute=settings.embedding_requests_per_minute,
             tokens_per_minute=settings.embedding_tokens_per_minute,

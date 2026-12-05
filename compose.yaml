@@ -64,8 +64,13 @@ services:
       INTERNAL_SIGNING_KEYS: kosha-local-only-signing-key-not-secret
       # Opens the PANs `poe seed` sealed (ADR 0014); deployed stacks use KMS instead.
       PAN_KEYRING_PASSPHRASE: kosha-local-only-pan-keyring
+      # Query embeddings from the simulator, which replays vectors recorded from OpenAI
+      # (ADR 0021); deployed stacks point at OpenAI with a key from Secrets Manager.
+      EMBEDDINGS_BASE_URL: http://embeddings-sim:8080/v1
+      OPENAI_API_KEY: local-simulator
     depends_on:
       db: { condition: service_healthy }
+      embeddings-sim: { condition: service_healthy }
 
   screening-sim:
     <<: *service
@@ -74,6 +79,17 @@ services:
       args: { SERVICE: screening-sim }
     image: ledgerlens/screening-sim:local
     ports: ["127.0.0.1:${SCREENING_PORT:-8702}:8080"]
+    environment:
+      <<: *env
+      CHAOS_ADMIN_ENABLED: "true"  # the port is bound to loopback; never set on Lambda
+
+  embeddings-sim:
+    <<: *service
+    build:
+      <<: *build
+      args: { SERVICE: embeddings-sim }
+    image: ledgerlens/embeddings-sim:local
+    ports: ["127.0.0.1:${EMBEDDINGS_PORT:-8703}:8080"]
     environment:
       <<: *env
       CHAOS_ADMIN_ENABLED: "true"  # the port is bound to loopback; never set on Lambda
@@ -115,6 +131,8 @@ services:
       # The queue the corpus bucket notifies (docker/localstack/20-corpus-ingest.sh); on AWS
       # the worker is a Lambda on the queue's event source instead of this poller.
       INGEST_QUEUE_URL: http://localstack:4566/000000000000/kosha-ingest
+      EMBEDDINGS_BASE_URL: http://embeddings-sim:8080/v1
+      OPENAI_API_KEY: local-simulator
       AWS_ENDPOINT_URL: http://localstack:4566
       AWS_DEFAULT_REGION: eu-north-1
       AWS_ACCESS_KEY_ID: test
@@ -130,6 +148,7 @@ services:
     depends_on:
       db: { condition: service_healthy }
       localstack: { condition: service_healthy }
+      embeddings-sim: { condition: service_healthy }
 
 volumes:
   pgdata:

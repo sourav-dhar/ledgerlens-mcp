@@ -25,7 +25,8 @@ Per-dependency defaults (all overridable in settings):
 | `core-api` (reads) | 2.0 s | 3 | 32 | 20 calls / 50% | 15 s |
 | `core-api` (writes) | 4.0 s | 2, same `Idempotency-Key` (a retry after a lost response replays the stored one) | 16 | 20 calls / 50% | 15 s |
 | `screening-sim` | 1.5 s | 2, on connect errors, timeouts, `502`, `503`, `504` only (never after a connection broke mid-request: the vendor may already have screened); a `429` is a deferral, not a retry | 8 | 10 calls / 50% | 30 s |
-| OpenAI embeddings | 2.0 s | 2 | 8 | 10 calls / 50% | 30 s |
+| OpenAI embeddings (query, core-api) | 2.0 s | 2 | 8 | 10 calls / 50% | 30 s |
+| OpenAI embeddings (chunks, ingest worker) | 10 s | 2 | 4 | 10 calls / 50% | 30 s |
 | PostgreSQL | statement timeout 3 s, pool wait 0.5 s | 1 | pool max 2 | n/a | n/a |
 
 ## 2. Deadline propagation
@@ -122,7 +123,7 @@ Each layer stops a different kind of excess, so no single one has to be perfect 
 | 3 | Fair share per principal | Gateway, **after** JWT validation | `(client_id, sub)` | 60 tokens/min, burst 20 | `429` + `Retry-After` | P3 |
 | 4 | Ceiling per client | Gateway, same request | `client_id` | 300 tokens/min, burst 100 | `429` + `Retry-After` | P3 |
 | 5 | Cost weights | Gateway | Tool | Tokens per call, below | Fewer calls per minute for costly tools | P3 |
-| 6 | Outbound quotas | Client side, per downstream | Dependency | OpenAI: the account's RPM/TPM and a daily spend cap; `screening-sim`: 5 screenings per second per instance, burst 5 (an in-memory token bucket, one token per screening, retries not charged, returned only if no attempt reached the vendor: a screening the vendor was asked keeps its token, so a short caller budget cannot lift the quota; an open breaker is answered before the bucket is asked) | Degrade (`full_text`, `deferred` with `reason: rate_limited` and the wait for a token); never queue | `screening-sim` ✅ (P4); OpenAI P5 |
+| 6 | Outbound quotas | Client side, per downstream | Dependency | OpenAI: the account's RPM/TPM and a daily spend cap; `screening-sim`: 5 screenings per second per instance, burst 5 (an in-memory token bucket, one token per screening, retries not charged, returned only if no attempt reached the vendor: a screening the vendor was asked keeps its token, so a short caller budget cannot lift the quota; an open breaker is answered before the bucket is asked) | Degrade (`full_text`, `deferred` with `reason: rate_limited` and the wait for a token); never queue | `screening-sim` ✅ (P4); OpenAI ✅ (P5: `kosha-embeddings`, a per-instance limiter on the account's RPM and TPM and a daily token cap shared in `ops.embedding_spend`) |
 | 7 | Concurrency ceilings | Lambda reserved concurrency; SQS event-source maximum concurrency | Function | Gateway 20; `core-api` 10; each worker 2 | Throttled invocations; SQS keeps the backlog | P6 |
 | 8 | Connection budget | `core-api` pool, `statement_timeout` | Instance | 2 connections; 3 s per statement | `503` / `504` (built in P2) | ✅ |
 
@@ -177,7 +178,7 @@ update(
 
 | Dependency down | Affected tools | Behaviour | Signal to client |
 |---|---|---|---|
-| OpenAI | `search_knowledge_base` | Full-text-only ranking | `degraded: true`, `degraded_reason: "embeddings_unavailable"` |
+| OpenAI | `search_knowledge_base` | Full-text-only ranking: an open breaker, a spent per-minute quota or daily cap, a budget too short to call, or a failed call (**built in P5**) | `degraded: true`, `degraded_reason: "embeddings_unavailable"`, `retrieval: "full_text"`; never `isError` |
 | `screening-sim` | `screen_entity` | No synchronous result, and nothing recorded for later (no worker exists to replay it). Deferred when the breaker is open, the outbound quota is empty, the bulkhead is full, or the vendor fails or times out at its attempt cap after its retries; a rejected name (`400`) is `invalid_argument` and never counts against the breaker | `status: "deferred"` with `reason` (`vendor_unavailable`, `circuit_open`, `rate_limited`, `busy`) and `retry_after_s`; a normal result, never `isError` (**built in P4**) |
 | DynamoDB | all | Rate limiting falls back to per-instance buckets (fail soft); breaker overrides ignored | Metric + alarm only |
 | SQS | `raise_dispute`, `flag_transaction_for_review` | Unaffected: events stay in `ops.outbox` until SQS recovers | none |

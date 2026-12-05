@@ -40,9 +40,11 @@ async def test_an_uploaded_document_is_searchable_once_the_worker_ingests_it(
         Bucket=BUCKET, Key="compliance/CMP-SOP-989@1.0.md", Body=corpus_file("CMP-SOP-989", word)
     )
 
+    # Hybrid search also returns the nearest passages by meaning, so the new document must
+    # rank first for its word rather than be the only hit.
     found: list[str] = []
     for _ in range(60):  # the worker long-polls, so this is usually found within a second
-        if found := await _found(caller, word):
+        if (found := await _found(caller, word))[:1] == ["CMP-SOP-989"]:
             break
         await anyio.sleep(1)
-    assert found == ["CMP-SOP-989"]
+    assert found[:1] == ["CMP-SOP-989"]
