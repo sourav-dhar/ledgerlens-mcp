@@ -9,7 +9,7 @@ Machine- and account-specific context lives in `CLAUDE.local.md` (gitignored). R
 One phase (or one feature) per session, so context stays small.
 
 - **Open:** read `HANDOFF.md` (current state, exact next steps) and `MEMORY.md` (lessons learned). Branch from an up-to-date `main` as `feat/pN-<slug>` or `fix/<slug>`.
-- **Close:** update the README "Build progress" table, rewrite `HANDOFF.md` for the next session, add new lessons to `MEMORY.md`, open a PR, wait for green CI, rebase-merge. Merge the release-please PR when a release is due.
+- **Close:** update the README so it shows what now exists (the progress table, tools, quick-start commands, and the `FACTS` in `scripts/readme_assets.py`, then `uv run poe readme-assets` to regenerate its animated diagrams), rewrite `HANDOFF.md` for the next session, add new lessons to `MEMORY.md`, open a PR, wait for green CI, rebase-merge. Merge the release-please PR when a release is due.
 - `main` is protected by a ruleset: changes reach it only through pull requests with all CI checks green.
 
 ## Where the truth lives
