@@ -4,7 +4,9 @@ Objects are uploaded to a bucket whose notifications feed the queue, as in AWS; 
 receives the messages and hands them to the consumer in the shape Lambda would.
 """
 
+import hashlib
 import io
+import json
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -420,3 +422,32 @@ async def test_the_embedding_is_given_what_the_invocation_has_left(pipeline: Pip
     [deadline_s] = given
     assert deadline_s is not None
     assert deadline_s <= 35.0
+
+
+def _etag(record: dict[str, Any]) -> str:
+    return str(json.loads(record["body"])["Records"][0]["s3"]["object"]["eTag"]).strip('"')
+
+
+async def test_without_embeddings_a_stale_event_is_acknowledged_not_retried(
+    api: AsyncClient, pipeline: Pipeline
+) -> None:
+    key = "compliance/CMP-SOP-981@1.0.md"
+    pipeline.consumer.embed = _refusing("failed")
+    newer = corpus_file("CMP-SOP-981", "carambola")
+    pipeline.upload(key, corpus_file("CMP-SOP-981", "bilimbi"))
+    pipeline.upload(key, newer)
+    batch = pipeline.receive()
+    for _ in range(10):  # the two notifications may arrive apart
+        if len(batch["Records"]) >= 2:
+            break
+        batch["Records"] += pipeline.receive(wait_s=3)["Records"]
+    # By ETag, the MD5 of a single-part upload (LocalStack may repeat a sequencer).
+    [second] = [r for r in batch["Records"] if _etag(r) == hashlib.md5(newer).hexdigest()]  # noqa: S324
+    [first] = [r for r in batch["Records"] if r is not second]
+
+    result = pipeline.consumer.handle(batch)
+
+    # The superseded upload's event has nothing to add vectors to: only the newer one returns.
+    assert result == {"batchItemFailures": [{"itemIdentifier": second["messageId"]}]}
+    assert first["messageId"] != second["messageId"]
+    assert await _search(api, "carambola") == ["CMP-SOP-981"]

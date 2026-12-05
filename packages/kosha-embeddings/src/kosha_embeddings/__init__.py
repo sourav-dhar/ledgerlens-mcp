@@ -317,7 +317,8 @@ class Embedder:
         try:
             allowed = await self.spend.allows(day, estimate)
         except Exception as exc:  # an unreadable ledger fails closed: no call, degrade
-            raise EmbeddingsUnavailable("spend_cap", "the spend ledger cannot be read") from exc
+            # "failed", not "spend_cap": the cap may not be spent, so no waiting for midnight.
+            raise EmbeddingsUnavailable("failed", "the spend ledger cannot be read") from exc
         if not allowed:
             raise EmbeddingsUnavailable("spend_cap", f"the {day} cap is reached")
         if not self.limiter.take(estimate):
