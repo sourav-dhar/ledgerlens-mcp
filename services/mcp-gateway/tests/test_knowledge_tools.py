@@ -133,6 +133,36 @@ async def test_passages_come_back_as_data_with_their_sources(core: FakeCoreApi) 
     assert found["omitted"] == 0
 
 
+async def test_a_hybrid_search_says_so(core: FakeCoreApi) -> None:
+    core.route(f"GET {SEARCH}", SearchResults(retrieval="hybrid", results=[_hit(1)]))
+
+    found = await _ok(core, Role.ANALYST, "search_knowledge_base", {"query": "structuring"})
+
+    assert (found["retrieval"], found["degraded"], found["degraded_reason"]) == (
+        "hybrid",
+        False,
+        None,
+    )
+
+
+async def test_a_search_without_embeddings_says_it_is_degraded(core: FakeCoreApi) -> None:
+    degraded = SearchResults(
+        retrieval="full_text",
+        degraded=True,
+        degraded_reason="embeddings_unavailable",
+        results=[_hit(1)],
+    )
+    core.route(f"GET {SEARCH}", degraded)
+
+    found = await _ok(core, Role.ANALYST, "search_knowledge_base", {"query": "structuring"})
+
+    assert (found["retrieval"], found["degraded"], found["degraded_reason"]) == (
+        "full_text",
+        True,
+        "embeddings_unavailable",
+    )
+
+
 @pytest.mark.parametrize("role", list(Role))
 async def test_each_roles_ceiling_reaches_core_api(core: FakeCoreApi, role: Role) -> None:
     await _ok(core, role, "search_knowledge_base", {"query": "structuring"})

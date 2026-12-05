@@ -61,6 +61,12 @@ class Passage(_Text):
 class KnowledgeSearch(View):
     notice: str = REFERENCE_ONLY
     retrieval: Literal["full_text", "hybrid"]
+    """``hybrid`` ranks by meaning and by words together; ``full_text`` by words alone."""
+    degraded: bool = Field(
+        default=False,
+        description="True when meaning-based search was unavailable and words alone ranked these.",
+    )
+    degraded_reason: Literal["embeddings_unavailable"] | None = None
     passages: list[Passage]
     """Best first."""
     omitted: int = Field(
@@ -70,6 +76,8 @@ class KnowledgeSearch(View):
 
 class _Found(View):
     retrieval: Literal["full_text", "hybrid"]
+    degraded: bool = False
+    degraded_reason: Literal["embeddings_unavailable"] | None = None
     results: list[Passage]
 
 
@@ -162,6 +170,8 @@ async def search_knowledge_base(
         found.results,
         lambda kept: KnowledgeSearch(
             retrieval=found.retrieval,
+            degraded=found.degraded,
+            degraded_reason=found.degraded_reason,
             passages=kept,
             omitted=len(found.results) - len(kept),
         ),
