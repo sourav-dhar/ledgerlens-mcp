@@ -189,6 +189,8 @@ def main(argv: Sequence[str] | None = None) -> None:
     _say(f"{total} files: {summary}{extra}")
     if unreadable:
         sys.exit(f"{unreadable} file{'s' if unreadable > 1 else ''} could not be ingested")
+    if pending:  # stored for words, but hybrid search and the evaluations need the vectors
+        sys.exit(f"{pending} file{'s' if pending > 1 else ''} stored without vectors; run again")
 
 
 if __name__ == "__main__":

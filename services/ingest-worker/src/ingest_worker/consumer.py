@@ -23,7 +23,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 from ingest_worker.prepare import MAX_FILE_BYTES, PreparedDocument, UnreadableDocument
 from ingest_worker.sandbox import ReadDeadline, prepare_isolated
 from ingest_worker.settings import POLL_WAIT_S
-from ingest_worker.store import ingest, needs_write, seen
+from ingest_worker.store import Outcome, ingest, needs_write, seen
 from kosha_embeddings import EmbeddingsUnavailable, Reason
 
 if TYPE_CHECKING:
@@ -62,6 +62,19 @@ def backoff(receive_count: int, *, base_s: int = 30, cap_s: int = BACKOFF_CAP_S)
     return min(base_s * 2 ** max(receive_count - 1, 0), cap_s)
 
 
+def vectors_retry_s(reason: Reason, receive_count: int, *, now: datetime, base_s: int = 30) -> int:
+    """How long a document stored without vectors waits before its message returns: at once
+    the first time an invocation ran out of time (the next has its full time), until 00:00
+    UTC when the day's cap is spent (at most ``MAX_VECTORS_WAIT_S``), and the usual backoff
+    otherwise, including running out of time again, which a slow OpenAI would repeat."""
+    if reason == "deadline" and receive_count <= 1:
+        return 0
+    if reason == "spend_cap":
+        midnight = datetime.combine(now.date() + timedelta(days=1), datetime.min.time(), UTC)
+        return min(int((midnight - now).total_seconds()) + 1, MAX_VECTORS_WAIT_S)
+    return backoff(receive_count, base_s=base_s)
+
+
 def _permanent(exc: Exception) -> bool:
     """A failure no retry can fix: the file, or the notification, is wrong."""
     malformed = json.JSONDecodeError | KeyError | TypeError | AttributeError
@@ -78,8 +91,10 @@ INGESTED_SUFFIXES = frozenset({".md", ".pdf", ".docx", ".html", ".yaml"})
 """What the bucket may hold that ingestion reads. Anything else (a folder marker, a file a
 sync tool left behind) is acknowledged and logged, not parked: it is not a failed document."""
 
-MAX_VISIBILITY_S = 43_200
-"""SQS's longest visibility timeout, 12 hours."""
+MAX_VECTORS_WAIT_S = 39_600
+"""The longest a message waits for the daily cap to reset: 11 hours. SQS refuses a visibility
+that ends more than 12 hours after the message was received, and an invocation may already
+have held it for up to 15 minutes."""
 
 
 class VectorsPending(Exception):  # noqa: N818 (a state, not an error of the code)
@@ -201,7 +216,10 @@ class Consumer:
                 failures.append({"itemIdentifier": record["messageId"]})
             except VectorsPending as exc:  # stored for words; back for its vectors
                 receives = int(record.get("attributes", {}).get("ApproximateReceiveCount", 1))
-                self._return(record, self._vectors_retry_s(exc.reason, receives), str(exc))
+                hide_s = vectors_retry_s(
+                    exc.reason, receives, now=datetime.now(UTC), base_s=self.backoff_base_s
+                )
+                self._return(record, hide_s, str(exc))
                 failures.append({"itemIdentifier": record["messageId"]})
             except Exception as exc:  # each failure is classified, logged and reported
                 permanent = _permanent(exc)
@@ -211,18 +229,6 @@ class Consumer:
                 self._return(record, hide_s, f"{kind} failure on receive {receives}: {exc}")
                 failures.append({"itemIdentifier": record["messageId"]})
         return {"batchItemFailures": failures}
-
-    def _vectors_retry_s(self, reason: Reason, receives: int) -> int:
-        """When to try a document's vectors again: at once if the invocation ran out of
-        time, at 00:00 UTC if the day's cap is spent (at most SQS's 12 hours), and after the
-        usual backoff otherwise."""
-        if reason == "deadline":
-            return 0
-        if reason == "spend_cap":
-            now = datetime.now(UTC)
-            midnight = datetime.combine(now.date() + timedelta(days=1), datetime.min.time(), UTC)
-            return min(int((midnight - now).total_seconds()) + 1, MAX_VISIBILITY_S)
-        return backoff(receives, base_s=self.backoff_base_s)
 
     def _return(self, record: dict[str, Any], hide_s: int, why: str) -> None:
         """Hide ``record`` for ``hide_s`` before it returns. If SQS refuses, the message
@@ -260,8 +266,10 @@ class Consumer:
                     try:
                         vectors = self.embed(prepared, left_s)
                     except EmbeddingsUnavailable as exc:
-                        self._store_for_words(conn, found, prepared)
-                        raise VectorsPending(exc.reason, found.key) from exc
+                        if self._store_for_words(conn, found, prepared) is not Outcome.STALE:
+                            raise VectorsPending(exc.reason, found.key) from exc
+                        logger.info("stale %s (%s): superseded", found.key, found.event_id)
+                        continue
                 outcome = ingest(
                     conn,
                     prepared,
@@ -274,10 +282,11 @@ class Consumer:
 
     def _store_for_words(
         self, conn: psycopg.Connection, found: _Object, prepared: PreparedDocument
-    ) -> None:
+    ) -> Outcome:
         """Store the document without vectors, so it is searchable by words at once. The
         event is not recorded as applied: its next delivery embeds the document and rewrites
-        it with its vectors."""
+        it with its vectors. A stale event (a newer upload replaced the object) stores
+        nothing, and its newer event owns the document."""
         outcome = ingest(
             conn,
             prepared,
@@ -285,6 +294,7 @@ class Consumer:
             is_current=lambda: self._current(found),
         )
         logger.info("%s %s for words alone; its vectors are pending", outcome.value, found.key)
+        return outcome
 
     def _download(self, found: _Object) -> bytes | None:
         """The object's bytes, read no further than ingestion's size limit; ``None`` if it was

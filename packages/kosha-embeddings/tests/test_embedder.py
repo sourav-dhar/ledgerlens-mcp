@@ -236,7 +236,8 @@ async def test_an_open_breaker_is_answered_before_the_quota_or_the_cap(
         await embedder.embed(["query"])
 
     assert ledger.days == spent
-    assert limiter.take(1)  # the refused call gave its token back
+    # 12 a minute, 10 used: the refused call took none, so exactly two are left.
+    assert [limiter.take(1), limiter.take(1), limiter.take(1)] == [True, True, False]
 
 
 async def test_a_query_policy_does_not_wait_out_a_retry_after(
@@ -307,8 +308,9 @@ async def test_a_spend_ledger_that_cannot_be_read_degrades_instead_of_failing(
 
     spend = DailySpendCap(Broken(), tokens_per_day=10**9)
 
-    with pytest.raises(EmbeddingsUnavailable, match="spend_cap"):
+    with pytest.raises(EmbeddingsUnavailable, match="ledger") as refused:
         await _embedder(openai, clock, slept, spend=spend).embed(["query"])
+    assert refused.value.reason == "failed"  # not a spent cap: nothing to wait a day for
     assert openai.requests == []
 
 
