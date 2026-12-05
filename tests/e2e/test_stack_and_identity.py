@@ -62,7 +62,7 @@ async def test_a_signed_token_reaches_the_tools_through_the_real_container(
         tools = {tool.name for tool in await client.list_tools()}
         health = await client.call_tool("get_service_health", {})
 
-    assert tools == set(TOOL_SCOPES) - {"screen_entity"}
+    assert tools == set(TOOL_SCOPES)
     assert health.structured_content is not None
     assert health.structured_content["status"] == "ok"
 
