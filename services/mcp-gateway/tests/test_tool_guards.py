@@ -4,14 +4,17 @@ The scope table is the LLD's (§6), every registered tool appears in it, and a t
 from it cannot be called: forgetting to declare a scope fails closed.
 """
 
+import json
 import re
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import pytest
 from fastmcp import Client
 from gateway_harness import FakeCoreApi, access_token, gateway
+from mcp import MCPError
 
-from mcp_gateway.auth.scopes import TOOL_SCOPES, Role, Scope
+from mcp_gateway.auth.scopes import RESOURCE_SCOPES, TOOL_SCOPES, Role, Scope
 
 pytestmark = pytest.mark.anyio
 
@@ -48,3 +51,29 @@ async def test_a_tool_without_a_declared_scope_cannot_be_called() -> None:
     assert result.is_error
     assert result.structured_content is not None
     assert result.structured_content["error"]["code"] == "forbidden"
+
+
+async def test_every_registered_resource_declares_a_scope() -> None:
+    async with Client(gateway(FakeCoreApi(), access_token())) as client:
+        templates = await client.list_resource_templates()
+        resources = await client.list_resources()
+
+    schemes = {
+        urlsplit(uri).scheme
+        for uri in [t.uri_template for t in templates] + [str(r.uri) for r in resources]
+    }
+    assert schemes <= set(RESOURCE_SCOPES), schemes - set(RESOURCE_SCOPES)
+
+
+async def test_a_resource_without_a_declared_scope_cannot_be_read() -> None:
+    server = gateway(FakeCoreApi(), access_token(Role.COMPLIANCE_OFFICER))
+
+    @server.resource("undeclared://thing")
+    def undeclared() -> str:  # pyright: ignore[reportUnusedFunction]
+        return "should never be read"
+
+    async with Client(server) as client:
+        with pytest.raises(MCPError) as caught:
+            await client.read_resource("undeclared://thing")
+
+    assert json.loads(caught.value.message)["error"]["code"] == "forbidden"

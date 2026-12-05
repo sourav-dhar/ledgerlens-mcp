@@ -14,11 +14,12 @@ from fastmcp.server.auth import AccessToken
 from gateway_harness import FakeCoreApi, access_token, core_api_error, gateway
 from mcp import MCPError
 from mcp.types import BlobResourceContents, TextResourceContents
-from sample_data import customer_profile
+from sample_data import customer_profile, sop_document
 
 from core_api.schemas.audit import AuditRecord
 from kosha_domain.ids import IdPrefix, new_id
-from mcp_gateway.auth.scopes import ROLE_SCOPES, Role, Scope
+from kosha_domain.signing import KB_CEILING
+from mcp_gateway.auth.scopes import ROLE_KB_CEILING, ROLE_SCOPES, Role, Scope
 
 pytestmark = pytest.mark.anyio
 
@@ -136,3 +137,113 @@ async def test_the_resource_is_listed_as_a_template() -> None:
         templates = await client.list_resource_templates()
 
     assert "customer://{customer_id}" in {t.uri_template for t in templates}
+
+
+# --- kb://{department}/{doc_code}
+
+DOC_CODE = "CMP-SOP-004"
+KB_URI = f"kb://compliance/{DOC_CODE}"
+MAX_RESULT_BYTES = 12 * 1024
+
+
+@pytest.fixture
+def kb() -> FakeCoreApi:
+    sop = sop_document("1. Purpose: monitor every Transaction.", "2. Escalate to the MLRO.")
+    return FakeCoreApi({f"GET /v1/kb/documents/{DOC_CODE}": sop})
+
+
+async def test_a_document_resource_is_the_tools_document(kb: FakeCoreApi) -> None:
+    async with Client(gateway(kb, access_token(Role.ANALYST))) as client:
+        tool = await client.call_tool("get_document", {"doc_code": DOC_CODE})
+        resource = body(await client.read_resource(KB_URI))
+
+    assert resource == tool.structured_content
+    assert "reference material" in resource["notice"]
+
+
+@pytest.mark.parametrize("role", list(Role))
+async def test_each_role_reads_a_document_under_its_own_ceiling(
+    kb: FakeCoreApi, role: Role
+) -> None:
+    await read(kb, access_token(role), KB_URI)
+
+    assert kb.last.headers[KB_CEILING] == ROLE_KB_CEILING[role].value
+
+
+async def test_a_document_asked_for_under_the_wrong_department_is_not_found(
+    kb: FakeCoreApi,
+) -> None:
+    error = await refused(kb, access_token(Role.ANALYST), f"kb://engineering/{DOC_CODE}")
+
+    assert error["code"] == "not_found"
+
+
+async def test_a_document_core_api_hides_is_not_found(kb: FakeCoreApi) -> None:
+    kb.route(f"GET /v1/kb/documents/{DOC_CODE}", core_api_error(404, "not_found"))
+
+    error = await refused(kb, access_token(Role.DEMO_READONLY), KB_URI)
+
+    assert error["code"] == "not_found"
+
+
+@pytest.mark.parametrize(
+    "uri",
+    [
+        "kb://compliance/not-a-code",
+        "kb://nowhere/CMP-SOP-004",
+        f"{KB_URI}?from_chunk=abc",
+        f"{KB_URI}?from_chunk=-1",
+        f"{KB_URI}?version=latest",
+    ],
+)
+async def test_a_malformed_document_uri_is_refused_before_core_api_is_called(
+    kb: FakeCoreApi, uri: str
+) -> None:
+    error = await refused(kb, access_token(Role.ANALYST), uri)
+
+    assert error["code"] == "invalid_argument"
+    assert kb.requests == []
+
+
+async def test_a_long_document_is_read_a_window_at_a_time() -> None:
+    chunks = [f"chunk {i}: " + "x" * 5000 for i in range(6)]
+    core = FakeCoreApi({f"GET /v1/kb/documents/{DOC_CODE}": sop_document(*chunks)})
+
+    first = await read(core, access_token(Role.ANALYST), KB_URI)
+    second = await read(
+        core, access_token(Role.ANALYST), f"{KB_URI}?from_chunk={first['next_chunk']}"
+    )
+
+    assert len(json.dumps(first).encode()) <= MAX_RESULT_BYTES
+    assert 0 < len(first["chunks"]) < 6
+    assert second["chunks"][0]["chunk_index"] == first["next_chunk"]
+
+
+async def test_a_version_is_passed_on_to_core_api(kb: FakeCoreApi) -> None:
+    await read(kb, access_token(Role.ANALYST), f"{KB_URI}?version=2.0")
+
+    assert kb.last.url.params["version"] == "2.0"
+
+
+async def test_a_caller_without_kb_read_cannot_read_a_document(kb: FakeCoreApi) -> None:
+    token = access_token(Role.ANALYST, scopes=ROLE_SCOPES[Role.ANALYST] - {Scope.KB_READ})
+
+    error = await refused(kb, token, KB_URI)
+
+    assert error["code"] == "forbidden"
+    assert kb.requests == []
+
+
+async def test_a_document_read_is_audited(kb: FakeCoreApi) -> None:
+    await read(kb, access_token(Role.ANALYST), KB_URI)
+
+    [request] = kb.audit_requests
+    record = AuditRecord.model_validate_json(request.content)
+    assert (record.tool_name, record.outcome) == ("resource:kb", "success")
+
+
+async def test_the_document_resource_is_listed_as_a_template() -> None:
+    async with Client(gateway(FakeCoreApi(), access_token())) as client:
+        templates = await client.list_resource_templates()
+
+    assert any(t.uri_template.startswith("kb://{department}/{doc_code}") for t in templates)
