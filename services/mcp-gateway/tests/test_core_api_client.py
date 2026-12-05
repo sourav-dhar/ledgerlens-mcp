@@ -22,7 +22,7 @@ from core_api.settings import Settings as CoreApiSettings
 from kosha_domain.ids import IdPrefix, new_id
 from kosha_domain.signing import ACTOR, KB_CEILING, SIGNATURE, Principal
 from kosha_domain.vocabulary import Classification
-from kosha_resilience import Deadline
+from kosha_resilience import BreakerState, Deadline
 from mcp_gateway.clients.core_api import CORE_API, CoreApi
 from mcp_gateway.deadline import CURRENT
 from mcp_gateway.errors import (
@@ -534,19 +534,49 @@ async def _get_with(api: CoreApi, deadline: Deadline) -> Thing:
         CURRENT.reset(token)
 
 
-@pytest.mark.parametrize("remaining_s", [0.0, 0.1, 0.2, 0.249])
+@pytest.mark.parametrize("remaining_s", [0.0, 0.1, 0.2, 0.249, 0.25])
 async def test_no_request_is_sent_without_room_for_both_hops_margins(remaining_s: float) -> None:
     # The gateway takes 150 ms off what it tells core-api and core-api keeps 100 ms more, so a
-    # request sent with under 250 ms left is one core-api is bound to refuse.
-    script = Script(httpx.Response(200, json={"thing_id": "t1"}))
-    api = _api(script, core_api_breaker_window=1, core_api_breaker_failure_threshold=0.5)
+    # request sent with 250 ms or less left is one core-api is bound to refuse.
+    script = Script(_error(504, "deadline_exceeded"))  # what core-api would answer, if asked
+    policies = _policies(core_api_breaker_window=1, core_api_breaker_failure_threshold=0.5)
+    http = httpx.AsyncClient(transport=httpx.MockTransport(script), base_url="http://core-api")
+    api = _client(http, policies)
 
     with pytest.raises(DeadlineExceededError):
         await _get_with(api, Deadline.after(remaining_s, clock=FakeClock()))
 
     assert script.requests == []
-    # It was never an outcome of core-api: a window of one would be open if it had counted.
-    assert await api.get(STAFF, "/v1/things/t1", Thing) == Thing(thing_id="t1")
+    # Never an outcome of core-api: had that 504 been counted, a window of one would be open.
+    assert policies.breaker.state is BreakerState.CLOSED
+
+
+async def test_an_attempt_that_would_start_inside_the_floor_is_not_sent_either() -> None:
+    # A first attempt that is slow leaves a retry less than the floor to run in; with a small
+    # attempt cap the retrier's own rule (pause + cap must fit) lets it start anyway.
+    clock = FakeClock()
+
+    requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        clock.advance(0.4)  # the attempt takes most of what was left
+        return _error(503, "unavailable")
+
+    api = _api(handler, attempts=3, core_api_retry_base_s=0, core_api_read_attempt_cap_s=0.04)
+
+    with pytest.raises(DeadlineExceededError):
+        await _get_with(api, Deadline.after(0.6, clock=clock))
+
+    assert len(requests) == 1  # the retry would have had 0.2 s left: under the floor
+
+
+async def test_a_request_just_above_the_floor_is_sent() -> None:
+    script = Script(httpx.Response(200, json={"thing_id": "t1"}))
+
+    await _get_with(_api(script), Deadline.after(0.26, clock=FakeClock()))
+
+    assert len(script.requests) == 1
 
 
 async def test_a_request_with_room_for_both_margins_goes_out_with_what_core_api_can_use() -> None:

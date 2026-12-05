@@ -300,6 +300,12 @@ class CoreApi:
             }
 
         async def attempt() -> httpx.Response:
+            if deadline is not None and deadline.remaining() <= START_FLOOR_S:
+                # Checked again for every attempt: a retry, or a slow step since the check
+                # above, can leave less than core-api would accept. The breaker takes this as
+                # no outcome, and it is not retried.
+                msg = "too little of the time allowed for this call is left to ask core-api"
+                raise DeadlineExceeded(msg)
             started = self._monotonic()
             try:
                 response = await self._http.request(
