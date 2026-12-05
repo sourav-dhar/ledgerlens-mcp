@@ -197,9 +197,32 @@ jobs:
                 -H 'Accept: application/json, text/event-stream' -d "$1" | tee /dev/stderr
             }
             # MCP is served, and a tool call without a verified identity fails closed.
-            mcp '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | grep -q '"get_service_health"'
-            mcp '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"get_service_health","arguments":{}}}' \
-              | grep -q '"code":"unauthenticated"'
+            listing=$(mcp '{"jsonrpc":"2.0","id":1,"method":"tools/list"}')
+            grep -q '"get_service_health"' <<<"${listing}"
+            refused=$(mcp '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"get_service_health","arguments":{}}}')
+            grep -q '"code":"unauthenticated"' <<<"${refused}"
+            # With an identity provider configured, an anonymous call is challenged before
+            # any tool runs, and the metadata says where to sign in (ADR 0004). The issuer
+            # need not exist: a call with no token never reaches key verification.
+            docker run -d --name smoke-auth --read-only --tmpfs /tmp --cap-drop ALL \
+              --security-opt no-new-privileges -p 8081:8080 \
+              -e JWT_ISSUER=https://idp.example.test/pool \
+              -e JWT_JWKS_URI=https://idp.example.test/pool/jwks.json \
+              -e PUBLIC_URL=https://gateway.example.test "ledgerlens/${SERVICE}:ci"
+            curl --fail --silent --show-error --retry 20 --retry-delay 1 --retry-all-errors \
+              http://127.0.0.1:8081/healthz
+            echo
+            challenge=$(curl --silent --dump-header - --output /dev/null http://127.0.0.1:8081/mcp \
+              -H 'Content-Type: application/json' \
+              -H 'Accept: application/json, text/event-stream' \
+              -d '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"get_service_health","arguments":{}}}')
+            echo "${challenge}"
+            grep -Eqi '^HTTP/[0-9.]+ 401' <<<"${challenge}"
+            grep -Eqi '^www-authenticate: Bearer .*resource_metadata="https://gateway\.example\.test/\.well-known/oauth-protected-resource/mcp"' <<<"${challenge}"
+            metadata=$(curl --fail --silent --show-error \
+              http://127.0.0.1:8081/.well-known/oauth-protected-resource/mcp)
+            echo "${metadata}"
+            grep -q '"authorization_servers"' <<<"${metadata}"
           fi
           test "$(docker inspect --format '{{.Config.User}}' "ledgerlens/${SERVICE}:ci")" = "10001:10001"
       - name: Smoke test logs
