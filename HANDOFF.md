@@ -2,7 +2,7 @@
 
 > Read at the start of every session; rewrite at the end of every session. Durable lessons go to [MEMORY.md](MEMORY.md), standing rules to [CLAUDE.md](CLAUDE.md).
 
-**Last updated:** 2026-11-27 · **Current release:** v0.2.0 (v0.3.0 pending in #3) · **Phase in progress:** P3 MCP gateway: foundation (#23), real-data tests and KYC (#28), payments tools (#30), AML-alert tools (#31), knowledge tools (#32), write tools (#33) · **Next:** PII guard test, JWT, rate limits and audit
+**Last updated:** 2026-12-05 · **Current release:** v0.2.0 (v0.3.0 pending in #3) · **Phase in progress:** P3 MCP gateway: foundation (#23), real-data tests and KYC (#28), payments tools (#30), AML-alert tools (#31), knowledge tools (#32), write tools (#33), PII guard and HTTP authentication (this PR) · **Next:** rate limits, load shedding and audit
 
 ## Where things stand
 
@@ -16,6 +16,8 @@ P2 is complete (see the core-api LLD §8 failure matrix). P3's foundation landed
 | Authorization | `middleware/authorize.py` | Stage 4: principal resolved once per call; scope from `TOOL_SCOPES` (all 16 tools, tested against LLD §6); an unlisted tool is refused; no identity is `unauthenticated` |
 | Masking | `masking.py` | Rules declared on field types (`Mobile`, `Email`, `BirthDate`, `Pan`, `Aadhaar`, `AccountNumber`, `CounterpartyVpa`, `OwnVpa`; `Withheld` via `AML_ONLY` for device and location); one pure `mask(model, scopes)`; Hypothesis properties: no Role sees what its scopes do not reveal, idempotent, at most last four digits |
 | Cursors | `cursors.py` | HMAC-signed `{v, k, q, sub, exp}` (LLD §5), wired with `CURSOR_KEYS`; `search_transactions` and `list_aml_alerts` bind their filters (lists sorted, `limit` excluded) and the caller, so a cursor cannot cross searches |
+| Authentication | `auth/verifier.py`, `auth/provider.py` | Stage 2: FastMCP's `JWTVerifier` (RS256 only, cached JWKS, one refetch per `JWKS_REFRESH_INTERVAL_S` on an unknown `kid`, `iss`, `exp`, `nbf`, `aud` when `JWT_AUDIENCE` is set) plus `token_use == access`; a missing or bad token is `401` with `WWW-Authenticate` naming the RFC 9728 metadata (`/.well-known/oauth-protected-resource/mcp`). `JWT_ISSUER`, `JWT_JWKS_URI` (https) and `PUBLIC_URL` are all-or-none; with none the gateway starts and `Authorize` refuses every call ([ADR 0018](docs/adr/0018-access-tokens-verified-by-fastmcp-jwt-with-a-token-use-check.md)) |
+| PII guard | `tests/test_pii_guard.py` | Walks every registered tool's output model, however nested, and fails on a mobile, email, date of birth, PAN, Aadhaar, account number or VPA field with no masking rule |
 | Runtime | `runtime.py`, `server.py` | Lifespan opens one core-api client per instance; without `INTERNAL_SIGNING_KEY` tools answer `dependency_unavailable`. Middleware order: `ErrorResults` outermost, then `Authorize` |
 | Tools | `tools/customers.py`, `tools/kyc.py`, `tools/payments.py`, `tools/risk.py`, `tools/knowledge.py`, `tools/writes.py`, `tools/ops.py` | `search_customers`, `get_customer_profile`, `get_kyc_status`, `list_kyc_documents`, `get_account_summary`, `search_transactions`, `get_transaction`, `get_spending_insights`, `list_aml_alerts` (soonest SLA first), `get_aml_alert` (rule thresholds and triggering Transactions in the payments view), `search_knowledge_base` and `get_document` (the Role's KB ceiling enforced by row-level security; reference-only `notice`; at most 12 KB per result, with `omitted` and `next_chunk`), `raise_dispute` and `flag_transaction_for_review` (required `idempotency_key`, `replayed` on a retry) with their failure matrix; amounts carry `*_display` strings; `get_service_health` (needs `customers:read`). The full PAN only via `reveal_pan: true` with `kyc:pii` (owner's decision, LLD §6) |
 | Write confirmation | `confirmation.py` | The user agrees to every write: `input_required` on 2026-07-28 connections, `elicitation/create` before, `confirm: true` only for clients that cannot ask (ignored when they can); no/decline/dismiss is `declined` ([ADR 0017](docs/adr/0017-writes-confirmed-by-elicitation-in-either-protocol-era.md)) |
@@ -25,7 +27,7 @@ Test harness: `tests/support/gateway_harness.py` runs the gateway in-process wit
 
 ### Verification status
 
-- 320 gateway unit and tool tests; the image smoke test asserts that `tools/list` works and an anonymous `tools/call` is `unauthenticated`.
+- **2026-12-05, on the Mac:** `uv run poe test-all` passes 1176 tests (unit, tool and integration) at 99% combined coverage; the gateway image was built and both smoke containers passed locally: without an identity provider `tools/list` works and an anonymous `tools/call` is `unauthenticated`; with one, an anonymous call is `401` with the challenge and the metadata is served. Authentication is tested over the deployed transport with tokens from `tests/support/identity_provider.py`; it has **not** been run against a real Cognito user pool (P6).
 - **Real data, verified locally on 2026-11-25 and in CI:** 19 gateway integration tests run every tool module through real core-api on Postgres, including a real PAN reveal that leaves exactly one audit record, a transaction search and an alert queue each paged to the last row through real cursors, a confidential Document an analyst reads but a support agent cannot find, and a retried dispute written once with one outbox event. Every new tool module adds its own end-to-end file the same way.
 - The P3 exit criterion, "tool matrix green against compose", still needs the remaining tools and a run against the compose stack itself.
 - Still not verified from P1: the full 5,000-Customer `poe seed` (see Open items).
@@ -42,7 +44,7 @@ Test harness: `tests/support/gateway_harness.py` runs the gateway in-process wit
 | PAN unmasking | Only on request: `reveal_pan: true` with `kyc:pii` calls the audited `/kyc/pan`; a status check never unmasks (owner, 2026-11-25) |
 | Write confirmation | Elicitation in either protocol era; `confirm: true` only where the client cannot ask; over the deployed stateless transport 2025-era clients confirm with `confirm` (ADR 0017) |
 | KB result size | At most 12 KB of encoded JSON per knowledge result: a search drops its lowest-ranked passages (`omitted`); a Document is read in windows (`next_chunk` is a plain chunk index, as nothing in it is sensitive); a chunk too large alone is clipped |
-| JWT verification | Use FastMCP's `JWTVerifier`: it already caches JWKS, refetches on an unknown `kid` and rate-limits refreshes. Configure and test it; do not hand-roll |
+| JWT verification | FastMCP's `JWTVerifier` configured, not hand-rolled, wrapped to require `token_use == access`; the audience is optional until Cognito resource binding gives access tokens one (ADR 0018) |
 
 ## Next session: P3 continued, test-first
 
@@ -50,20 +52,21 @@ Read first: LLD mcp-gateway §2-§7, ADR 0015 (rate limits) and 0017 (write conf
 
 1. Branch `feat/p3-<slug>` from an up-to-date `main`.
 2. 15 of 16 tools are live; `screen_entity` waits for P4's screening client.
-3. **PII guard test**: every field on every tool output whose name suggests personal data (`mobile`, `email`, `date_of_birth`, `pan`, `aadhaar`, `account_number`, `*_vpa`) carries a masking rule.
-4. **HTTP authentication**: `JWTVerifier` plus RFC 9728 metadata (`RemoteAuthProvider`), `401` with `WWW-Authenticate`; tests mint tokens with FastMCP's `RSAKeyPair` (wrong `aud`, expired, unknown `kid` triggers one refetch). Update the CI smoke test to expect `401`.
-5. **Rate limits** (layers 3-5, DynamoDB via LocalStack, fail soft), **load shedding**, **audit middleware** (mints `audit_id`, posts `/v1/audit`, never fails the call; `pii_unmasked` when `/kyc/pan` was called).
-6. **Resources and prompts** (LLD §2: `resources.py` for `kb://{department}/{doc_code}` and `customer://{customer_id}`, through the same ceiling, masking and 12 KB budget as the tools; `prompts.py`). Every tool module already has an end-to-end file; new modules follow `tests/integration/test_knowledge_end_to_end.py` (real core-api, committed rows, unique per test).
+3. **Rate limits** (ADR 0015: layers 3-5, per-principal and per-client buckets weighted by tool cost, DynamoDB via LocalStack, fail soft to an in-memory bucket), keyed on the verified principal that the verifier and `Authorize` now provide; a rejected call is an HTTP `429` with `Retry-After` before MCP dispatch. Then **load shedding** (stage 1).
+4. **Audit middleware** (mints `audit_id`, posts `/v1/audit`, never fails the call; `pii_unmasked` when `/kyc/pan` was called; denied and failed calls recorded too).
+5. **Resources and prompts** (LLD §2: `resources.py` for `kb://{department}/{doc_code}` and `customer://{customer_id}`, through the same ceiling, masking and 12 KB budget as the tools; `prompts.py`). Every tool module already has an end-to-end file; new modules follow `tests/integration/test_knowledge_end_to_end.py` (real core-api, committed rows, unique per test).
+6. **The P3 exit run:** the tool matrix against the compose stack itself (`uv run poe up`), once the seed below is done.
 
 ## Open items
 
 - **Injection-suspect `warning`** on a passage (RAG LLD §4) needs ingestion's heuristic scanner (P5) and a core-api field; the gateway's reference-only `notice` and 12 KB cap are in place.
-- **Full seed:** stopped at about 600 Customers on 2026-11-14 to free memory. Before retrying: free C: to at least 10 GB (6.6 GB free on 2026-11-25, down from 12 GB on 2026-11-21) and agree a time when Docker can have the memory (0.1-0.9 GB RAM free on 2026-11-25 with Docker running); `docker compose down -v && docker compose up -d db`, then `uv run poe seed` (about 1.5 hours). Then record the counts here and in the README, and merge release PR #3.
+- **Full seed:** stopped at about 600 Customers on 2026-11-14 for lack of memory and disk on the old Windows machine. Development moved to a 32 GB Mac with about 270 GB free on 2026-12-05, so neither limit applies: start Docker Desktop (`open -a Docker`), then `docker compose down -v && docker compose up -d db` and `uv run poe seed` (about 1.5 hours or less). Then record the counts here and in the README, and merge release PR #3.
 - **Seeding RDS (P6):** PANs sealed by the local keyring cannot be opened by KMS; seal under KMS when seeding a deployed database. The master user also needs `SET` on `session_replication_role`, or the load runs with triggers on.
 - KB ingestion (P5) needs a write role with `INSERT`/`UPDATE` policies on `kb.*`; `/v1/kb/search` then adds vector hits and RRF and reports `retrieval: "hybrid"`.
 - A scheduled job must call `kosha.create_transaction_partitions()` to keep 3 months ahead, and can run `kosha_datagen.reconcile` (P6).
-- Cognito access tokens carry `client_id`, not `aud`, unless resource binding is used; settle the audience check when wiring `JWTVerifier` (P3) and Cognito (P6).
+- **Cognito audience:** settled in ADR 0018: `JWT_AUDIENCE` is optional because access tokens carry no `aud` unless resource binding is on. In P6, turn resource binding on and set `JWT_AUDIENCE` to the gateway's resource identifier (`PUBLIC_URL` plus the MCP path). Also in P6: the OAuth proxy for interactive clients (Cognito has no Dynamic Client Registration, ADR 0004).
+- **Issuer outage reads as `401`:** an unreachable JWKS makes `invalid_token`, which can make a client discard good tokens; FastMCP has no path for a distinct `503`, so it needs custom middleware (ADR 0018). The JWKS is cached for an hour, which narrows the window.
 
 ## Suggested opening prompt for the next session
 
-> Continue LedgerLens: P3 continued per HANDOFF.md, starting with the PII guard test and JWT authentication.
+> Continue LedgerLens: P3 continued per HANDOFF.md, starting with rate limits (ADR 0015).
