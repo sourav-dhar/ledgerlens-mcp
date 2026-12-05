@@ -29,14 +29,20 @@ class Decision:
     retry_after_s: float
     """Seconds until a call of this weight would be allowed; 0 when it is."""
     remaining: float
-    """Tokens left in the tighter of the two buckets after this call."""
+    """Tokens left in the tighter bucket after this call."""
+    bucket: str
+    """Which bucket is the tighter one: ``principal`` or ``client``."""
+    reset_s: float
+    """Seconds until that bucket is full again."""
 
 
 @dataclass(frozen=True, slots=True)
 class _Taken:
+    bucket: str
     allowed: bool
     retry_after_s: float
     tokens: float
+    reset_s: float
 
 
 class RateLimiter:
@@ -62,7 +68,7 @@ class RateLimiter:
     ) -> None:
         self._store = store
         self._fallback = fallback or InMemoryStore()
-        self._policy = policy
+        self.policy = policy
         self._clock = clock
         self.degraded = False
         """True while calls are being limited by this instance's own buckets."""
@@ -82,11 +88,12 @@ class RateLimiter:
 
     async def _charge(self, store: BucketStore, client_id: str, sub: str, weight: int) -> Decision:
         keyed = [
-            (f"rl#p#{client_id}#{sub}", self._policy.principal),
-            (f"rl#c#{client_id}", self._policy.client),
+            ("principal", f"rl#p#{client_id}#{sub}", self.policy.principal),
+            ("client", f"rl#c#{client_id}", self.policy.client),
         ]
         outcomes = await asyncio.gather(
-            *(self._take(store, key, limit, weight) for key, limit in keyed), return_exceptions=True
+            *(self._take(store, name, key, limit, weight) for name, key, limit in keyed),
+            return_exceptions=True,
         )
         for outcome in outcomes:
             if isinstance(outcome, BaseException) and not isinstance(
@@ -98,7 +105,7 @@ class RateLimiter:
         await asyncio.gather(
             *(
                 self._give_back(store, key, limit, weight)
-                for (key, limit), outcome in zip(keyed, outcomes, strict=True)
+                for (_, key, limit), outcome in zip(keyed, outcomes, strict=True)
                 if isinstance(outcome, _Taken) and outcome.allowed
             )
         )
@@ -110,22 +117,33 @@ class RateLimiter:
     @staticmethod
     def _decision(outcomes: list[_Taken | BaseException]) -> Decision:
         taken = [o for o in outcomes if isinstance(o, _Taken)]
+        tighter = max(taken, key=lambda o: (o.retry_after_s, -o.tokens))
         return Decision(
             allowed=all(o.allowed for o in taken),
-            retry_after_s=max(o.retry_after_s for o in taken),
-            remaining=min(o.tokens for o in taken),
+            retry_after_s=tighter.retry_after_s,
+            remaining=tighter.tokens,
+            bucket=tighter.bucket,
+            reset_s=tighter.reset_s,
         )
 
-    async def _take(self, store: BucketStore, key: str, limit: Limit, weight: int) -> _Taken:
+    async def _take(
+        self, store: BucketStore, name: str, key: str, limit: Limit, weight: int
+    ) -> _Taken:
         for _ in range(MAX_ATTEMPTS):
             now_ms = int(self._clock() * 1000)
             seen = await store.get(key)
             tokens = self._refilled(seen, limit, now_ms)
             if tokens < weight:
-                return _Taken(False, (weight - tokens) / limit.per_second, tokens)
+                return _Taken(
+                    name,
+                    False,
+                    (weight - tokens) / limit.per_second,
+                    tokens,
+                    self._reset(limit, tokens),
+                )
             state = BucketState(tokens - weight, now_ms)
             if await store.put(key, state, seen=seen.updated_at_ms if seen else None):
-                return _Taken(True, 0, state.tokens)
+                return _Taken(name, True, 0, state.tokens, self._reset(limit, state.tokens))
         msg = f"bucket {key} stayed contended"
         raise StoreUnavailableError(msg)
 
@@ -139,6 +157,10 @@ class RateLimiter:
                 key, BucketState(tokens, now_ms), seen=seen.updated_at_ms if seen else None
             ):
                 return
+
+    @staticmethod
+    def _reset(limit: Limit, tokens: float) -> float:
+        return (limit.burst - tokens) / limit.per_second
 
     @staticmethod
     def _refilled(seen: BucketState | None, limit: Limit, now_ms: int) -> float:

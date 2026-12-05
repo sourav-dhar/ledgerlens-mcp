@@ -53,6 +53,13 @@ class Settings(BaseSettings):
     """The gateway's public base URL: the resource identifier in the Protected Resource
     Metadata and the ``WWW-Authenticate`` challenge (RFC 9728)."""
 
+    principal_per_minute: int = Field(default=60, ge=1)
+    principal_burst: int = Field(default=20, ge=1)
+    """Each verified principal's fair share: tokens refilled per minute, and held at most."""
+    client_per_minute: int = Field(default=300, ge=1)
+    client_burst: int = Field(default=100, ge=1)
+    """The ceiling of everyone acting through one OAuth client."""
+
     machine_client_roles: dict[str, Role] = {}
     """Role of each service client that authenticates with client credentials (ADR 0016),
     as JSON: `{"e2e-runner": "demo_readonly"}`."""

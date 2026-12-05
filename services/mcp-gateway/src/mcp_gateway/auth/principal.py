@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from typing import Any, cast
 
 from fastmcp.server.auth import AccessToken
+from mcp.server.auth.provider import AccessToken as VerifiedToken
 
 from kosha_domain import signing
 from kosha_domain.vocabulary import Classification
@@ -67,6 +68,11 @@ def _role(claims: Mapping[str, Any], client_id: str, machine_roles: Mapping[str,
     return named.pop()
 
 
+def subject_of(token: VerifiedToken) -> str:
+    """Who a verified token acts for: its subject, or the client itself for a service client."""
+    return str(token.subject or (token.claims or {}).get("sub") or token.client_id)
+
+
 def principal_from(token: AccessToken, *, machine_roles: Mapping[str, Role]) -> Principal:
     """The principal ``token`` acts for.
 
@@ -76,9 +82,8 @@ def principal_from(token: AccessToken, *, machine_roles: Mapping[str, Role]) -> 
     claims = token.claims or {}
     role = _role(claims, token.client_id, machine_roles)
     granted = {_SCOPES[s] for s in token.scopes if s in _SCOPES}
-    sub = token.subject or claims.get("sub") or token.client_id
     return Principal(
-        sub=str(sub),
+        sub=subject_of(token),
         client_id=token.client_id,
         role=role,
         scopes=frozenset(granted) & ROLE_SCOPES[role],
