@@ -1,0 +1,130 @@
+- id: eng-01
+  question: "How long does our webhook receiver need to remember webhook-id values so a late retry is never processed twice?"
+  kind: version_trap
+  expected:
+    - { doc_code: ENG-GDL-003, section: "7" }
+  answer: "At least 80 hours, because the retry schedule runs about 75 h 35 min and up to about 79 h 22 min with jitter. The superseded v1.0 guide said 72 hours, which is too short."
+  min_classification: public
+
+- id: eng-02
+  question: "When is the ninth delivery attempt of a failing webhook made, counted from the first attempt?"
+  kind: table_lookup
+  expected:
+    - { doc_code: ENG-GDL-003, section: "6.2" }
+  answer: "At a nominal 51:35:05 (51 hours 35 minutes 5 seconds) after the first attempt, 20 hours after attempt 8. The tenth and last attempt follows at 75:35:05."
+  min_classification: public
+
+- id: eng-03
+  question: "Every webhook we receive fails our signature check since our server clock drifted. It is 6 minutes slow. What is going on, and should we loosen the check?"
+  kind: edge_case
+  expected:
+    - { doc_code: ENG-GDL-003, section: "9.3" }
+  answer: "The accepted tolerance on webhook-timestamp is 5 minutes in either direction, so a clock 6 minutes off rejects every delivery. Fix the clock with NTP; do not widen the tolerance, because that weakens replay protection."
+  min_classification: public
+
+- id: eng-04
+  question: "A scheduler resent our payout request with the same Idempotency-Key a week later and a second payment went out. Why did the key not protect us?"
+  kind: edge_case
+  expected:
+    - { doc_code: ENG-GDL-004, section: "6.3" }
+  answer: "Keys are kept for 24 hours from the first request, so after that the same key is a new request. The 10-minute duplicate-payment check does not catch a week-old repeat either. Persist one key per payout and never reuse it across days."
+  min_classification: public
+
+- id: eng-05
+  question: "Can I send Idempotency-Key: abc123 on POST /v1/payments?"
+  kind: fact
+  expected:
+    - { doc_code: ENG-GDL-004, section: "2.1" }
+  answer: "No. The value must be a quoted string, such as \"8e03978e-40d5-43e8-bc93-6894a57f9324\". An unquoted value returns 400 invalid_request; Kosha enforced this from 2 March 2026."
+  min_classification: public
+
+- id: eng-06
+  question: "A payout from a frozen account came back with a 422. Which error code is that and should the client retry it?"
+  kind: table_lookup
+  expected:
+    - { doc_code: ENG-GDL-005, section: "6" }
+  answer: "The code is account_not_operable (HTTP 422). It is retryable only after the Account's status changes; do not retry blindly."
+  min_classification: public
+
+- id: eng-07
+  question: "At 21:10 UTC our payments client got a 429 saying the daily quota is gone. How long should it wait?"
+  kind: edge_case
+  expected:
+    - { doc_code: ENG-GDL-005, section: "7.1" }
+  answer: "Until the daily window resets at 00:00 UTC, so Retry-After is 10200 seconds (2 hours 50 minutes); violated-policies is [\"daily\"]. Short backoff cannot help, so queue payouts and resume after the reset."
+  min_classification: public
+
+- id: eng-08
+  question: "What is the biggest amount, in paise, I can put in a single NEFT payout request?"
+  kind: fact
+  expected:
+    - { doc_code: ENG-API-001, section: createPayment }
+  answer: "100000000 paise, which is ₹10,00,000 per NEFT payment (UPI is 10000000 paise and IMPS 20000000 paise). The Partner Bank or the rail may apply a lower limit, which returns 422 limit_exceeded."
+  min_classification: public
+
+- id: eng-09
+  question: "What do I need in order to read a customer's full PAN through the API, and can I get their full Aadhaar number too?"
+  kind: fact
+  expected:
+    - { doc_code: ENG-API-001, section: getKycStatus }
+    - { doc_code: ENG-GDL-002, section: "8" }
+  answer: "A token with the kyc:pii scope, bound to the client's mutual TLS certificate, plus reveal_pii=true on GET /v1/kyc/customers/{customer_id}, returns the full PAN in pan.value. Without the scope the call returns 403 insufficient_scope. The full Aadhaar number is never returned; only a token and the last four digits."
+  min_classification: public
+
+- id: eng-10
+  question: "Which webhook signature scheme should our receiver verify, and what exactly is signed?"
+  kind: version_trap
+  expected:
+    - { doc_code: ENG-GDL-003, section: "4.5" }
+    - { doc_code: ENG-GDL-003, section: "4.1" }
+  answer: "Verify v2a: ed25519 over the SHA-256 digest of endpoint_id.webhook-id.webhook-timestamp.raw_body. From 23 November 2026 deliveries carry both v1a and v2a, and v1a stops on 22 February 2027 at 00:00 UTC. The superseded v1.0 guide describes v1a only."
+  min_classification: public
+
+- id: eng-11
+  question: "Our call to create a payout timed out at the load balancer. How do we retry without paying twice, and how do we find out the real outcome?"
+  kind: cross_reference
+  expected:
+    - { doc_code: ENG-API-001, section: createPayment }
+    - { doc_code: ENG-GDL-004, section: "6.1" }
+    - { doc_code: ENG-GDL-005, section: "6" }
+  answer: "Resend the same body with the same quoted Idempotency-Key within 24 hours; Kosha replays the stored 201 with Idempotency-Replayed: true and the same txn_ ID, and a 409 idempotency_in_flight is retried after Retry-After. For the outcome rely on payment.succeeded or payment.failed webhooks, or poll getPayment no earlier than 60 seconds after creation and at most three times."
+  min_classification: public
+
+- id: eng-12
+  question: "On-call saw data being exfiltrated at 02:10 IST, but a commander was only found and SEV1 declared at 02:25 IST. When are the RBI and CERT-In reports due?"
+  kind: edge_case
+  expected:
+    - { doc_code: ENG-RBK-008, section: "10.1" }
+  answer: "By 08:10 IST, six hours after detection at 02:10. The clocks run from detection, not from the SEV declaration or the incident commander's appointment."
+  min_classification: internal
+
+- id: eng-13
+  question: "A vendor phoned us on Friday at 18:40 IST to say it was breached; it says it detected the problem on Thursday at 21:00 IST. Are we still within the reporting window?"
+  kind: edge_case
+  expected:
+    - { doc_code: ENG-RBK-008, section: "10.3" }
+  answer: "No. Six hours from the vendor's detection ended at 03:00 IST on Friday, so Kosha is already late. The Regulatory Liaison files at once, states both timestamps and the reason, and does not wait for the investigation to finish."
+  min_classification: internal
+
+- id: eng-14
+  question: "How much notice does Kosha have to give before removing an API operation, compared with removing a single field?"
+  kind: table_lookup
+  expected:
+    - { doc_code: ENG-POL-007, section: "3.3" }
+  answer: "At least 12 months to remove an operation (or retire a major version), and at least 90 days to remove or rename a field, parameter or enum value. Notice runs from the announcement, not from the Deprecation header date."
+  min_classification: public
+
+- id: eng-15
+  question: "In the sandbox, a payment of 11300 paise succeeded but one of 10013 paise failed. What decides that?"
+  kind: edge_case
+  expected:
+    - { doc_code: ENG-GDL-006, section: "10.1" }
+  answer: "Magic values read the last two digits of amount_paise. 10013 ends in 13 and fails with failure_reason_code U30; 11300 (₹113.00) ends in 00 and succeeds."
+  min_classification: public
+
+- id: eng-16
+  question: "What monthly uptime percentage does Kosha guarantee for the API in the partner contract, and what service credit do we get if it is missed?"
+  kind: out_of_scope
+  expected: []
+  answer: "The engineering documents do not state an uptime guarantee or service credits; they define incident severity levels and response targets only. Those terms would be in the partner agreement."
+  min_classification: public

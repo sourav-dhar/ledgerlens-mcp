@@ -1,0 +1,140 @@
+- id: cs-01
+  question: "A customer's UPI transfer of ₹3,500 was debited on Tuesday 1 December 2026 and the money only came back on Friday 4 December. How much compensation do we owe, and does she have to claim it?"
+  kind: fact
+  expected:
+    - { doc_code: CS-FAQ-008, section: "2.2" }
+  answer: "₹200, credited automatically with no claim. A UPI transfer must be returned by T+1 (Wednesday 2 December 2026); the reversal was 2 days late, at ₹100 for each day of delay."
+  min_classification: public
+
+- id: cs-02
+  question: "A customer with a Basic Savings Bank Deposit account reports an unauthorised ₹18,000 debit on working day 5 after our alert (transaction in November 2026). What is the most she can lose?"
+  kind: table_lookup
+  expected:
+    - { doc_code: CS-FAQ-008, section: "3.2" }
+    - { doc_code: CS-TPL-003, section: "5.3" }
+  answer: "₹5,000. For a report on working days 4 to 7 the liability is the lower of the transaction value and the cap, and the cap for a Basic Savings Bank Deposit account is ₹5,000 (₹10,000 for other savings accounts)."
+  min_classification: public
+
+- id: cs-03
+  question: "A family says the deceased had no nominee. Up to what balance can we settle without a succession certificate, and has that figure always been the same?"
+  kind: version_trap
+  expected:
+    - { doc_code: CS-SOP-006, section: "5.3" }
+  answer: "Version 2.0 (effective 1 April 2026) applies the uniform simplified-procedure threshold of ₹15 lakh for commercial banks. Version 1.2 (effective 3 April 2023) had no uniform figure: the limit was fixed by the Partner Bank's Board and recorded on the claims-desk page, and the settlement period and delay interest also came from the Partner Bank's claims policy."
+  min_classification: internal
+
+- id: cs-04
+  question: "A customer who complained to us on 6 July 2026 says he has a whole year to go to the RBI Ombudsman. Is that right?"
+  kind: version_trap
+  expected:
+    - { doc_code: CS-GDL-002, section: "5.2" }
+    - { doc_code: CS-FAQ-008, section: "7.3" }
+  answer: "No. Under the Integrated Ombudsman Scheme, 2026 (in force 1 July 2026) the limit is 90 days from the end of the 30-day wait or the last communication from the bank. One year was the limit under the 2021 scheme and applies only to complaints that reached the Ombudsman before 1 July 2026."
+  min_classification: public
+
+- id: cs-05
+  question: "A deceased customer had no nominee and no Will, and the amount due is exactly ₹15,00,000. Is that the simplified procedure or the succession-certificate route?"
+  kind: edge_case
+  expected:
+    - { doc_code: CS-SOP-006, section: "5.3" }
+  answer: "Treat it as within the simplified procedure. The Directions say \"less than\" in one paragraph and \"up to\" in another, so Kosha reads the boundary in the claimant's favour, notes the ambiguity on the file and asks the Partner Bank's claims desk to confirm without making the claimant wait. ₹15,00,001 would need the succession-certificate route."
+  min_classification: internal
+
+- id: cs-06
+  question: "A customer whose account is restricted asks me straight out whether we filed a suspicious transaction report on him. What do I say?"
+  kind: edge_case
+  expected:
+    - { doc_code: CS-GDL-007, section: "3.1" }
+    - { doc_code: CS-TPL-003, section: "8.4" }
+  answer: "Neither confirm nor deny, and do not say \"no report was filed\" either. Say that you are not able to discuss the reasons for a restriction on an Account, and register a grievance and give the complaint number (macro M23). Never mention an STR, screening, a review or an investigation."
+  min_classification: internal
+
+- id: cs-07
+  question: "A salary customer has ₹1,25,000 in the account and a law-enforcement hold of ₹40,000; he says he cannot pay ₹32,000 rent. Can he?"
+  kind: edge_case
+  expected:
+    - { doc_code: CS-GDL-007, section: "7" }
+  answer: "Yes. Available balance is ₹1,25,000 less the ₹40,000 hold, which is ₹85,000, so the rent can be paid. Tell him both figures (₹40,000 held, ₹85,000 free) and give the agency's name and contact; do not discuss the case."
+  min_classification: internal
+
+- id: cs-08
+  question: "A man phones to say his wife's debit card was stolen and asks us to block it. We cannot confirm who he is. Do we block?"
+  kind: edge_case
+  expected:
+    - { doc_code: CS-SOP-004, section: "6" }
+  answer: "Yes, block it temporarily because a block only protects. Give no Account details and do not confirm that the person is a Customer, tell the caller the cardholder has been notified, and note that only the cardholder can unblock."
+  min_classification: internal
+
+- id: cs-09
+  question: "A customer reports on 4 January 2027 an unauthorised debit that happened on 2 January 2027. Which macro do I use, and what is the reporting window?"
+  kind: edge_case
+  expected:
+    - { doc_code: CS-TPL-003, section: "5.4" }
+  answer: "Use M11, not M09 or M10. The transaction is on or after 1 January 2027, so the window for zero liability is 5 calendar days from the transaction, not 3 working days; the 4 to 7 working-day cap rule no longer applies."
+  min_classification: internal
+
+- id: cs-10
+  question: "An ATM debited ₹5,000 on Friday 4 December 2026 without paying cash. By what date must it be returned, and what is paid after that?"
+  kind: table_lookup
+  expected:
+    - { doc_code: CS-FAQ-008, section: "2.1" }
+  answer: "By T+5, which is Wednesday 9 December 2026 (weekends count). After that the bank pays ₹100 for each day of delay, without a claim."
+  min_classification: public
+
+- id: cs-11
+  question: "Who is accountable for a deceased claim in our escalation matrix, who is consulted, and who is informed?"
+  kind: table_lookup
+  expected:
+    - { doc_code: CS-GDL-002, section: "3" }
+  answer: "The Head of Customer Service Operations is accountable; the L2 Customer Service Operations queue does the work; the Chief Compliance Officer is consulted and the Nodal Officer is informed."
+  min_classification: internal
+
+- id: cs-12
+  question: "L2 has decided to reject a complaint in part. What has to happen before the reply goes out, and what must the reply tell the customer?"
+  kind: cross_reference
+  expected:
+    - { doc_code: CS-GDL-002, section: "5.1" }
+    - { doc_code: CS-TPL-003, section: "3.3" }
+  answer: "A wholly or partly rejected complaint is auto-escalated to the Internal Ombudsman: review starts within 20 days of receipt and the final reply goes within 30 days of receipt. The reply (macro M03) must say the Internal Ombudsman reviewed it and give the RBI Ombudsman route, with the 90-day limit, cms.rbi.org.in and 14448."
+  min_classification: internal
+
+- id: cs-13
+  question: "A customer complains about a police hold on his account. How do we categorise it, and can he take it to the RBI Ombudsman?"
+  kind: cross_reference
+  expected:
+    - { doc_code: CS-GDL-005, section: "4" }
+    - { doc_code: CS-GDL-007, section: "5.1" }
+  answer: "Category K3 (KYC including freezing, law-enforcement hold), tagged regulatory_requirement. The Ombudsman does not take up action taken in compliance with a law-enforcement order, so he uses the grievance route in LGL-SOP-005; a delay by Kosha in telling him about the hold is a separate service matter that can be complained about."
+  min_classification: internal
+
+- id: cs-14
+  question: "What is the per-transaction UPI limit for a person-to-person payment on a Kosha account?"
+  kind: out_of_scope
+  expected: []
+  answer: "The support library does not state a UPI limit. UPI limits are set by NPCI and the Partner Bank, change from time to time, and are shown in the app."
+  min_classification: public
+
+- id: cs-15
+  question: "A customer lost ₹40,000 to a scam on 10 January 2027 and reported to us and to 1930 within 4 days. What compensation can she get?"
+  kind: fact
+  expected:
+    - { doc_code: CS-FAQ-008, section: "3.5" }
+  answer: "₹25,000. The small-value scheme pays 85% of the net loss or ₹25,000, whichever is less; 85% of ₹40,000 is ₹34,000, so the cap of ₹25,000 applies. She must be an individual victim, report within 5 calendar days to the bank and to the cybercrime portal or 1930, and claim once in a lifetime; losses above ₹50,000 are outside it."
+  min_classification: public
+
+- id: cs-16
+  question: "A locker claim became complete on Monday 5 October 2026 and the inventory date was only fixed on Thursday 22 October. What compensation is due?"
+  kind: edge_case
+  expected:
+    - { doc_code: CS-SOP-006, section: "5.11" }
+  answer: "₹10,000. The claim should be processed and the inventory date fixed within 15 days (by Tuesday 20 October 2026); the 2 days of delay are compensated at ₹5,000 for each day. Kosha itself offers no lockers, so the Partner Bank claims desk handles it."
+  min_classification: internal
+
+- id: cs-17
+  question: "A complaint came in on Monday 2 November 2026 and we reject it on 6 November. By what dates must the Internal Ombudsman review start and the final reply reach the customer?"
+  kind: fact
+  expected:
+    - { doc_code: CS-GDL-002, section: "5.1" }
+    - { doc_code: CS-PBK-001, section: "7" }
+  answer: "The Internal Ombudsman review must begin by Sunday 22 November 2026 (20 days from receipt) and the final reply must reach the customer by Wednesday 2 December 2026 (30 days from receipt), stating that the Internal Ombudsman reviewed it and giving the RBI Ombudsman route."
+  min_classification: internal

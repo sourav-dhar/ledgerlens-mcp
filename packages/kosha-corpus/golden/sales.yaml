@@ -1,0 +1,138 @@
+# Evaluation questions over the Sales documents. Expected sections are from the EFFECTIVE
+# version of each document as of 2026-12-05 (SLS-POL-001@2026.1, SLS-POL-004@1.0).
+- id: sls-01
+  question: "A customer used a Nilgiri Bank ATM six times this month and wants to know what the sixth withdrawal cost them in total."
+  kind: version_trap
+  expected:
+    - { doc_code: SLS-POL-001, section: "4.3" }
+  answer: "Five transactions a month are free at the Partner Bank's ATMs; the sixth costs ₹23 plus ₹4.14 GST, ₹27.14 in all. The ₹21 charge belongs to the superseded 2025.1 schedule."
+  min_classification: public
+
+- id: sls-02
+  question: "Does a basic savings account come with a free cheque book, and how many leaves?"
+  kind: version_trap
+  expected:
+    - { doc_code: SLS-POL-001, section: "3.1" }
+  answer: "Yes. From 1 April 2026 a BSBD account includes a free cheque book of at least 25 leaves a year, plus internet and mobile banking and a passbook or statement on request; under the superseded 2025.1 schedule the cheque book was an optional paid facility at ₹4 per leaf."
+  min_classification: public
+
+- id: sls-03
+  question: "How many free ATM transactions does a customer get at another bank's ATM in a metro city compared with a small town?"
+  kind: table_lookup
+  expected:
+    - { doc_code: SLS-POL-001, section: "4.3" }
+  answer: "Three free transactions a month at other banks' ATMs in a metro centre and five outside metro centres, financial and non-financial together; after that ₹23 plus GST each."
+  min_classification: public
+
+- id: sls-04
+  question: "A BSBD customer made 12 UPI payments and two ATM withdrawals this month. How many of their four free withdrawals have they used?"
+  kind: edge_case
+  expected:
+    - { doc_code: SLS-POL-001, section: "3.2" }
+  answer: "Two. ATM withdrawals count towards the four free withdrawals a month, but UPI, IMPS, NEFT, RTGS and card payments do not."
+  min_classification: public
+
+- id: sls-05
+  question: "A savings customer's average monthly balance was ₹1,700 against a ₹2,500 requirement. What penal charge applies and how is it worked out?"
+  kind: table_lookup
+  expected:
+    - { doc_code: SLS-POL-001, section: "2.2" }
+  answer: "The shortfall is ₹800, 32% of the requirement, so the 3% slab applies: ₹24.00 plus ₹4.32 GST, ₹28.32, recoverable only after at least one month from the shortfall message."
+  min_classification: public
+
+- id: sls-06
+  question: "We announced on 1 June 2026 that a transfer fee goes up and want to switch it on from 29 June. Is that allowed?"
+  kind: edge_case
+  expected:
+    - { doc_code: SLS-POL-001, section: "5" }
+  answer: "No. A new charge needs at least 30 days' notice and takes effect no earlier than the 31st day after the notice, so 2 July 2026 at the earliest; customers may also leave free of cost within the notice period."
+  min_classification: public
+
+- id: sls-07
+  question: "An account had its last customer-made transaction on 10 March 2024 and is short of the minimum balance. Can a penal charge be levied for March 2026?"
+  kind: edge_case
+  expected:
+    - { doc_code: SLS-POL-001, section: "6" }
+  answer: "No. An account is inoperative after more than two years without a customer-made transaction, so from 11 March 2026 no minimum-balance penalty may be levied or accrued; a standing instruction the customer set up would have counted as activity."
+  min_classification: public
+
+- id: sls-08
+  question: "Until what time in the evening can a relationship manager call a prospect to sell a product, without the prospect having asked for a late call?"
+  kind: version_trap
+  expected:
+    - { doc_code: SLS-POL-004, section: "4.4" }
+  answer: "20:00 IST under the effective version 1.0. The 19:00 limit appears only in the draft version 2.0, which applies from 1 January 2027."
+  min_classification: internal
+
+- id: sls-09
+  question: "How quickly must a newly appointed direct selling agent show up on Kosha's public agents list?"
+  kind: version_trap
+  expected:
+    - { doc_code: SLS-POL-004, section: "4.5" }
+  answer: "Under the effective version 1.0 the list is refreshed at least once in every calendar month, so an agent appointed on 3 March must appear by 31 March. The 7-calendar-day update is in the draft version 2.0 and applies only from 1 January 2027."
+  min_classification: internal
+
+- id: sls-10
+  question: "My friend joined with my referral code. What must they do before I earn the reward, and how much is it?"
+  kind: fact
+  expected:
+    - { doc_code: SLS-POL-003, section: "2" }
+    - { doc_code: SLS-POL-003, section: "3" }
+  answer: "The friend must use the code before sign-up, complete full KYC or V-CIP, and receive a single credit of ₹1,000 or more within 30 days of opening the account. The referrer reward is ₹500, paid 30 days after that qualifying date."
+  min_classification: public
+
+- id: sls-11
+  question: "Our referee opened an account on 3 March, received ₹1,200 on 5 March, then closed the account on 2 April. Does the referrer still get the reward?"
+  kind: edge_case
+  expected:
+    - { doc_code: SLS-POL-003, section: "4" }
+  answer: "No. The qualifying date is 5 March and the payout date is 4 April; the account must stay open until then, so closing on 2 April means neither the ₹500 reward nor the ₹100 welcome credit is paid."
+  min_classification: public
+
+- id: sls-12
+  question: "The sister of one of our employees referred a colleague who qualified. Is she paid the referral reward?"
+  kind: edge_case
+  expected:
+    - { doc_code: SLS-POL-003, section: "5" }
+  answer: "No. Relatives of Kosha employees cannot earn the referrer reward; the colleague as referee still receives the ₹100 welcome credit."
+  min_classification: public
+
+- id: sls-13
+  question: "A salary-account customer's salary stopped three months ago. What happens to the account and when could a minimum-balance penalty first apply?"
+  kind: cross_reference
+  expected:
+    - { doc_code: SLS-SOP-002, section: "4.5" }
+    - { doc_code: SLS-POL-001, section: "2.2" }
+  answer: "After three consecutive calendar months without salary and 30 days' notice (effective no earlier than the 31st day) the account becomes savings_regular with a ₹2,500 AMB requirement. A penal charge needs a month's notice of the requirement, then a shortfall message and a further month, so the earliest recovery in the SOP's worked example is 1 March 2027 for a conversion on 3 December 2026."
+  min_classification: public
+
+- id: sls-14
+  question: "The internet is down at a village Business Correspondent outlet. May the agent record transactions on paper and key them in later?"
+  kind: fact
+  expected:
+    - { doc_code: SLS-SOP-006, section: "6.4" }
+  answer: "Yes, under the commercial-bank text that applies to the Partner Bank: offline transactions are allowed but must be accounted for in the Partner Bank's books by the end of that day (Kosha's target is 18:00 IST). A payments bank's text bans them, which does not apply here."
+  min_classification: internal
+
+- id: sls-15
+  question: "A lead withdrew consent on 1 March 2026. When may we first ask them to consent again to sales calls?"
+  kind: edge_case
+  expected:
+    - { doc_code: SLS-PBK-005, section: "3.4" }
+  answer: "Not before 30 May 2026, 90 days after the withdrawal. If the lead opts in on their own earlier, we may call them, but nobody may invite them to."
+  min_classification: internal
+
+- id: sls-16
+  question: "What is the interest rate on a one-year fixed deposit at Kosha today?"
+  kind: out_of_scope
+  expected: []
+  answer: "The sales documents give no rate: deposit interest rates are published on the website and in the app and change from time to time, so this cannot be answered from the knowledge base."
+  min_classification: public
+
+- id: sls-17
+  question: "How much cash may a Business Correspondent outlet hold at close of business, and what is the daily cash withdrawal limit per customer?"
+  kind: table_lookup
+  expected:
+    - { doc_code: SLS-SOP-006, section: "6.3" }
+  answer: "An outlet may hold ₹2,00,000 at close of business. A customer may withdraw at most ₹10,000 per transaction and ₹20,000 per day; cash deposits are limited to ₹25,000 per transaction."
+  min_classification: internal

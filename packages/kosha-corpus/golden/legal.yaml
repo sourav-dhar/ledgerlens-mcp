@@ -1,0 +1,130 @@
+- id: lgl-01
+  question: "A customer got our final reply to their complaint on 10 September 2026 and is unhappy. By when must they approach the RBI Ombudsman?"
+  kind: version_trap
+  expected:
+    - { doc_code: LGL-POL-004, section: "6" }
+  answer: "Within 90 days of the last communication, so by 9 December 2026 (RB-IOS 2026, version 3.0 effective 1 July 2026). Version 2.3 under the 2021 scheme allowed one year."
+  min_classification: public
+
+- id: lgl-02
+  question: "What is the most the RBI Ombudsman can award a customer for their loss and for the trouble and lost time?"
+  kind: version_trap
+  expected:
+    - { doc_code: LGL-POL-004, section: "6" }
+  answer: "Up to ₹30 lakh for consequential loss plus up to ₹3 lakh for loss of time, expenses and harassment, under RB-IOS 2026 (from 1 July 2026). Version 2.3 under the 2021 scheme said ₹20 lakh and ₹1 lakh."
+  min_classification: public
+
+- id: lgl-03
+  question: "I hold a Basic Savings Bank Deposit account and reported a ₹25,000 fraud caused by a third-party breach on the sixth working day. How much do I lose?"
+  kind: table_lookup
+  expected:
+    - { doc_code: LGL-POL-001, section: "10" }
+  answer: "₹5,000, the cap for BSBD accounts, because a report in 4 to 7 working days gives liability of the lower of the transaction value or the cap (₹10,000 on other savings accounts)."
+  min_classification: public
+
+- id: lgl-04
+  question: "An account's last customer-initiated transaction was on 12 March 2024. From which date is it inoperative, and can we charge a minimum balance penalty then?"
+  kind: edge_case
+  expected:
+    - { doc_code: LGL-POL-001, section: "7" }
+  answer: "It becomes inoperative on 13 March 2026, once more than two years have passed (on 12 March 2026 it is still only dormant). No minimum-balance penalty may be levied on an inoperative account."
+  min_classification: public
+
+- id: lgl-05
+  question: "A Tier 1 vendor spots an incident at 01:00 on Saturday and tells us at 05:00. By what times must the RBI and CERT-In reports go, and was the vendor on time?"
+  kind: cross_reference
+  expected:
+    - { doc_code: LGL-GDL-007, section: "7" }
+    - { doc_code: LGL-TPL-003, section: "4" }
+  answer: "The RBI report is due by 07:00 (six hours from the vendor's detection at 01:00) and the CERT-In report by 11:00 (six hours from 05:00, when Kosha was told). The vendor was 3 hours late against its 1-hour Tier 1 limit."
+  min_classification: internal
+
+- id: lgl-06
+  question: "A customer complained on 12 August 2026, heard nothing, and went to the RBI Ombudsman on 1 September. Will it be taken up?"
+  kind: edge_case
+  expected:
+    - { doc_code: LGL-POL-004, section: "8" }
+  answer: "No. On day 20 the 30-day wait has not ended, so it is not maintainable. The earliest date is 12 September 2026, unless Kosha had replied (for example rejecting it) in which case the customer could go at once."
+  min_classification: public
+
+- id: lgl-07
+  question: "A cyber-fraud hold was placed on 2 March 2026, the customer complained on 10 March and the branch submitted the grievance on 14 March. On what date does the bank have to write to the investigating agency, and when does the hold lapse?"
+  kind: fact
+  expected:
+    - { doc_code: LGL-SOP-005, section: "10" }
+  answer: "The bank must write to the law-enforcement agency on day 75, which is 28 May 2026. The hold lapses on day 90, 12 June 2026, absent a lawful direction (the agency may extend by up to 90 more days)."
+  min_classification: restricted
+
+- id: lgl-08
+  question: "Police sent a verified notice for ₹40,000 against an account holding ₹6,00,000. How much can we restrict?"
+  kind: edge_case
+  expected:
+    - { doc_code: LGL-SOP-005, section: "10" }
+    - { doc_code: LGL-POL-001, section: "9" }
+  answer: "Only the disputed ₹40,000 is put under lien, leaving ₹5,60,000 usable, unless the account has been reported multiple times or a lawful s.106 BNSS order covers the account."
+  min_classification: public
+
+- id: lgl-09
+  question: "A customer who closed their account on 14 March 2023 asks on 1 June 2027 for all their data to be erased. What do we have to keep and until when?"
+  kind: edge_case
+  expected:
+    - { doc_code: LGL-POL-002, section: "13" }
+  answer: "Identity records are kept until 14 March 2028 (five years after closure) and each transaction record for five years after that transaction. A transaction of 20 May 2022 is older than five years and can be erased; one of 10 January 2023 is kept until 10 January 2028."
+  min_classification: public
+
+- id: lgl-10
+  question: "A customer opted out of marketing on 10 February 2026. Can the campaign team show the consent prompt again on 11 April?"
+  kind: edge_case
+  expected:
+    - { doc_code: LGL-POL-006, section: "10" }
+  answer: "No, 11 April is day 60 and a 90-day bar applies after withdrawal. The earliest day a new request may be shown is 12 May 2026 (the 91st day). The customer may turn consent on themselves at any time."
+  min_classification: internal
+
+- id: lgl-11
+  question: "How did the minimum cooling-off period for digital loans change between the 2022 guidelines and the 2025 Directions?"
+  kind: table_lookup
+  expected:
+    - { doc_code: LGL-GDL-008, section: "4" }
+  answer: "The 2022 Guidelines required at least 3 days for loans of 7 days or more (1 day under 7 days). The 2025 Directions require at least 1 day for any tenor, with the Partner Bank's Board setting the period (3 days for Kosha-distributed loans)."
+  min_classification: internal
+
+- id: lgl-12
+  question: "From when can customers use a Consent Manager, and what financial strength must a Consent Manager have?"
+  kind: cross_reference
+  expected:
+    - { doc_code: LGL-POL-002, section: "12" }
+    - { doc_code: LGL-POL-006, section: "4" }
+  answer: "Consent Manager registration under Rule 4 starts on 13 November 2026 (most other DPDP Rules start on 13 May 2027). A Consent Manager must be an Indian company with net worth of at least ₹2 crore."
+  min_classification: public
+
+- id: lgl-13
+  question: "An email from an address nobody recognises says to freeze a customer's account today on a police request. Do we act?"
+  kind: edge_case
+  expected:
+    - { doc_code: LGL-SOP-005, section: "10" }
+    - { doc_code: LGL-SOP-005, section: "4" }
+  answer: "No. An email from an unconfirmed address is not an order. The Legal desk verifies by calling back on a number from an official directory, not the one in the email; NCRP notices arrive on the portal, and a verified request is treated as received at the time of verification."
+  min_classification: restricted
+
+- id: lgl-14
+  question: "What is the RBI repo rate today?"
+  kind: out_of_scope
+  expected: []
+  answer: "Not covered by the knowledge base; the current repo rate has to come from the RBI."
+  min_classification: public
+
+- id: lgl-15
+  question: "How soon must we settle a nominee's claim after the customer dies, and is a succession certificate needed?"
+  kind: fact
+  expected:
+    - { doc_code: LGL-POL-001, section: "8" }
+  answer: "Within 15 calendar days of receiving all documents. No succession certificate, probate or indemnity bond is needed, whatever the amount, where there is a nominee and no court restraint."
+  min_classification: public
+
+- id: lgl-16
+  question: "One holder of a joint savings account has died and the account has a nominee. Can the nominee claim the money now?"
+  kind: edge_case
+  expected:
+    - { doc_code: LGL-POL-001, section: "8" }
+  answer: "Not yet. A nominee's right arises only after all the holders have died; the surviving holder claims and operates under the account's operating instruction."
+  min_classification: public

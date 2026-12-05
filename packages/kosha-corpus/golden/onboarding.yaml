@@ -1,0 +1,133 @@
+# Evaluation questions for the Onboarding department (ONB-*). Sections are those of the
+# EFFECTIVE version of each document. A version_trap question is one where the superseded
+# version would give a different, wrong answer; the old answer is stated in `answer`.
+
+- id: onb-01
+  question: "A customer generated their offline Aadhaar XML on Friday 2 January 2026 and has a video-KYC slot on Wednesday 7 January 2026. Can the XML still be used?"
+  kind: version_trap
+  expected:
+    - { doc_code: ONB-SOP-002, section: "6.3" }
+  answer: "Yes. The current rule is that the XML or Secure QR must be no older than three working days from the V-CIP date; Monday, Tuesday and Wednesday make three working days, even though five calendar days have passed. Version 1.2 said 3 days (calendar), under which this record would have been refused."
+  min_classification: internal
+
+- id: onb-02
+  question: "How long do we have to push a new customer's KYC record to the central KYC registry after the account is opened?"
+  kind: fact
+  expected:
+    - { doc_code: ONB-SOP-005, section: "5.1" }
+  answer: "Within 10 days of the start of the account relationship; for an account opened on 3 March 2026 the last day is 13 March 2026, and day 11 (14 March) is late."
+  min_classification: internal
+
+- id: onb-03
+  question: "We pulled a customer's record from CKYC and none of its documents has expired. Do our staff still have to re-verify the identity and address documents?"
+  kind: version_trap
+  expected:
+    - { doc_code: ONB-SOP-005, section: "6.3" }
+  answer: "No. Since the 29 December 2025 amendment (reflected in version 2.0), a bank relying on a current, compliant downloaded record need not re-verify identity or address; the last uploader or updater is responsible, and Kosha still verifies the PAN, screens, risk-categorises and confirms the applicant matches the record. Version 1.1 required Kosha to re-verify identity and address as before."
+  min_classification: internal
+
+- id: onb-04
+  question: "A low-risk customer's re-KYC fell due on 1 March 2025 and they have not updated. By what date must they update?"
+  kind: version_trap
+  expected:
+    - { doc_code: ONB-SOP-004, section: "8" }
+  answer: "30 June 2026: the deadline is one year after the due date (1 March 2026) or 30 June 2026, whichever is later, and the customer may keep transacting meanwhile. Version 1.3 had no relaxation for low-risk customers, so the deadline was the due date itself, 1 March 2025."
+  min_classification: internal
+
+- id: onb-05
+  question: "What if that low-risk customer's KYC only falls due on 1 March 2026 instead?"
+  kind: edge_case
+  expected:
+    - { doc_code: ONB-SOP-004, section: "8" }
+  answer: "The deadline is 1 March 2027, because one year after the due date is later than 30 June 2026; restriction stages then count from 1 March 2027 (stage 1 on 30 May 2027, stage 2 on 29 July 2027)."
+  min_classification: internal
+
+- id: onb-06
+  question: "What are the balance and credit ceilings on a min-KYC account opened by Aadhaar OTP, and how long is it valid?"
+  kind: table_lookup
+  expected:
+    - { doc_code: ONB-SOP-003, section: "3" }
+  answer: "Aggregate deposit balance up to ₹1,00,000 and credits up to ₹2,00,000 in a financial year, with one year of validity (day 365 is the last day)."
+  min_classification: internal
+
+- id: onb-07
+  question: "How often does a medium-risk customer have to be put through re-KYC?"
+  kind: table_lookup
+  expected:
+    - { doc_code: ONB-SOP-004, section: "5" }
+  answer: "Every 8 years, counted from account opening or the last KYC updation, whichever is later (high risk every 2 years, low risk every 10 years)."
+  min_classification: internal
+
+- id: onb-08
+  question: "An NRI wants to send money abroad out of their NRO account. Is there a cap?"
+  kind: table_lookup
+  expected:
+    - { doc_code: ONB-SOP-007, section: "5.1" }
+  answer: "NRO balances are not repatriable except current income, but balances can be remitted up to USD 1 million per financial year (April to March) with other eligible assets."
+  min_classification: internal
+
+- id: onb-09
+  question: "An NRI customer in Dubai asks to complete full KYC by video. What do we tell him, and what can he do instead?"
+  kind: cross_reference
+  expected:
+    - { doc_code: ONB-SOP-002, section: "8.2" }
+    - { doc_code: ONB-SOP-007, section: "6.2" }
+  answer: "V-CIP is not available from outside India: the platform blocks IP addresses outside India and a session with an overseas geo-tag is ended. He can use the certified-copy route (copies certified by an overseas bank official, notary, magistrate, judge or the Indian Embassy or Consulate), treated as high risk with enhanced due diligence until verified face to face or by V-CIP in India."
+  min_classification: internal
+
+- id: onb-10
+  question: "The PAN check on a new applicant comes back not_aadhaar_linked. Do we reject the application?"
+  kind: edge_case
+  expected:
+    - { doc_code: ONB-SOP-001, section: "5.2" }
+  answer: "No. The application is paused, not rejected: the applicant is told to link the PAN with Aadhaar and the draft is kept for 30 days from the pause (for a pause on 5 January 2026, until 4 February 2026), after which it closes as incomplete."
+  min_classification: internal
+
+- id: onb-11
+  question: "A customer opened an Aadhaar OTP account on 10 January 2026 and it is now day 360 with no upgrade. How much time is left and what happens after that?"
+  kind: edge_case
+  expected:
+    - { doc_code: ONB-SOP-003, section: "7.1" }
+    - { doc_code: ONB-SOP-003, section: "6" }
+  answer: "Day 360 is 4 January 2027 and day 365, the last day, is 9 January 2027. An upgrade counts only if approved by 23:59 IST that day; on day 366 (10 January 2027) deposit accounts are closed immediately and the balance returned, and loan accounts take no further debits."
+  min_classification: internal
+
+- id: onb-12
+  question: "Can a customer use their PAN card as proof of identity at onboarding?"
+  kind: edge_case
+  expected:
+    - { doc_code: ONB-GDL-006, section: "3.3" }
+  answer: "No. PAN is not an officially valid document; it is a separate mandatory requirement (PAN, e-PAN or Form 60) verified with the issuing authority, and a reviewer returns the application for another OVD."
+  min_classification: internal
+
+- id: onb-13
+  question: "During a video-KYC session the customer holds a colour printout of their e-PAN to the camera. Is that acceptable?"
+  kind: edge_case
+  expected:
+    - { doc_code: ONB-SOP-002, section: "6.5" }
+  answer: "No. A printed copy of an e-document, including an e-PAN, is not valid; the customer must show the e-PAN in electronic form on screen or the physical PAN card, and the Official verifies the PAN with the issuing authority."
+  min_classification: internal
+
+- id: onb-14
+  question: "A 12-year-old wants their own debit card and UPI on a savings account their mother opened. Is that allowed and within what limits?"
+  kind: fact
+  expected:
+    - { doc_code: ONB-SOP-009, section: "5.2" }
+    - { doc_code: ONB-SOP-009, section: "5.3" }
+  answer: "Yes. Kosha allows independent operation from age 10; combined UPI, card and transfer debits are capped at ₹5,000 a day and ₹25,000 a month, ATM cash at ₹2,000 a day, new beneficiaries need the guardian's approval and the account may never be overdrawn."
+  min_classification: internal
+
+- id: onb-15
+  question: "Our fraud engine scores an application very high. Can it reject the applicant automatically?"
+  kind: fact
+  expected:
+    - { doc_code: ONB-SOP-008, section: "5.1" }
+  answer: "No. A rule or engine may only route or pause an application; every rejection is decided by an authorised official who applies mind and records the reason, as required since the 14 August 2025 amendment."
+  min_classification: internal
+
+- id: onb-16
+  question: "Which vendor provides Kosha's Aadhaar OTP e-KYC service?"
+  kind: out_of_scope
+  expected: []
+  answer: "The onboarding documents do not name any vendor for the Aadhaar OTP service, so the knowledge base cannot answer this."
+  min_classification: internal

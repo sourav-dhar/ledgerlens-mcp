@@ -391,7 +391,7 @@ classification = "internal"
 source_format = "md"
 owner_role = "Head of Disputes"
 approver = "Chief Risk Officer"
-versions = [{ version = "3.0", status = "effective", effective_date = 2026-02-16 }]
+versions = [{ version = "3.0", status = "effective", effective_date = 2026-07-06 }]
 notes = "Reason codes (unauthorised, goods_not_received, duplicate, amount_mismatch, failed_but_debited, credit_not_received), intake, shadow credit within 10 working days for unauthorised electronic transactions, resolution within 90 days, the customer liability table (zero within 3 working days; ₹5,000/₹10,000/₹25,000 caps for 4–7 days; board policy after 7), and that from 1 Jan 2027 the window becomes 5 calendar days with a small-value compensation scheme (85% of net loss up to ₹25,000 for losses up to ₹50,000). UPI disputes via NPCI ODR; card chargebacks via the network (do not state windows the research could not verify). Edge cases: reported on working day 4; a ₹20,000 loss under the 2027 scheme."
 
 [[documents]]
@@ -430,7 +430,7 @@ classification = "confidential"
 source_format = "md"
 owner_role = "Head of Fraud Operations"
 approver = "Chief Risk Officer"
-versions = [{ version = "2.0", status = "effective", effective_date = 2026-05-04 }]
+versions = [{ version = "2.0", status = "effective", effective_date = 2026-07-13 }]
 notes = "Triggers (SIM swap, new device plus beneficiary addition plus large transfer, password reset from a new geography), containment steps in order (block channels, cooling period on new beneficiaries, card block via CS-SOP-004), customer contact, evidence, recovery, liability decision via RSK-SOP-002, reporting to 1930/NCRP. Timed checklist table. Edge cases: the customer cannot be reached; the fraudster changed the registered mobile number."
 
 [[documents]]
