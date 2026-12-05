@@ -12,8 +12,7 @@ from core_api.db import Connection
 from core_api.schemas.kb import DocumentChunk, KbDocument, SearchHit
 from kosha_domain.vocabulary import Department
 
-# The full-text half of the hybrid query in LLD rag-pipeline §2; vector hits and RRF join
-# it once ingestion has embedded the corpus.
+# Full text alone: the degraded path, and the only one when no embedder is configured.
 _SEARCH = """
     WITH params AS (SELECT websearch_to_tsquery('english', %(q)s) AS tsq)
     SELECT d.doc_code, d.title, d.version, d.effective_date, d.department,
@@ -26,6 +25,52 @@ _SEARCH = """
       AND d.status = 'effective'
       AND (%(departments)s::text[] IS NULL OR d.department::text = ANY(%(departments)s))
     ORDER BY score DESC, d.doc_code, c.chunk_index
+    LIMIT %(limit)s
+"""
+
+# RAG LLD §2: the 50 nearest chunks by cosine distance and the 50 best by ts_rank_cd, each
+# numbered by rank, fused by reciprocal rank. Row-level security filters every CTE, so the
+# ceiling holds whatever the query does. A chunk without a vector cannot be a vector hit.
+_HYBRID = """
+    WITH params AS (
+        SELECT websearch_to_tsquery('english', %(q)s) AS tsq, %(vector)s::vector AS vec
+    ),
+    vector_hits AS (
+        SELECT c.chunk_id, row_number() OVER (ORDER BY c.embedding <=> p.vec) AS rank
+        FROM kb.chunks c
+        JOIN kb.documents d USING (doc_id)
+        CROSS JOIN params p
+        WHERE c.embedding IS NOT NULL
+          AND d.status = 'effective'
+          AND (%(departments)s::text[] IS NULL OR d.department::text = ANY(%(departments)s))
+        ORDER BY c.embedding <=> p.vec
+        LIMIT 50
+    ),
+    text_hits AS (
+        SELECT c.chunk_id,
+               row_number() OVER (ORDER BY ts_rank_cd(c.tsv, p.tsq) DESC, c.chunk_id) AS rank
+        FROM kb.chunks c
+        JOIN kb.documents d USING (doc_id)
+        CROSS JOIN params p
+        WHERE c.tsv @@ p.tsq
+          AND d.status = 'effective'
+          AND (%(departments)s::text[] IS NULL OR d.department::text = ANY(%(departments)s))
+        ORDER BY ts_rank_cd(c.tsv, p.tsq) DESC, c.chunk_id
+        LIMIT 50
+    ),
+    fused AS (
+        SELECT chunk_id, sum(1.0 / (%(k)s + rank))::float8 AS score
+        FROM (SELECT chunk_id, rank FROM vector_hits
+              UNION ALL
+              SELECT chunk_id, rank FROM text_hits) ranked
+        GROUP BY chunk_id
+    )
+    SELECT d.doc_code, d.title, d.version, d.effective_date, d.department,
+           c.classification, c.section_path, c.content, f.score
+    FROM fused f
+    JOIN kb.chunks c USING (chunk_id)
+    JOIN kb.documents d USING (doc_id)
+    ORDER BY f.score DESC, d.doc_code, c.chunk_index
     LIMIT %(limit)s
 """
 
@@ -66,6 +111,34 @@ class KbRepository:
     ) -> list[SearchHit]:
         params = {"q": q, "departments": [d.value for d in departments] or None, "limit": limit}
         found = await (await self._conn.execute(_SEARCH, params)).fetchall()
+        return [
+            SearchHit.model_validate(
+                r | {"citation": citation(r["department"], r["doc_code"], r["section_path"])}
+            )
+            for r in found
+        ]
+
+    async def hybrid_search(
+        self,
+        q: str,
+        vector: Sequence[float],
+        *,
+        departments: Sequence[Department],
+        limit: int,
+        rrf_k: int,
+    ) -> list[SearchHit]:
+        # A filtered HNSW scan keeps looking until it has enough rows (pgvector >= 0.8), so a
+        # department filter cannot starve the vector list; ef_search widens the candidate set.
+        await self._conn.execute("SET LOCAL hnsw.ef_search = 80")
+        await self._conn.execute("SET LOCAL hnsw.iterative_scan = relaxed_order")
+        params = {
+            "q": q,
+            "vector": "[" + ",".join(repr(float(v)) for v in vector) + "]",
+            "departments": [d.value for d in departments] or None,
+            "limit": limit,
+            "k": rrf_k,
+        }
+        found = await (await self._conn.execute(_HYBRID, params)).fetchall()
         return [
             SearchHit.model_validate(
                 r | {"citation": citation(r["department"], r["doc_code"], r["section_path"])}
