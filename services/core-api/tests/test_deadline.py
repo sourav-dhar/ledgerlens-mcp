@@ -10,8 +10,8 @@ from pydantic import SecretStr
 from signed import TEST_KEY, SignedAs
 
 from core_api.app import create_app
+from core_api.budget import request_deadline
 from core_api.db import Caller
-from core_api.deadline import request_deadline
 from core_api.settings import Settings
 from kosha_domain.ids import IdPrefix, new_id
 from kosha_resilience import Deadline
@@ -93,7 +93,7 @@ async def test_an_unusable_header_changes_nothing(
     with pytest.raises(RuntimeError, match="spy database"):
         await client.get(CUSTOMER, headers={DEADLINE: value})
 
-    assert spy.units_of_work == 1
+    assert spy.seen == [None]
 
 
 async def test_a_request_without_the_header_reaches_the_database(
@@ -114,11 +114,22 @@ async def test_a_deadline_with_time_to_spare_reaches_the_database(
     assert spy.units_of_work == 1
 
 
-async def test_a_deadline_too_near_to_do_any_work_is_refused(
-    client: AsyncClient, spy: SpyDatabase
+@pytest.mark.parametrize("left_ms", [160, 380])
+async def test_a_deadline_with_any_budget_beyond_the_margin_is_admitted(
+    client: AsyncClient, spy: SpyDatabase, left_ms: int
 ) -> None:
-    """The 100 ms margin leaves under the 100 ms a request needs to be worth starting."""
-    response = await client.get(CUSTOMER, headers={DEADLINE: in_ms(150)})
+    """The gateway sends its deadline less 150 ms, so ~150 ms must still be served."""
+    with pytest.raises(RuntimeError, match="spy database"):
+        await client.get(CUSTOMER, headers={DEADLINE: in_ms(left_ms)})
+
+    assert [d is not None for d in spy.seen] == [True]
+
+
+@pytest.mark.parametrize("left_ms", [100, 50, 0])
+async def test_a_deadline_with_nothing_left_after_the_margin_is_refused(
+    client: AsyncClient, spy: SpyDatabase, left_ms: int
+) -> None:
+    response = await client.get(CUSTOMER, headers={DEADLINE: in_ms(left_ms)})
 
     assert response.status_code == 504
     assert spy.units_of_work == 0
@@ -137,3 +148,14 @@ async def test_the_database_layer_sees_each_requests_own_deadline(
     assert with_header.at == int(header) / 1000
     assert without is None
     assert request_deadline.get() is None
+
+
+async def test_a_spent_deadline_is_refused_before_the_signature_is_checked(
+    client: AsyncClient, spy: SpyDatabase
+) -> None:
+    """Pinned ordering: the middleware runs first, so an unsigned late request is a 504."""
+    late = await client.get(CUSTOMER, headers={DEADLINE: in_ms(-1)}, auth=None)
+    in_time = await client.get(CUSTOMER, auth=None)
+
+    assert (late.status_code, in_time.status_code) == (504, 401)
+    assert spy.units_of_work == 0

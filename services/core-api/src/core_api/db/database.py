@@ -9,11 +9,10 @@ from psycopg import AsyncConnection
 from psycopg.rows import DictRow, dict_row
 from psycopg_pool import AsyncConnectionPool
 
+from core_api.budget import is_spent, request_deadline, statement_timeout_ms
 from core_api.db.rls import CONTEXT_SQL, Caller, context_params
-from core_api.deadline import MARGIN_S, request_deadline
 from core_api.errors import DeadlineExceededError
 from core_api.settings import Settings
-from kosha_resilience import DeadlineExceeded
 
 type Connection = AsyncConnection[DictRow]
 
@@ -88,13 +87,9 @@ class Database:
         """
         timeout_ms = self._statement_timeout_ms
         if (deadline := request_deadline.get()) is not None:
-            try:
-                budget_s = deadline.attempt_timeout(
-                    cap_s=self._statement_timeout_ms / 1000, margin_s=MARGIN_S
-                )
-            except DeadlineExceeded:
-                raise DeadlineExceededError("the request deadline has passed") from None
-            timeout_ms = max(1, int(budget_s * 1000))  # 0 would mean no timeout at all
+            if is_spent(deadline):
+                raise DeadlineExceededError("the request deadline has passed")
+            timeout_ms = statement_timeout_ms(deadline, cap_ms=timeout_ms)
         async with self._pool.connection() as conn, conn.transaction():
             await conn.execute(
                 CONTEXT_SQL,
