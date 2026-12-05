@@ -120,7 +120,8 @@ Plaintext secrets never appear in environment variables at build time; Lambdas f
 | Coverage | Every tool call, including denied and failed ones |
 | Content | `actor_sub`, `client_id`, `roles`, `tool_name`, `args_hash` (SHA-256 of canonical args, never raw args), `resource_ids`, `pii_unmasked`, `outcome`, `error_code`, `latency_ms`, `trace_id` |
 | Immutability | Application role has `INSERT` only; a `row_hash = sha256(prev_row_hash || row)` chain makes tampering detectable (Proposed (to validate in P3)) |
-| Availability | Audit write failures never fail the tool call; they emit a metric with an alarm |
+| Availability | Audit write failures never fail the tool call; they are logged now and become a metric with an alarm in P6. The write is bounded (`AUDIT_TIMEOUT_S`, 1 s) because a Lambda must finish it before it returns, so a slow audit costs the caller up to that |
+| Two records for a PAN reveal | core-api audits the unmasking in the same transaction as the read, so a PAN is never returned without a record; the gateway records the call too, with `pii_unmasked` set by the tool once it has actually returned the value |
 
 ## 6. OWASP Top 10 for LLM applications
 
