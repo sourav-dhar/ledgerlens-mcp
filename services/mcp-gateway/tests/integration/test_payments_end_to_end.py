@@ -134,3 +134,39 @@ async def test_insights_total_the_posted_debits(core_api_app: FastAPI, ledger: L
     months = insights["months"]
     assert sum(month["debits_paise"] for month in months) == 80_000
     assert [m["month"] for m in months] == sorted(m["month"] for m in months), "oldest first"
+
+
+# --- list_accounts
+
+
+async def test_a_customers_accounts_are_listed_from_real_rows_with_the_number_masked(
+    core_api_app: FastAPI, committed: psycopg.Connection
+) -> None:
+    customer_id = rows.customer(committed)
+    first = rows.account(committed, customer_id, opened_at="2023-02-01T00:00:00Z")
+    second = rows.account(
+        committed, customer_id, opened_at="2024-08-01T00:00:00Z", ledger_balance_paise=1_250_000
+    )
+    rows.account(committed, rows.customer(committed))  # someone else's
+    [(number,)] = committed.execute(
+        "SELECT account_number FROM core.accounts WHERE account_id = %s", [first]
+    ).fetchall()
+
+    async with Client(
+        gateway(httpx.ASGITransport(app=core_api_app), access_token(Role.SUPPORT_AGENT))
+    ) as client:
+        listed = await client.call_tool("list_accounts", {"customer_id": customer_id})
+        missing = await client.call_tool(
+            "list_accounts",
+            {"customer_id": "cus_01ARZ3NDEKTSV4RRFFQ69G5FAV"},
+            raise_on_error=False,
+        )
+
+    assert listed.structured_content is not None
+    accounts = listed.structured_content["accounts"]
+    assert [a["account_id"] for a in accounts] == [first, second]
+    assert accounts[0]["account_number"] == "XXXXXX" + str(number)[-4:]
+    assert accounts[1]["ledger_balance_display"] == "₹12,500.00"
+    assert missing.is_error
+    assert missing.structured_content is not None
+    assert missing.structured_content["error"]["code"] == "not_found"

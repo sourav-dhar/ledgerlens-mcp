@@ -65,6 +65,7 @@ TOOL_SCOPES: Mapping[str, Scope] = MappingProxyType(
         "get_customer_profile": Scope.CUSTOMERS_READ,
         "get_kyc_status": Scope.KYC_READ,
         "list_kyc_documents": Scope.KYC_READ,
+        "list_accounts": Scope.TRANSACTIONS_READ,
         "get_account_summary": Scope.TRANSACTIONS_READ,
         "search_transactions": Scope.TRANSACTIONS_READ,
         "get_transaction": Scope.TRANSACTIONS_READ,

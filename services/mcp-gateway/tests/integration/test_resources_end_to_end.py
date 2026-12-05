@@ -61,11 +61,12 @@ async def test_a_customer_resource_is_masked_by_role_and_leaves_an_audit_record(
     assert analyst["mobile"] == "******3210"
     assert officer["mobile"] == "9876543210"
     audited = committed.execute(
-        "SELECT roles, outcome FROM ops.audit_log"
+        "SELECT roles, outcome, pii_unmasked FROM ops.audit_log"
         " WHERE tool_name = 'resource:customer' AND %s = ANY(resource_ids) ORDER BY roles",
         [customer_id],
     ).fetchall()
-    assert audited == [(["analyst"], "success"), (["compliance_officer"], "success")]
+    # Only the officer, who holds kyc:pii, was shown the mobile unmasked.
+    assert audited == [(["analyst"], "success", False), (["compliance_officer"], "success", True)]
 
 
 async def test_a_document_above_the_ceiling_is_neither_found_nor_read_as_a_resource(

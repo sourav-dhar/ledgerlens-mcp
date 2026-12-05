@@ -152,7 +152,7 @@ async def test_every_call_leaves_a_record_under_the_callers_name(
     assert sorted(trail) == sorted(
         [
             ("get_service_health", "success", None, False),
-            ("get_customer_profile", "success", None, False),
+            ("get_customer_profile", "success", None, True),  # a kyc:pii holder sees it unmasked
             ("get_customer_profile", "error", "not_found", False),
             ("get_kyc_status", "success", None, True),  # the gateway's record of the reveal
             ("unmask_pan", "success", None, True),  # core-api's, in the unmasking transaction

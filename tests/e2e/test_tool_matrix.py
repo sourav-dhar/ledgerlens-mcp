@@ -30,6 +30,7 @@ def read_arguments(seed: Seed) -> dict[str, dict[str, Any]]:
         "get_customer_profile": {"customer_id": seed.customer_id},
         "get_kyc_status": {"customer_id": seed.customer_id},
         "list_kyc_documents": {"customer_id": seed.customer_id},
+        "list_accounts": {"customer_id": seed.customer_id},
         "get_account_summary": {"account_id": seed.account_id},
         "search_transactions": {"account_id": seed.busy_account_id, "limit": 5},
         "get_transaction": {"txn_id": seed.txn_id},
