@@ -8,6 +8,7 @@ dependencies = [
     "uvicorn[standard]>=0.54",
     "pydantic-settings>=2.16",
     "kosha-domain",
+    "kosha-resilience",
     "alembic>=1.20.1",
     "psycopg[binary,pool]>=3.3.9",
 ]
@@ -24,3 +25,4 @@ module-name = "core_api"
 
 [tool.uv.sources]
 kosha-domain = { workspace = true }
+kosha-resilience = { workspace = true }
