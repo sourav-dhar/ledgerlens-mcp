@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING, Any
 from urllib.parse import unquote_plus
 
 import psycopg
-from botocore.exceptions import ClientError
+from botocore.exceptions import BotoCoreError, ClientError
 
 from ingest_worker.prepare import UnreadableDocument, prepare
 from ingest_worker.store import ingest
@@ -89,15 +89,17 @@ _CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 class _Object:
     bucket: str
     key: str
-    sequencer: str
+    identity: str
+    """What tells this upload from another of the same key: S3's sequencer, the object's
+    ETag and the event time. The sequencer alone is not enough (LocalStack repeats it)."""
 
     @property
     def event_id(self) -> str:
         """A stable ``evt_`` identifier for this S3 event: the same notification delivered
-        twice names the same event, and a new upload of the key (a new sequencer) does not.
-        Shaped like a prefixed ULID so ``ops.processed_events`` accepts it."""
+        twice names the same event, and a new upload of the key does not. Shaped like a
+        prefixed ULID so ``ops.processed_events`` accepts it."""
         digest = int.from_bytes(
-            hashlib.sha256(f"{self.bucket}\n{self.key}\n{self.sequencer}".encode()).digest()
+            hashlib.sha256(f"{self.bucket}\n{self.key}\n{self.identity}".encode()).digest()
         )
         chars = [_CROCKFORD[(digest >> (5 * i)) & 31] for i in range(25)]
         return "evt_" + _CROCKFORD[digest % 8] + "".join(chars)
@@ -111,7 +113,15 @@ def _objects(body: str) -> list[_Object]:
             bucket=record["s3"]["bucket"]["name"],
             # S3 URL-encodes keys in notifications ("@" arrives as "%40", a space as "+").
             key=unquote_plus(record["s3"]["object"]["key"]),
-            sequencer=str(record["s3"]["object"].get("sequencer", "")),
+            identity="\n".join(
+                str(part)
+                for part in (
+                    record["s3"]["object"].get("sequencer", ""),
+                    record["s3"]["object"].get("eTag", ""),
+                    record["s3"]["object"].get("versionId", ""),
+                    record.get("eventTime", ""),
+                )
+            ),
         )
         for record in notification.get("Records", [])
     ]
@@ -160,12 +170,13 @@ class Consumer:
             data = self.s3.get_object(Bucket=found.bucket, Key=found.key)["Body"].read()
             prepared = prepare(data, found.key.rsplit("/", 1)[-1])
             with self.connect() as conn:
-                ingest(
+                outcome = ingest(
                     conn,
                     prepared,
                     s3_uri=f"s3://{found.bucket}/{found.key}",
                     event_id=found.event_id,
                 )
+            logger.info("%s %s (%s)", outcome.value, found.key, found.event_id)
 
 
 def poll(
@@ -175,18 +186,29 @@ def poll(
     rounds: int | None = None,
     wait_s: int = 20,
     heartbeat: Path | None = None,
+    retry_s: float = 5,
 ) -> None:
     """Receive and handle batches as Lambda's event source would: up to five messages per
     round (the LLD's batch size), long polling, and the handled ones deleted. Runs for
-    ``rounds`` rounds, or until the process is stopped."""
+    ``rounds`` rounds, or until the process is stopped.
+
+    A round that cannot reach the queue is logged and retried after ``retry_s``; the
+    heartbeat is touched only after a round that reached it, so the container reports
+    unhealthy while the queue is out of reach, and recovers on its own when it is back."""
     done = 0
     while rounds is None or done < rounds:
-        messages = consumer.sqs.receive_message(
-            QueueUrl=consumer.queue_url,
-            MaxNumberOfMessages=5,
-            WaitTimeSeconds=wait_s,
-            MessageSystemAttributeNames=["ApproximateReceiveCount"],
-        ).get("Messages", [])
+        done += 1
+        try:
+            messages = consumer.sqs.receive_message(
+                QueueUrl=consumer.queue_url,
+                MaxNumberOfMessages=5,
+                WaitTimeSeconds=wait_s,
+                MessageSystemAttributeNames=["ApproximateReceiveCount"],
+            ).get("Messages", [])
+        except (BotoCoreError, ClientError) as exc:
+            logger.warning("cannot receive from %s, retrying: %s", consumer.queue_url, exc)
+            time.sleep(retry_s)
+            continue
         if messages:
             failed = {
                 f["itemIdentifier"]
@@ -200,4 +222,3 @@ def poll(
                     )
         if heartbeat is not None:
             heartbeat.touch()
-        done += 1

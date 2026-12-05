@@ -190,7 +190,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        service: [core-api, mcp-gateway, screening-sim]
+        service: [core-api, mcp-gateway, screening-sim, ingest-worker]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -219,6 +219,19 @@ jobs:
         env:
           SERVICE: ${{ matrix.service }}
         run: |
+          if [ "${SERVICE}" = "ingest-worker" ]; then
+            # A queue consumer, not an HTTP service: without its settings it must refuse to
+            # start and say what is missing, and the Lambda handler must import cleanly.
+            hardened=(--read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges)
+            if out=$(docker run --rm "${hardened[@]}" "ledgerlens/${SERVICE}:ci" 2>&1); then
+              echo "the worker started without its settings" >&2; exit 1
+            fi
+            echo "${out}"
+            grep -q "DATABASE_URL, INGEST_QUEUE_URL not set" <<<"${out}"
+            docker run --rm "${hardened[@]}" --entrypoint python "ledgerlens/${SERVICE}:ci" \
+              -c "import ingest_worker.handler"
+            exit 0
+          fi
           docker run -d --name smoke --read-only --tmpfs /tmp --cap-drop ALL \
             --security-opt no-new-privileges -p 8080:8080 "ledgerlens/${SERVICE}:ci"
           curl --fail --silent --show-error --retry 20 --retry-delay 1 --retry-all-errors \

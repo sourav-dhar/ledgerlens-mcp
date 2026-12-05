@@ -29,13 +29,13 @@ services:
       timeout: 3s
       retries: 10
 
-  # AWS services the stack uses, emulated locally; today only DynamoDB, for the gateway's
-  # rate-limit buckets. Pinned to 4.14: LocalStack releases from 2026 will not start without a
+  # AWS services the stack uses, emulated locally: DynamoDB for the gateway's rate-limit
+  # buckets, and S3 and SQS for the corpus bucket and the ingest queue. Pinned to 4.14: LocalStack releases from 2026 will not start without a
   # paid auth token, so Dependabot is told to leave this image alone.
   localstack:
     image: localstack/localstack:4.14@sha256:3ebc37595918b8accb852f8048fef2aff047d465167edd655528065b07bc364a
     environment:
-      SERVICES: dynamodb
+      SERVICES: dynamodb,s3,sqs
       # The region the init script creates the table in, and `awslocal` reads: it must be the
       # gateway's, because LocalStack keeps a table per region. In another one the gateway
       # finds no table and quietly limits per instance instead.
@@ -43,8 +43,9 @@ services:
     ports: ["127.0.0.1:${LOCALSTACK_PORT:-4566}:4566"]
     volumes:
       - ./docker/localstack/10-rate-limit-table.sh:/etc/localstack/init/ready.d/10-rate-limit-table.sh:ro
+      - ./docker/localstack/20-corpus-ingest.sh:/etc/localstack/init/ready.d/20-corpus-ingest.sh:ro
     healthcheck:
-      test: ["CMD-SHELL", "awslocal dynamodb describe-table --table-name kosha-rate-limits"]
+      test: ["CMD-SHELL", "awslocal dynamodb describe-table --table-name kosha-rate-limits && awslocal s3api get-bucket-notification-configuration --bucket kosha-corpus | grep -q kosha-ingest"]
       interval: 5s
       timeout: 10s
       retries: 20
@@ -100,6 +101,33 @@ services:
     depends_on:
       core-api: { condition: service_healthy }
       screening-sim: { condition: service_healthy }
+      localstack: { condition: service_healthy }
+
+  ingest-worker:
+    <<: *service
+    build:
+      <<: *build
+      args: { SERVICE: ingest-worker }
+    image: ledgerlens/ingest-worker:local
+    environment:
+      <<: *env
+      DATABASE_URL: postgresql://kosha:kosha-local-only@db:5432/kosha
+      # The queue the corpus bucket notifies (docker/localstack/20-corpus-ingest.sh); on AWS
+      # the worker is a Lambda on the queue's event source instead of this poller.
+      INGEST_QUEUE_URL: http://localstack:4566/000000000000/kosha-ingest
+      AWS_ENDPOINT_URL: http://localstack:4566
+      AWS_DEFAULT_REGION: eu-north-1
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+    healthcheck:
+      # The poller touches its heartbeat after every long poll (at most 20 s apart).
+      test: ["CMD", "python", "-c", "import os, sys, time; sys.exit(time.time() - os.path.getmtime('/tmp/ingest-worker.heartbeat') > 60)"]
+      interval: 15s
+      timeout: 3s
+      start_period: 10s
+      retries: 3
+    depends_on:
+      db: { condition: service_healthy }
       localstack: { condition: service_healthy }
 
 volumes:

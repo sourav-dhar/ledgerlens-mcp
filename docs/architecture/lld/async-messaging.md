@@ -117,12 +117,15 @@ flowchart LR
 | Permanent | Malformed envelope, unknown `event_type`, document without header block | Log with `event_id`, raise; reaches DLQ after `maxReceiveCount` |
 | Duplicate | Same `event_id` delivered twice | Dedupe table; ack without effect |
 
+**As built for the ingest queue (P5).** `ingest_worker.consumer.Consumer.handle` takes Lambda's SQS event and returns `batchItemFailures`. A permanent failure (`UnreadableDocument`, a malformed notification, a missing object) sets the visibility to 0, so the message reaches the DLQ after three quick receives rather than after three backoffs; anything else is transient and hides the message for `min(30 s × 2^(receive count − 1), 15 min)`. An S3 notification has no `event_id`, so the consumer derives one (`evt_` plus 26 Crockford characters from a SHA-256 of bucket, key, sequencer, ETag, version and event time): the same notification delivered twice names the same event, and a new upload of a key never does (LocalStack repeats the sequencer, so it cannot be the only part). The event is inserted into `ops.processed_events` (consumer `ingest-worker`) in the same transaction as the write. S3's `s3:TestEvent`, sent when notifications are configured, is acknowledged and ignored. Locally the `ingest-worker` container runs `python -m ingest_worker poll`, which long-polls, calls the same method, deletes what it handled, touches a heartbeat its health check reads, and retries an unreachable queue instead of exiting.
+
 ## 5. Testing
 
 | Test | Tooling |
 |---|---|
 | Outbox row written iff business row written (including rollback paths) | testcontainers Postgres |
 | Relay publishes, marks, and tolerates send failures | LocalStack SQS |
-| Consumer idempotency under duplicate delivery | LocalStack SQS, same message sent twice |
-| Poison message reaches DLQ after N receives | LocalStack with short visibility timeout |
+| Consumer idempotency under duplicate delivery | LocalStack S3 and SQS: the same notification sent again after its object changed (✅ P5) |
+| Poison message reaches DLQ after N receives | LocalStack, three receives, then `redrive` and ingest once fixed (✅ P5) |
+| Transient failure backs off with the receive count | LocalStack, a refused database connection injected twice (✅ P5) |
 | Concurrent relays do not double-publish within one poll | Two relay tasks, `SKIP LOCKED` assertions |
