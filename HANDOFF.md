@@ -30,7 +30,7 @@ Test harness: `tests/support/gateway_harness.py` runs the gateway in-process wit
 - **2026-12-05, on the Mac:** `uv run poe test-all` passes 1176 tests (unit, tool and integration) at 99% combined coverage; the gateway image was built and both smoke containers passed locally: without an identity provider `tools/list` works and an anonymous `tools/call` is `unauthenticated`; with one, an anonymous call is `401` with the challenge and the metadata is served. Authentication is tested over the deployed transport with tokens from `tests/support/identity_provider.py`; it has **not** been run against a real Cognito user pool (P6).
 - **Real data, verified locally on 2026-11-25 and in CI:** 19 gateway integration tests run every tool module through real core-api on Postgres, including a real PAN reveal that leaves exactly one audit record, a transaction search and an alert queue each paged to the last row through real cursors, a confidential Document an analyst reads but a support agent cannot find, and a retried dispute written once with one outbox event. Every new tool module adds its own end-to-end file the same way.
 - The P3 exit criterion, "tool matrix green against compose", still needs the remaining tools and a run against the compose stack itself.
-- Still not verified from P1: the full 5,000-Customer `poe seed` (see Open items).
+- **Full seed, verified 2026-12-05 on the Mac:** `uv run poe seed` loaded 5,000 Customers (10,729,778 rows in 176 s) and the ledger reconciles: 7,396 accounts, every entry balanced, every foreign key holds, postings sum to zero. Counts: 7,396 Accounts, 1,297,864 Transactions (5,458,722 status changes), 1,282,878 journal entries, 2,581,806 postings, 5,000 KYC profiles, 22,670 KYC documents, 456 AML alerts, 712 disputes, 379 reviews; the knowledge base is empty until P5. The database is 3.7 GB and the compose `db` is left running with it (volume `ledgerlens-mcp_pgdata`).
 
 ## Decisions taken in P3 so far
 
@@ -60,7 +60,7 @@ Read first: LLD mcp-gateway §2-§7, ADR 0015 (rate limits) and 0017 (write conf
 ## Open items
 
 - **Injection-suspect `warning`** on a passage (RAG LLD §4) needs ingestion's heuristic scanner (P5) and a core-api field; the gateway's reference-only `notice` and 12 KB cap are in place.
-- **Full seed:** stopped at about 600 Customers on 2026-11-14 for lack of memory and disk on the old Windows machine. Development moved to a 32 GB Mac with about 270 GB free on 2026-12-05, so neither limit applies: start Docker Desktop (`open -a Docker`), then `docker compose down -v && docker compose up -d db` and `uv run poe seed` (about 1.5 hours or less). Then record the counts here and in the README, and merge release PR #3.
+- **Release PR #3 (v0.3.0)** was waiting only on the full seed, which is now verified; merging a release is the owner's call.
 - **Seeding RDS (P6):** PANs sealed by the local keyring cannot be opened by KMS; seal under KMS when seeding a deployed database. The master user also needs `SET` on `session_replication_role`, or the load runs with triggers on.
 - KB ingestion (P5) needs a write role with `INSERT`/`UPDATE` policies on `kb.*`; `/v1/kb/search` then adds vector hits and RRF and reports `retrieval: "hybrid"`.
 - A scheduled job must call `kosha.create_transaction_partitions()` to keep 3 months ahead, and can run `kosha_datagen.reconcile` (P6).
