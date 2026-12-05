@@ -9,6 +9,7 @@ the client answers `Deferred` with why and when to ask again, and only a caller'
 
 import logging
 import math
+import re
 import statistics
 import time
 from collections import deque
@@ -177,8 +178,15 @@ def _retry_after(response: httpx.Response, *, at_most_s: float) -> float | None:
     return min(max(0.0, asked_s), at_most_s) if math.isfinite(asked_s) else None
 
 
+_PLAIN_CODE = re.compile(r"[a-z_]{1,40}")
+
+
 def _log_rejection(response: httpx.Response) -> None:
-    """Record the vendor's error code; its message is free text and never goes further."""
+    """Record the vendor's error code, if it is a plain one; nothing else it sent goes further.
+
+    The code is the vendor's text too: logged as it came it could carry a screened name or a
+    newline that forges a log line, so only something shaped like a code is kept.
+    """
     try:
         body = response.json()
     except ValueError:
@@ -189,7 +197,8 @@ def _log_rejection(response: httpx.Response) -> None:
             pass
         case _:
             pass
-    logger.info("the screening vendor rejected a name: %s", code)
+    plain = code if code is not None and _PLAIN_CODE.fullmatch(code) else "unrecognised"
+    logger.info("the screening vendor rejected a name: %s", plain)
 
 
 class ScreeningVendor:
@@ -303,6 +312,5 @@ class ScreeningVendor:
 
     def _circuit_open(self) -> Deferred:
         """Why not now, and when the breaker next lets a call through (never under a second)."""
-        return Deferred(
-            "circuit_open", max(BUSY_RETRY_AFTER_S, self._policy.breaker.reopens_in_s())
-        )
+        wait_s = max(BUSY_RETRY_AFTER_S, self._policy.breaker.reopens_in_s())
+        return Deferred("circuit_open", math.ceil(wait_s * 100) / 100)
