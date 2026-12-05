@@ -1,5 +1,75 @@
 # Changelog
 
+## [0.5.0](https://github.com/sourav-dhar/ledgerlens-mcp/compare/v0.4.0...v0.5.0) (2026-12-05)
+
+
+### Features
+
+* **core-api:** refuse a request whose deadline has passed ([271394b](https://github.com/sourav-dhar/ledgerlens-mcp/commit/271394b9ae5cd3edcfb3e7110c01e828ec39ce83))
+* **core-api:** shorten the statement timeout to the request deadline ([fcd4065](https://github.com/sourav-dhar/ledgerlens-mcp/commit/fcd4065d283ee5090abc5c2b7f3395ce1f986235))
+* **kosha-resilience:** add retry with full jitter and a budget ([a830c8a](https://github.com/sourav-dhar/ledgerlens-mcp/commit/a830c8a72b5884b572c137a0563a2060ab5d6b1f))
+* **kosha-resilience:** add the bulkhead ([4844974](https://github.com/sourav-dhar/ledgerlens-mcp/commit/4844974406a80275cd058bb30ff8efa322a754a4))
+* **kosha-resilience:** add the circuit breaker ([ea47c1b](https://github.com/sourav-dhar/ledgerlens-mcp/commit/ea47c1b9b363154f655931ae5dec03c5156d279a))
+* **kosha-resilience:** add the deadline ([b10a4fb](https://github.com/sourav-dhar/ledgerlens-mcp/commit/b10a4fb6908f7cc6b080573893a5a2a694670424))
+* **kosha-resilience:** add the package and a hand-moved test clock ([6f64994](https://github.com/sourav-dhar/ledgerlens-mcp/commit/6f6499418418d2bb4a6aeef9db62e0baeeea48f1))
+* **kosha-resilience:** compose the layers into a policy ([d72661d](https://github.com/sourav-dhar/ledgerlens-mcp/commit/d72661d12239ad241b42b1f2ff760fd9c01ee8b4))
+* **kosha-resilience:** say how long until a breaker lets a call through ([e4fe0ad](https://github.com/sourav-dhar/ledgerlens-mcp/commit/e4fe0addc9e07313f9fe12f3775671258eeed3a1))
+* **mcp-gateway:** add screen_entity, deferred when the vendor cannot be asked ([66cb5b9](https://github.com/sourav-dhar/ledgerlens-mcp/commit/66cb5b993e370ad344241174639d6607402d6e57))
+* **mcp-gateway:** add the screening vendor client with its own policy and quota ([8acda00](https://github.com/sourav-dhar/ledgerlens-mcp/commit/8acda00a9675236cbe5bbfd481d45c890670008f))
+* **mcp-gateway:** give every tool call a budget and tell core-api when it ends ([ae757e4](https://github.com/sourav-dhar/ledgerlens-mcp/commit/ae757e40fa79d6b0a11e10d80a1c0041f8b51ee3))
+* **mcp-gateway:** honour signed chaos headers from operator clients ([5877e73](https://github.com/sourav-dhar/ledgerlens-mcp/commit/5877e734c9ed371d77ce203613a660dcc5d2d1ae))
+* **mcp-gateway:** let an operator force core-api's breaker open fleet-wide ([47d08b1](https://github.com/sourav-dhar/ledgerlens-mcp/commit/47d08b19f141b5a31fe2dbd2d15055d8940e72cc))
+* **mcp-gateway:** report real dependency state in get_service_health ([b2d518c](https://github.com/sourav-dhar/ledgerlens-mcp/commit/b2d518c2b3dba08dffc960ac435a98b13b396cc5))
+* **mcp-gateway:** retry a 429 after the wait core-api asked for ([a4aa250](https://github.com/sourav-dhar/ledgerlens-mcp/commit/a4aa25017e1632a92c12e9e89382749806206cf2))
+* **mcp-gateway:** run core-api calls through the resilience policy ([151896d](https://github.com/sourav-dhar/ledgerlens-mcp/commit/151896d820be48c4dc2bb11e34b2ca38dee85c28))
+* **screening-sim:** screen names against synthetic lists, with chaos knobs ([c4018c9](https://github.com/sourav-dhar/ledgerlens-mcp/commit/c4018c91f35270e334afd6b0bbec2f3e5e60614e))
+
+
+### Bug Fixes
+
+* a timeout the caller's budget set is no outcome of the dependency ([eb053fd](https://github.com/sourav-dhar/ledgerlens-mcp/commit/eb053fdf3e9c978f47c3324bc77cdb0c5e689d49))
+* **core-api:** count the wait for a connection against the request deadline ([8aedfd0](https://github.com/sourav-dhar/ledgerlens-mcp/commit/8aedfd022293455d88b7d67d7568dc760e8ad417))
+* **core-api:** refuse a deadline only when nothing is left after the margin ([bdafee7](https://github.com/sourav-dhar/ledgerlens-mcp/commit/bdafee75fe11db096425f81b5b021a62e27cfbc0))
+* keep the evidence a budget-limited retry would have erased ([ab1f03c](https://github.com/sourav-dhar/ledgerlens-mcp/commit/ab1f03c0d8aef5352f4e35b0904c52724f608242))
+* **kosha-resilience:** a cancelled probe gives its slot back too ([2915e1d](https://github.com/sourav-dhar/ledgerlens-mcp/commit/2915e1d759a640e46d6b3be1c2f0117537117be3))
+* **kosha-resilience:** a spent budget is no outcome of the dependency ([3f71961](https://github.com/sourav-dhar/ledgerlens-mcp/commit/3f71961c616875995a2ddf13672f2ffc9e4cdb67))
+* **mcp-gateway:** bound what the screening vendor sends and how it fails ([fd632ba](https://github.com/sourav-dhar/ledgerlens-mcp/commit/fd632bac4c1672e43b80fc01d8676d5858ccf4bd))
+* **mcp-gateway:** check the floor again for every attempt, and say what it does not cover ([3f7754c](https://github.com/sourav-dhar/ledgerlens-mcp/commit/3f7754c76d563c3f7dc0f2ee3196ac2a56f60884))
+* **mcp-gateway:** harden the chaos stage after security review ([543363b](https://github.com/sourav-dhar/ledgerlens-mcp/commit/543363b92d604f7e4611219ba561f806aac516c0))
+* **mcp-gateway:** keep rejected secrets out of the startup error ([6c44879](https://github.com/sourav-dhar/ledgerlens-mcp/commit/6c448799f03384181dfcf0676a662949fc22fd2c))
+* **mcp-gateway:** keep vendor text out of the logs and round the circuit wait ([fb2d498](https://github.com/sourav-dhar/ledgerlens-mcp/commit/fb2d4986a0be237b1ccf35dbf76f548395ab958a))
+* **mcp-gateway:** never start an attempt core-api is bound to refuse ([0d45e07](https://github.com/sourav-dhar/ledgerlens-mcp/commit/0d45e07ac3d7597cb33ffe5ae191d24bba320bae))
+* **screening-sim:** end a hang when the client disconnects ([5ee5be7](https://github.com/sourav-dhar/ledgerlens-mcp/commit/5ee5be772d93662f9e4444e246c061b8fd87e780))
+* **screening-sim:** make the OpenAPI contract truthful ([d73cc5c](https://github.com/sourav-dhar/ledgerlens-mcp/commit/d73cc5cf87df46cf68b8c8202d11b6293dc4dd91))
+* **screening-sim:** refuse to mount the chaos admin on Lambda ([50f78e6](https://github.com/sourav-dhar/ledgerlens-mcp/commit/50f78e64030364bced2f253c6c05cc56b5dc939e))
+* **screening-sim:** stable names, a 400 for no-letters names, bounded latency ([053d1bf](https://github.com/sourav-dhar/ledgerlens-mcp/commit/053d1bf1246daaa2ee3e7e2587801ed7a65a4feb))
+
+
+### Documentation
+
+* add the screening-sim LLD ([4c17aac](https://github.com/sourav-dhar/ledgerlens-mcp/commit/4c17aac7c58f0f7e386aaa0d13201d8e27e80be6))
+* add the worktree-first rule and the chaos operator term ([5633380](https://github.com/sourav-dhar/ledgerlens-mcp/commit/56333800ffe023cd4ce67c9d837a59601a37f291))
+* bring the Excalidraw diagrams up to what P4 built ([9116348](https://github.com/sourav-dhar/ledgerlens-mcp/commit/91163489eabda6e27d56e11661cff3ece74993ac))
+* close P4 ([e4c49b5](https://github.com/sourav-dhar/ledgerlens-mcp/commit/e4c49b511afa919fcd7ef0bbeaeb1d730c872dd0))
+* correct the screening-sim LLD and enable its chaos admin in compose ([8851276](https://github.com/sourav-dhar/ledgerlens-mcp/commit/885127621e322aca9c81c9a4755d6d90a05b9df0))
+* describe how core-api honours the request deadline ([afc4f1d](https://github.com/sourav-dhar/ledgerlens-mcp/commit/afc4f1d5a0ad8347c96b71765d2f8bc8c47348cd))
+* describe screen_entity's contract and the vendor's outbound quota ([f4781c9](https://github.com/sourav-dhar/ledgerlens-mcp/commit/f4781c90a53b148fda3ef580d05b0b10ee8345ee))
+* document the chaos stage, its operator allow-list and the lost fault ([23b1808](https://github.com/sourav-dhar/ledgerlens-mcp/commit/23b1808ea5d5986257f0ab984bdc074fa0d776f0))
+* fix what the accuracy review found stale or overstated in the P4 close ([006040b](https://github.com/sourav-dhar/ledgerlens-mcp/commit/006040ba04967a8c7fbb3c471a836209106dc554))
+* generate the README's animated diagrams from the repository ([cd1cc00](https://github.com/sourav-dhar/ledgerlens-mcp/commit/cd1cc0049d23b61c265b74785a99bd69610c6543))
+* hand over to P4 and record the lessons from the README and end-to-end work ([025d07b](https://github.com/sourav-dhar/ledgerlens-mcp/commit/025d07bcfeced4b206dff41308eecb6201eec97a))
+* keep the quick-start comments inside the code block ([dca1028](https://github.com/sourav-dhar/ledgerlens-mcp/commit/dca1028ec5c07b5b6e046fcb99b087bbbdf5c05f))
+* keep the README current at the close of every feature ([273091b](https://github.com/sourav-dhar/ledgerlens-mcp/commit/273091bdb12cdb62682783f992bf0d1f902973a1))
+* list the chaos settings and the empty-key trap, note how the client is named ([47051e2](https://github.com/sourav-dhar/ledgerlens-mcp/commit/47051e27dcbaa6bd64dc54d5913e53d9d998b4b1))
+* point the handoff and the protocol at the new figures ([bfd5ebf](https://github.com/sourav-dhar/ledgerlens-mcp/commit/bfd5ebf2303179c7b2e08f614ed66a99b60ba7f7))
+* record the gateway wiring and move the worker rows out of P4 ([faa72d6](https://github.com/sourav-dhar/ledgerlens-mcp/commit/faa72d68b9b21a06b8e30c65fc0e515b5c3a679d))
+* record the resilience package's decisions and hand over to the gateway wiring ([b6ee220](https://github.com/sourav-dhar/ledgerlens-mcp/commit/b6ee220de3b36d83f7d22af19cfc0d2cbe7b84c4))
+* redraw the README's figures in a quiet editorial style, light and dark ([56e9481](https://github.com/sourav-dhar/ledgerlens-mcp/commit/56e948197e1fd35e800036ec6dc9c0b267619744))
+* rewrite the README as a showcase of everything built so far ([81f7a3d](https://github.com/sourav-dhar/ledgerlens-mcp/commit/81f7a3d9561669c6682a7973716a32b241db0706))
+* rewrite the README in an editorial register ([178de44](https://github.com/sourav-dhar/ledgerlens-mcp/commit/178de44217e7218917104a2f9070fb41bc393751))
+* state the chaos stage's blast radius, operator identity and header binding ([0496ebc](https://github.com/sourav-dhar/ledgerlens-mcp/commit/0496ebcdb3af05c024f8ad69bc416391f7a2d324))
+* state the two-hop deadline budget once, with numbers ([228e4f3](https://github.com/sourav-dhar/ledgerlens-mcp/commit/228e4f3289a484d99566ce5eac6baef2b5c868e3))
+
 ## [0.4.0](https://github.com/sourav-dhar/ledgerlens-mcp/compare/v0.3.0...v0.4.0) (2026-12-05)
 
 
