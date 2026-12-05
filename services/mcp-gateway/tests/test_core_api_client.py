@@ -24,7 +24,7 @@ from kosha_domain.signing import ACTOR, KB_CEILING, SIGNATURE, Principal
 from kosha_domain.vocabulary import Classification
 from kosha_resilience import BreakerState, Deadline
 from mcp_gateway.clients.core_api import CORE_API, CoreApi
-from mcp_gateway.deadline import CURRENT
+from mcp_gateway.deadline import CORE_API_STATEMENT_CAP_S, CURRENT
 from mcp_gateway.errors import (
     ConflictError,
     DeadlineExceededError,
@@ -565,7 +565,7 @@ async def test_an_attempt_that_would_start_inside_the_floor_is_not_sent_either()
 
     api = _api(handler, attempts=3, core_api_retry_base_s=0, core_api_read_attempt_cap_s=0.04)
 
-    with pytest.raises(DeadlineExceededError):
+    with pytest.raises(DependencyUnavailableError):  # the first attempt's failure is kept
         await _get_with(api, Deadline.after(0.6, clock=clock))
 
     assert len(requests) == 1  # the retry would have had 0.2 s left: under the floor
@@ -591,7 +591,7 @@ async def test_a_request_with_room_for_both_margins_goes_out_with_what_core_api_
     assert told.remaining() == pytest.approx(0.15)  # core-api then keeps its own 100 ms
 
 
-async def test_a_budget_that_runs_out_between_attempts_is_deadline_exceeded_not_internal() -> None:
+async def test_a_budget_spent_between_attempts_keeps_the_failure_before_it() -> None:
     clock = FakeClock()
     ate_the_budget = 0
 
@@ -608,30 +608,55 @@ async def test_a_budget_that_runs_out_between_attempts_is_deadline_exceeded_not_
         core_api_read_attempt_cap_s=0.04,
     )
 
-    with pytest.raises(DeadlineExceededError):  # the retry finds 50 ms left: nothing to start
+    with pytest.raises(DependencyUnavailableError):  # the retry finds 50 ms left: nothing to start
         await _get_with(api, Deadline.after(0.6, clock=clock))
 
     assert ate_the_budget == 1
 
 
-async def _breaker_after_a_504(budget_s: float) -> BreakerState:
+async def _breaker_after_a_504(budget_s: float, *, write: bool = False) -> BreakerState:
     script = Script(_error(504, "deadline_exceeded"))  # what core-api sends when its time is up
     policies = _policies(
         attempts=1, core_api_breaker_window=1, core_api_breaker_failure_threshold=0.5
     )
     http = httpx.AsyncClient(transport=httpx.MockTransport(script), base_url="http://core-api")
-    with pytest.raises(DeadlineExceededError):
-        await _get_with(_client(http, policies), Deadline.after(budget_s, clock=FakeClock()))
+    api = _client(http, policies)
+
+    async def ask() -> object:
+        if write:
+            return await api.post(
+                STAFF, "/v1/things", NewThing(name="lamp"), Thing, idempotency_key="k"
+            )
+        return await api.get(STAFF, "/v1/things/t1", Thing)
+
+    token = CURRENT.set(Deadline.after(budget_s, clock=FakeClock()))
+    try:
+        with pytest.raises(DeadlineExceededError):
+            await ask()
+    finally:
+        CURRENT.reset(token)
     return policies.breaker.state
 
 
-async def test_a_504_to_an_attempt_a_short_budget_limited_is_not_core_apis_failure() -> None:
-    # 0.5 s left leaves core-api 0.25 s after the two margins, less than the 2 s a read is
-    # allowed: core-api's time ran out because the caller's did, not because core-api is slow.
-    assert await _breaker_after_a_504(0.5) is BreakerState.CLOSED
+@pytest.mark.parametrize(
+    ("budget_s", "write", "counted"),
+    [
+        (0.5, False, False),  # 0.25 s for core-api, far under a 2 s read
+        (2.2, False, False),  # 1.95 s: still under the 2 s a read is allowed
+        (2.3, False, True),  # 2.05 s: core-api had all the time a read is meant to need
+        (10.0, False, True),
+        (3.0, True, False),  # 2.75 s: under core-api's own 3 s statement cap
+        (3.3, True, True),  # 3.05 s: core-api's statement cap, not the budget, ended it
+        (4.0, True, True),
+    ],
+)
+async def test_a_504_counts_only_when_core_api_had_all_the_time_it_is_given(
+    budget_s: float, write: bool, counted: bool
+) -> None:
+    state = await _breaker_after_a_504(budget_s, write=write)
+
+    assert (state is BreakerState.OPEN) is counted
 
 
-async def test_a_504_to_an_attempt_with_all_the_time_it_is_meant_to_need_is_core_apis_failure() -> (
-    None
-):
-    assert await _breaker_after_a_504(10.0) is BreakerState.OPEN
+def test_the_statement_cap_the_gateway_assumes_is_core_apis_own() -> None:
+    assert CoreApiSettings().db_statement_timeout_ms / 1000 == CORE_API_STATEMENT_CAP_S

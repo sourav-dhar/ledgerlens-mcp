@@ -288,3 +288,54 @@ async def test_a_timeout_raised_by_the_call_itself_is_not_mistaken_for_the_attem
         await retrier.run(Scripted(TimeoutError("its own")), classify=lambda _: None)
 
     assert not isinstance(caught.value, AttemptTimeout)
+
+
+def _retrier_with_a_small_cap(clock: FakeClock) -> Retrier:
+    return Retrier(
+        max_attempts=2,
+        attempt_cap_s=0.04,
+        margin_s=0.1,
+        sleep=clock.sleep,
+        uniform=lambda low, _high: low,
+        budget=RetryBudget(initial_retries=3),
+    )
+
+
+@pytest.mark.parametrize(
+    ("spent_by_the_first_attempt_s", "what_the_retry_does"),
+    [
+        (0.48, "hangs"),  # 0.12 s left: the retry fits its cap, but its limit is 0.02 s
+        (0.52, "is_never_started"),  # 0.08 s left: less than the margin, nothing to run in
+    ],
+)
+async def test_a_budget_limited_retry_does_not_discard_the_failure_before_it(
+    spent_by_the_first_attempt_s: float, what_the_retry_does: str
+) -> None:
+    clock = FakeClock()
+    attempts = 0
+
+    async def call() -> str:
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1:
+            clock.advance(spent_by_the_first_attempt_s)
+            raise Unavailable("the dependency failed")
+        await asyncio.sleep(3600)
+        return "never"
+
+    with pytest.raises(Unavailable, match="the dependency failed"):  # the evidence survives
+        await _retrier_with_a_small_cap(clock).run(
+            call, classify=transient, deadline=Deadline.after(0.6, clock=clock)
+        )
+
+    assert attempts == (2 if what_the_retry_does == "hangs" else 1)
+
+
+async def test_a_deadline_error_raised_by_a_retry_does_not_discard_the_failure_before_it() -> None:
+    downstream = Scripted(Unavailable("first"), DeadlineExceeded("no time left to ask"))
+    retrier = Retrier(max_attempts=2, attempt_cap_s=2.0, sleep=FakeClock().sleep)
+
+    with pytest.raises(Unavailable, match="first"):
+        await retrier.run(downstream, classify=transient)
+
+    assert downstream.calls == 2

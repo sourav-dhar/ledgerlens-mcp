@@ -19,6 +19,11 @@ DOWNSTREAM_MARGIN_S = 0.1
 """What core-api keeps back from the deadline it is sent (its `budget.MARGIN_S`; a test holds
 the two together): it refuses a request with nothing left after it."""
 
+CORE_API_STATEMENT_CAP_S = 3.0
+"""The longest core-api lets one database statement run whatever the deadline says (its
+`db_statement_timeout_ms`; a test holds the two together). A 504 after that long is core-api's
+own limit, not the caller's budget."""
+
 START_FLOOR_S = HOP_MARGIN_S + DOWNSTREAM_MARGIN_S
 """The least budget with which an attempt may start: under it core-api is bound to refuse, and
 a refusal the gateway caused is not evidence about core-api (resilience LLD §2)."""

@@ -31,7 +31,13 @@ from kosha_resilience import (
     Policy,
     Retry,
 )
-from mcp_gateway.deadline import CURRENT, DEADLINE_HEADER, HOP_MARGIN_S, START_FLOOR_S
+from mcp_gateway.deadline import (
+    CORE_API_STATEMENT_CAP_S,
+    CURRENT,
+    DEADLINE_HEADER,
+    HOP_MARGIN_S,
+    START_FLOOR_S,
+)
 from mcp_gateway.errors import (
     ConflictError,
     DeadlineExceededError,
@@ -307,11 +313,12 @@ class CoreApi:
                 msg = "too little of the time allowed for this call is left to ask core-api"
                 raise DeadlineExceeded(msg)
             started = self._monotonic()
-            # What core-api can use is what is left after both margins. If that is less than an
-            # attempt is allowed, a 504 may be the caller's budget running out, not core-api being
-            # slow, and it must not count against core-api.
-            budget_limited = (
-                deadline is not None and deadline.remaining() - START_FLOOR_S < policy.attempt_cap_s
+            # What core-api can use is what is left after both margins. If that is less than the
+            # longest core-api would itself let a statement run (its own cap, or the attempt cap
+            # when that is shorter), a 504 may be the caller's budget running out, not core-api
+            # being slow, and it must not count against core-api.
+            budget_limited = deadline is not None and deadline.remaining() - START_FLOOR_S < min(
+                policy.attempt_cap_s, CORE_API_STATEMENT_CAP_S
             )
             try:
                 response = await self._http.request(

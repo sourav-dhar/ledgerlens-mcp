@@ -627,7 +627,11 @@ async def test_the_wait_for_an_open_breaker_is_rounded_up_to_a_hundredth_of_a_se
 class HangingVendor(httpx.AsyncBaseTransport):
     """A healthy-but-slow vendor: it never answers within any time the tests allow."""
 
+    def __init__(self) -> None:
+        self.asked = 0
+
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:  # noqa: ARG002
+        self.asked += 1
         await asyncio.sleep(3600)
         raise AssertionError("unreachable")  # pragma: no cover
 
@@ -662,3 +666,53 @@ async def test_timeouts_the_attempt_cap_caused_still_open_the_vendors_breaker() 
             CURRENT.reset(token)
 
     assert vendor.breaker.state is BreakerState.OPEN
+
+
+async def test_a_screening_the_vendor_was_asked_keeps_its_quota_token_when_the_budget_ran_out() -> (
+    None
+):
+    sim = HangingVendor()
+    vendor = _vendor(sim, screening_burst=2, screening_rate_per_s=0.01)
+    answers: list[object] = []
+
+    for _ in range(6):  # 120 ms of budget: 20 ms an attempt, which is the budget's doing
+        token = CURRENT.set(Deadline.after(0.12))
+        try:
+            try:
+                answers.append(await vendor.screen("Ravi Kumar"))
+            except DeadlineExceededError as exc:
+                answers.append(exc)
+        finally:
+            CURRENT.reset(token)
+
+    assert sim.asked == 2  # the quota held: a short budget does not make the vendor's limit vanish
+    assert [type(a) for a in answers[:2]] == [DeadlineExceededError] * 2
+    assert all(isinstance(a, Deferred) and a.reason == "rate_limited" for a in answers[2:])
+
+
+class FailsThenHangs(httpx.AsyncBaseTransport):
+    """A vendor that answers 503 first and then stops answering."""
+
+    def __init__(self) -> None:
+        self.asked = 0
+
+    async def handle_async_request(self, request: httpx.Request) -> httpx.Response:  # noqa: ARG002
+        self.asked += 1
+        if self.asked == 1:
+            await asyncio.sleep(3600)  # cut at the attempt cap: the vendor's doing
+        await asyncio.sleep(3600)
+        raise AssertionError("unreachable")  # pragma: no cover
+
+
+async def test_a_vendor_that_failed_and_then_ran_out_of_budget_is_deferred_and_counted() -> None:
+    sim = FailsThenHangs()
+    vendor = _vendor(sim, screening_attempt_cap_s=0.08, screening_breaker_window=1)
+    token = CURRENT.set(Deadline.after(0.25))  # the retry fits its cap but not cap plus margin
+    try:
+        answer = await vendor.screen("Ravi Kumar")
+    finally:
+        CURRENT.reset(token)
+
+    assert answer == Deferred("vendor_unavailable", 5.0)  # never the error result the tool forbids
+    assert sim.asked == 2
+    assert vendor.breaker.state is BreakerState.OPEN  # the first attempt's timeout was evidence
