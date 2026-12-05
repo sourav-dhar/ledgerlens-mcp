@@ -515,3 +515,24 @@ def test_a_refusal_does_not_quote_the_file() -> None:
         prepare(b"info: {x-kosha-document: [" + secret + b"\n", "ENG-API-001@2.4.yaml")
 
     assert "4400012345" not in str(refused.value)
+
+
+def test_a_document_that_expands_into_too_much_text_is_refused() -> None:
+    # A few hundred kilobytes of OpenAPI whose operations all point at one large response:
+    # small to download, hundreds of megabytes once each reference is written out.
+    paths = {
+        f"/v1/r{n}": {"get": {"responses": {"200": {"$ref": "#/components/responses/Big"}}}}
+        for n in range(400)
+    }
+    big = {"Big": {"description": "x " * 100_000}}
+    data = _api({"paths": paths, "components": {"responses": big}})
+
+    with pytest.raises(UnreadableDocument, match="text"):
+        prepare(data, "ENG-API-001@2.4.yaml")
+
+
+def test_a_table_with_an_empty_first_row_is_not_a_crash() -> None:
+    page = b"<html><body><main><h1>T</h1><table><tr></tr></table></main></body></html>"
+
+    with pytest.raises(UnreadableDocument, match="document-control"):
+        prepare(page, "x.html")

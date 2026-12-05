@@ -15,6 +15,7 @@ from botocore.exceptions import ClientError, EndpointConnectionError
 
 from ingest_worker.consumer import Consumer
 from ingest_worker.prepare import MAX_FILE_BYTES, prepare
+from ingest_worker.sandbox import prepare_isolated
 
 if TYPE_CHECKING:
     from mypy_boto3_s3.client import S3Client
@@ -109,7 +110,7 @@ def _consumer(s3: _S3, sqs: _Sqs) -> Consumer:
         sqs=cast("SQSClient", sqs),
         queue_url="q",
         connect=lambda: cast("psycopg.Connection", _NothingProcessed()),
-        read=prepare,  # the queue logic, without a child process per file
+        read=lambda data, filename, _wall_s: prepare(data, filename),  # no child per file
     )
 
 
@@ -228,3 +229,14 @@ def test_records_left_when_time_runs_short_return_untouched() -> None:
     assert result == {"batchItemFailures": [{"itemIdentifier": "m1"}]}
     assert s3.fetched == []
     assert sqs.hidden == [("rh-m1", 0)]
+
+
+def test_the_consumer_reads_untrusted_files_in_the_sandbox_by_default() -> None:
+    consumer = Consumer(
+        s3=cast("S3Client", _S3({})),
+        sqs=cast("SQSClient", _Sqs()),
+        queue_url="q",
+        connect=lambda: cast("psycopg.Connection", _NothingProcessed()),
+    )
+
+    assert consumer.read is prepare_isolated

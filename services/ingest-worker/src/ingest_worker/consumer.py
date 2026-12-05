@@ -20,7 +20,7 @@ import psycopg
 from botocore.exceptions import BotoCoreError, ClientError
 
 from ingest_worker.prepare import MAX_FILE_BYTES, PreparedDocument, UnreadableDocument
-from ingest_worker.sandbox import prepare_isolated
+from ingest_worker.sandbox import ReadDeadline, prepare_isolated
 from ingest_worker.settings import POLL_WAIT_S
 from ingest_worker.store import ingest, seen
 
@@ -77,7 +77,11 @@ INGESTED_SUFFIXES = frozenset({".md", ".pdf", ".docx", ".html", ".yaml"})
 sync tool left behind) is acknowledged and logged, not parked: it is not a failed document."""
 
 MIN_REMAINING_MS = 15_000
-"""Lambda time a record needs to be worth starting: a large PDF takes seconds to read."""
+"""Lambda time a record needs to be worth starting. A read is also given only what is left
+(less ``WRITE_RESERVE_MS``), so a slow file cannot run the invocation past its timeout: it is
+cut short and returned at once for an invocation with time to spare."""
+WRITE_RESERVE_MS = 5_000
+"""Time kept back from a read for the database write that follows it."""
 
 
 def redrive(sqs: "SQSClient", *, dlq_arn: str, queue_arn: str, wait_s: float = 30) -> int:
@@ -152,7 +156,7 @@ class Consumer:
     queue_url: str
     connect: Callable[[], psycopg.Connection]
     backoff_base_s: int = 30
-    read: Callable[[bytes, str], PreparedDocument] = prepare_isolated
+    read: Callable[[bytes, str, float | None], PreparedDocument] = prepare_isolated
     """How a downloaded file is read: in a memory- and time-limited child process, because the
     bucket's files are untrusted. Tests of the queue logic may read in-process."""
 
@@ -173,7 +177,10 @@ class Consumer:
                 failures.append({"itemIdentifier": record["messageId"]})
                 continue
             try:
-                self._process(record)
+                self._process(record, remaining_ms)
+            except ReadDeadline as exc:  # the invocation's time, not the file: next one, at once
+                self._return(record, 0, str(exc))
+                failures.append({"itemIdentifier": record["messageId"]})
             except Exception as exc:  # each failure is classified, logged and reported
                 permanent = _permanent(exc)
                 receives = int(record.get("attributes", {}).get("ApproximateReceiveCount", 1))
@@ -196,7 +203,7 @@ class Consumer:
         except (BotoCoreError, ClientError) as exc:
             logger.warning("could not change the visibility of %s: %s", record["messageId"], exc)
 
-    def _process(self, record: dict[str, Any]) -> None:
+    def _process(self, record: dict[str, Any], remaining_ms: Callable[[], int] | None) -> None:
         for found in _objects(record["body"]):
             suffix = PurePath(found.key).suffix.lower()
             if found.key.endswith("/") or suffix not in INGESTED_SUFFIXES:
@@ -210,7 +217,9 @@ class Consumer:
                 data = self._download(found)
                 if data is None:
                     continue
-                prepared = self.read(data, found.key.rsplit("/", 1)[-1])
+                # The read may use what the invocation has left, less time to write the result.
+                wall_s = (remaining_ms() - WRITE_RESERVE_MS) / 1000 if remaining_ms else None
+                prepared = self.read(data, found.key.rsplit("/", 1)[-1], wall_s)
                 outcome = ingest(
                     conn,
                     prepared,

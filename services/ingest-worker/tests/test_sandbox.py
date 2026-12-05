@@ -7,14 +7,15 @@ enforced by Linux (Lambda, the image, CI); macOS ignores it, so those tests run 
 """
 
 import sys
+import time
 import zlib
 
 import pytest
 from corpus_files import corpus_file
-from sandbox_work import grow, spin
+from sandbox_work import crash, exit_early, grow, index_error, spin
 
 from ingest_worker.prepare import UnreadableDocument
-from ingest_worker.sandbox import prepare_isolated
+from ingest_worker.sandbox import ReadDeadline, prepare_isolated
 
 LINUX_ONLY = pytest.mark.skipif(
     sys.platform != "linux", reason="RLIMIT_AS is enforced by Linux, not macOS"
@@ -34,13 +35,15 @@ def test_a_file_that_is_not_a_document_is_refused_for_good() -> None:
 
 
 def test_a_parse_that_runs_past_its_time_is_refused() -> None:
-    with pytest.raises(UnreadableDocument, match=r"time limit|longer than"):
+    with pytest.raises(UnreadableDocument, match=r"SIGXCPU|longer than"):
         prepare_isolated(b"spin", "x.md", cpu_s=1, _work=spin)
 
 
 @LINUX_ONLY
 def test_a_parse_that_needs_more_memory_than_allowed_is_refused() -> None:
-    with pytest.raises(UnreadableDocument, match="memory"):
+    # The child's own MemoryError, not a kernel OOM kill: only the address-space limit
+    # produces this message.
+    with pytest.raises(UnreadableDocument, match="needs more than"):
         prepare_isolated(b"grow", "x.md", memory_bytes=256 * 1024 * 1024, _work=grow)
 
 
@@ -61,7 +64,30 @@ def test_a_pdf_whose_filters_inflate_to_gigabytes_is_refused() -> None:
         ]
     )
 
+    started = time.monotonic()
+
     # Capped, pdfminer runs out of memory mid-inflate; pdfplumber reports that as its own
-    # exception. Uncapped, the bomb would inflate fully and only then fail to be a document.
-    with pytest.raises(UnreadableDocument, match=r"PdfminerException|memory|time limit"):
+    # exception. Uncapped, the bomb would inflate until the CPU limit, 20 s later.
+    with pytest.raises(UnreadableDocument, match=r"PdfminerException|needs more than"):
         prepare_isolated(data, "CMP-SOP-981@1.0.pdf", memory_bytes=512 * 1024 * 1024)
+    assert time.monotonic() - started < 10
+
+
+def test_a_parser_bug_a_file_triggers_is_a_refusal_of_that_file() -> None:
+    with pytest.raises(UnreadableDocument, match="IndexError"):
+        prepare_isolated(b"x", "x.md", _work=index_error)
+
+
+def test_a_reader_killed_by_a_signal_is_a_refusal() -> None:
+    with pytest.raises(UnreadableDocument, match="signal"):
+        prepare_isolated(b"x", "x.md", _work=crash)
+
+
+def test_a_reader_that_exits_before_reading_is_not_the_file_s_fault() -> None:
+    with pytest.raises(RuntimeError, match="exited"):
+        prepare_isolated(b"x", "x.md", _work=exit_early)
+
+
+def test_a_read_cut_short_by_the_invocation_s_deadline_is_tried_again_later() -> None:
+    with pytest.raises(ReadDeadline):
+        prepare_isolated(b"spin", "x.md", 1.0, _work=spin)
