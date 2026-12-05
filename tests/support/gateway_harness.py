@@ -31,6 +31,7 @@ SETTINGS = Settings(
     internal_signing_key=SecretStr(TEST_KEY),
     cursor_keys=SecretStr(CURSOR_KEY),
     core_api_retry_base_s=0,
+    screening_retry_base_s=0,
 )
 
 
@@ -59,8 +60,14 @@ def gateway(
     token: AccessToken | None,
     *,
     settings: Settings = SETTINGS,
+    screening_transport: httpx.AsyncBaseTransport | None = None,
 ) -> FastMCP:
-    return create_server(settings, core_api_transport=transport, token_source=lambda: token)
+    return create_server(
+        settings,
+        core_api_transport=transport,
+        screening_transport=screening_transport,
+        token_source=lambda: token,
+    )
 
 
 type Answer = BaseModel | httpx.Response

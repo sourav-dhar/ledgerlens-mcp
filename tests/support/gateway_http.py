@@ -10,6 +10,7 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from typing import Any
 
+import httpx
 from gateway_harness import FakeCoreApi
 from httpx import ASGITransport, AsyncClient, Response
 from identity_provider import AUDIENCE, ISSUER, JWKS_URI, PUBLIC_URL, FakeIdentityProvider
@@ -32,7 +33,13 @@ AUTH = {
 
 def settings_with_identity(**overrides: Any) -> Settings:
     return Settings.model_validate(
-        {"core_api_retry_base_s": 0, "internal_signing_key": TEST_KEY, **AUTH, **overrides}
+        {
+            "core_api_retry_base_s": 0,
+            "screening_retry_base_s": 0,
+            "internal_signing_key": TEST_KEY,
+            **AUTH,
+            **overrides,
+        }
     )
 
 
@@ -43,12 +50,14 @@ async def serve(
     limiter: RateLimiter | None = None,
     core_api: FakeCoreApi | None = None,
     chaos_effects: Effects | None = None,
+    screening: httpx.AsyncBaseTransport | None = None,
     **overrides: Any,
 ) -> AsyncGenerator[AsyncClient]:
     settings = settings_with_identity(**overrides)
     server = create_server(
         settings,
         core_api_transport=core_api or FakeCoreApi(),
+        screening_transport=screening,
         jwks_client=idp.client(),
         chaos_effects=chaos_effects,
     )

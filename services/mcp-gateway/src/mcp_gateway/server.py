@@ -51,13 +51,16 @@ def create_server(
     jwks_client: httpx2.AsyncClient | None = None,
     breaker_override: Callable[[], Awaitable[bool]] | None = None,
     chaos_effects: Effects | None = None,
+    screening_transport: httpx.AsyncBaseTransport | None = None,
 ) -> FastMCP:
     """Build the MCP server with every tool registered.
 
-    ``core_api_transport``, ``token_source`` and ``jwks_client`` exist for tests: the first
-    routes calls to an in-process core-api, the second supplies the identity JWT verification
-    would, the third fetches the identity provider's key set, and ``chaos_effects`` replaces
-    what an injected fault sleeps and rolls with, so a test neither waits nor gambles.
+    ``core_api_transport``, ``screening_transport``, ``token_source`` and ``jwks_client`` exist
+    for tests: the first two route calls to an in-process core-api and screening vendor (or
+    wrap the real ones, as the chaos stage does), the third supplies the identity JWT
+    verification would, and the fourth fetches the identity provider's key set.
+    ``chaos_effects`` replaces what an injected fault sleeps and rolls with, so a test neither
+    waits nor gambles.
     """
     settings = settings or Settings()
     instance_health = health.InstanceHealth(rate_limits_shared=bool(settings.rate_limit_table))
@@ -67,7 +70,12 @@ def create_server(
         auth=build_auth(settings, jwks_client),
         version=__version__,
         lifespan=lifespan(
-            settings, instance_health, core_api_transport, breaker_override, chaos_effects
+            settings,
+            instance_health,
+            transport=core_api_transport,
+            breaker_override=breaker_override,
+            chaos_effects=chaos_effects,
+            screening_transport=screening_transport,
         ),
         mask_error_details=True,
         strict_input_validation=True,
