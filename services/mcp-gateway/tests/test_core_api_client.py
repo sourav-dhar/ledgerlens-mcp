@@ -12,7 +12,7 @@ from uuid import uuid4
 import httpx
 import pytest
 from fastapi import FastAPI
-from pydantic import BaseModel, SecretStr
+from pydantic import BaseModel, SecretStr, ValidationError
 from signed import TEST_KEY
 
 from core_api.app import create_app
@@ -30,6 +30,8 @@ from mcp_gateway.errors import (
     InvalidArgumentError,
     NotFoundError,
 )
+from mcp_gateway.resilience import CoreApiPolicies, core_api_policies
+from mcp_gateway.settings import Settings
 
 pytestmark = pytest.mark.anyio
 
@@ -48,9 +50,25 @@ class NewThing(BaseModel):
 type Handler = Callable[[httpx.Request], httpx.Response]
 
 
+async def _no_sleep(_: float) -> None:
+    """Retries do not wait in these tests."""
+
+
+def _policies(attempts: int = 2) -> CoreApiPolicies:
+    settings = Settings.model_validate(
+        {"core_api_read_attempts": attempts, "core_api_write_attempts": attempts}
+    )
+    return core_api_policies(settings, sleep=_no_sleep)
+
+
+def _client(http: httpx.AsyncClient, *, key: bytes, attempts: int = 2) -> CoreApi:
+    policies = _policies(attempts)
+    return CoreApi(http, signing_key=key, reads=policies.reads, writes=policies.writes)
+
+
 def _api(handler: Handler, *, key: bytes = KEY, attempts: int = 2) -> CoreApi:
     http = httpx.AsyncClient(transport=httpx.MockTransport(handler), base_url="http://core-api")
-    return CoreApi(http, signing_key=key, attempts=attempts, backoff_s=0)
+    return _client(http, key=key, attempts=attempts)
 
 
 def _error(status: int, code: str, message: str = "said core-api") -> httpx.Response:
@@ -88,7 +106,7 @@ async def core_app() -> AsyncIterator[FastAPI]:
 
 def _real(app: FastAPI, *, key: bytes = KEY) -> CoreApi:
     http = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://core-api")
-    return CoreApi(http, signing_key=key, backoff_s=0)
+    return _client(http, key=key)
 
 
 async def test_core_api_verifies_the_signature(core_app: FastAPI) -> None:
@@ -334,5 +352,5 @@ async def test_an_unusable_retry_after_is_left_out(retry_after: str | None) -> N
 
 
 def test_at_least_one_attempt_is_required() -> None:
-    with pytest.raises(ValueError, match="at least 1"):
-        _api(Script(httpx.Response(200)), attempts=0)
+    with pytest.raises(ValidationError):
+        Settings.model_validate({"core_api_read_attempts": 0})

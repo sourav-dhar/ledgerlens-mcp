@@ -30,7 +30,7 @@ CURSOR_KEY = "cursor-key-for-gateway-tests-" + "c" * 8
 SETTINGS = Settings(
     internal_signing_key=SecretStr(TEST_KEY),
     cursor_keys=SecretStr(CURSOR_KEY),
-    core_api_backoff_s=0,
+    core_api_retry_base_s=0,
 )
 
 

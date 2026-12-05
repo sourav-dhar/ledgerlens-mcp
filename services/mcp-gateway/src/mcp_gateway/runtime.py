@@ -21,6 +21,7 @@ from mcp_gateway.clients.core_api import CORE_API, CoreApi
 from mcp_gateway.cursors import Cursors
 from mcp_gateway.errors import DependencyUnavailableError, InternalError
 from mcp_gateway.masking import mask, reveals_anything
+from mcp_gateway.resilience import core_api_policies
 from mcp_gateway.settings import Settings, split_keys
 
 RUNTIME = "runtime"
@@ -46,14 +47,15 @@ class Runtime:
 
 def _runtime(settings: Settings, http: httpx.AsyncClient) -> Runtime:
     key, cursor_keys = settings.internal_signing_key, settings.cursor_keys
+    policies = core_api_policies(settings)
     return Runtime(
         core_api=None
         if key is None
         else CoreApi(
             http,
             signing_key=key.get_secret_value().encode(),
-            attempts=settings.core_api_attempts,
-            backoff_s=settings.core_api_backoff_s,
+            reads=policies.reads,
+            writes=policies.writes,
         ),
         cursors=None
         if cursor_keys is None

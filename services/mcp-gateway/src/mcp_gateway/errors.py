@@ -135,6 +135,12 @@ class DependencyUnavailableError(GatewayError):
     code = ErrorCode.DEPENDENCY_UNAVAILABLE
 
 
+class OverloadedError(GatewayError):
+    """Every slot for a dependency is taken: refused at once rather than queued."""
+
+    code = ErrorCode.OVERLOADED
+
+
 class InternalError(GatewayError):
     """A defect: the caller learns only the trace ID."""
 

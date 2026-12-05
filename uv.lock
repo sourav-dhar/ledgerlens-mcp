@@ -882,6 +882,7 @@ dependencies = [
     { name = "fastmcp" },
     { name = "httpx" },
     { name = "kosha-domain" },
+    { name = "kosha-resilience" },
     { name = "pydantic-settings" },
     { name = "uvicorn", extra = ["standard"] },
 ]
@@ -892,6 +893,7 @@ requires-dist = [
     { name = "fastmcp", specifier = ">=4.1" },
     { name = "httpx", specifier = ">=0.28.1" },
     { name = "kosha-domain", editable = "packages/kosha-domain" },
+    { name = "kosha-resilience", editable = "packages/kosha-resilience" },
     { name = "pydantic-settings", specifier = ">=2.16" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.54" },
 ]

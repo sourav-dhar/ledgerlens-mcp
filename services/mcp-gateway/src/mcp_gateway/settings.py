@@ -29,11 +29,25 @@ class Settings(BaseSettings):
     core_api_url: str = "http://127.0.0.1:8001"
     core_api_connect_timeout_s: float = Field(default=1.0, gt=0)
     core_api_timeout_s: float = Field(default=4.0, gt=0)
-    """Read, write and pool timeout: core-api's statement timeout (3 s) plus a margin."""
-    core_api_attempts: int = Field(default=2, ge=1)
-    """Attempts per call, counting the first: transient failures are retried once."""
-    core_api_backoff_s: float = Field(default=0.1, ge=0)
-    """Upper bound of the full-jitter pause before a retry."""
+    """The HTTP client's own read, write and pool timeout: a backstop behind the policy's
+    per-attempt caps, which are what normally end a slow call."""
+
+    core_api_retry_base_s: float = Field(default=0.1, ge=0)
+    core_api_retry_cap_s: float = Field(default=2.0, ge=0)
+    """Full jitter: the pause before retry n is uniform up to min(cap, base * 2^n)."""
+    core_api_read_attempt_cap_s: float = Field(default=2.0, gt=0)
+    core_api_read_attempts: int = Field(default=3, ge=1)
+    """Attempts per read, counting the first (resilience LLD §1)."""
+    core_api_read_bulkhead: int = Field(default=32, ge=1)
+    core_api_write_attempt_cap_s: float = Field(default=4.0, gt=0)
+    core_api_write_attempts: int = Field(default=2, ge=1)
+    """A write is retried only with its original ``Idempotency-Key``."""
+    core_api_write_bulkhead: int = Field(default=16, ge=1)
+    core_api_breaker_window: int = Field(default=20, ge=1)
+    core_api_breaker_failure_threshold: float = Field(default=0.5, gt=0, le=1)
+    core_api_breaker_open_for_s: float = Field(default=15.0, gt=0)
+    breaker_override_ttl_s: float = Field(default=5.0, gt=0)
+    """How long the operator's force-open flag is cached (ADR 0006)."""
 
     audit_timeout_s: float = Field(default=1.0, gt=0)
     """The most a tool call waits for its audit record to be written; a miss is logged, never
