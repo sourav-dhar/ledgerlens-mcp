@@ -5,6 +5,7 @@ requires-python = "==3.13.*"
 [manifest]
 members = [
     "kosha-core-api",
+    "kosha-corpus",
     "kosha-datagen",
     "kosha-domain",
     "kosha-mcp-gateway",
@@ -848,6 +849,11 @@ requires-dist = [
     { name = "pydantic-settings", specifier = ">=2.16" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.54" },
 ]
+
+[[package]]
+name = "kosha-corpus"
+version = "0.5.0"
+source = { editable = "packages/kosha-corpus" }
 
 [[package]]
 name = "kosha-datagen"
