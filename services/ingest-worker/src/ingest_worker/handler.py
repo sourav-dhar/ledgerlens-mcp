@@ -11,6 +11,7 @@ from typing import Any
 import psycopg
 
 from ingest_worker.consumer import Consumer
+from ingest_worker.embedding import from_settings
 from ingest_worker.settings import CONNECT_TIMEOUT_S, WorkerSettings, clients
 
 
@@ -24,6 +25,7 @@ def _consumer() -> Consumer:
         sqs=sqs,
         queue_url=queue_url,
         connect=lambda: psycopg.connect(database_url, connect_timeout=CONNECT_TIMEOUT_S),
+        embed=from_settings(settings, database_url),
         backoff_base_s=settings.backoff_base_s,
     )
 

@@ -6,6 +6,7 @@ requires-python = ">=3.13,<3.14"
 dependencies = [
     "httpx>=0.28",
     "kosha-resilience",
+    "psycopg[binary]>=3.3.9",
     "pydantic>=2.12",
 ]
 

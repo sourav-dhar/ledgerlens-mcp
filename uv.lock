@@ -915,6 +915,7 @@ source = { editable = "packages/kosha-embeddings" }
 dependencies = [
     { name = "httpx" },
     { name = "kosha-resilience" },
+    { name = "psycopg", extra = ["binary"] },
     { name = "pydantic" },
 ]
 
@@ -922,6 +923,7 @@ dependencies = [
 requires-dist = [
     { name = "httpx", specifier = ">=0.28" },
     { name = "kosha-resilience", editable = "packages/kosha-resilience" },
+    { name = "psycopg", extras = ["binary"], specifier = ">=3.3.9" },
     { name = "pydantic", specifier = ">=2.12" },
 ]
 
@@ -949,6 +951,7 @@ source = { editable = "services/ingest-worker" }
 dependencies = [
     { name = "boto3" },
     { name = "kosha-domain" },
+    { name = "kosha-embeddings" },
     { name = "markdown-it-py" },
     { name = "pdfplumber" },
     { name = "psycopg", extra = ["binary"] },
@@ -963,6 +966,7 @@ dependencies = [
 requires-dist = [
     { name = "boto3", specifier = ">=1.44.19" },
     { name = "kosha-domain", editable = "packages/kosha-domain" },
+    { name = "kosha-embeddings", editable = "packages/kosha-embeddings" },
     { name = "markdown-it-py", specifier = ">=4" },
     { name = "pdfplumber", specifier = ">=0.11" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.3.9" },

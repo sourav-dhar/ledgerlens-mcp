@@ -11,6 +11,7 @@ a caller can fall back to full-text search and say why.
 import math
 import time
 from collections.abc import Awaitable, Callable, Sequence
+from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from email.utils import parsedate_to_datetime
@@ -18,6 +19,7 @@ from http import HTTPStatus
 from typing import Literal, Protocol
 
 import httpx
+import psycopg
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from kosha_resilience import (
@@ -123,6 +125,35 @@ class InMemorySpendLedger:
 
     async def add(self, day: date, tokens: int) -> None:
         self.days[day] = self.days.get(day, 0) + tokens
+
+
+@dataclass
+class PostgresSpendLedger:
+    """``ops.embedding_spend``, one row per UTC day, written as ``role`` (``kosha_app`` or
+    ``kosha_ingest``). ``add`` is a single upsert, so concurrent instances never lose spend."""
+
+    connect: Callable[[], AbstractAsyncContextManager[psycopg.AsyncConnection]]
+    role: str
+
+    async def spent(self, day: date) -> int:
+        async with self.connect() as conn, conn.transaction():
+            await conn.execute("SELECT set_config('role', %s, true)", [self.role])
+            cursor = await conn.execute(
+                "SELECT tokens FROM ops.embedding_spend WHERE day = %s", [day]
+            )
+            row = await cursor.fetchone()
+        return 0 if row is None else int(row[0])
+
+    async def add(self, day: date, tokens: int) -> None:
+        async with self.connect() as conn, conn.transaction():
+            await conn.execute("SELECT set_config('role', %s, true)", [self.role])
+            await conn.execute(
+                "INSERT INTO ops.embedding_spend (day, tokens, requests) VALUES (%s, %s, 1)"
+                " ON CONFLICT (day) DO UPDATE SET"
+                " tokens = ops.embedding_spend.tokens + EXCLUDED.tokens,"
+                " requests = ops.embedding_spend.requests + 1, updated_at = now()",
+                [day, tokens],
+            )
 
 
 @dataclass
