@@ -23,3 +23,23 @@ async def test_the_tool_contract_is_unchanged(snapshot: SnapshotAssertion) -> No
     }
 
     assert contract == snapshot(extension_class=JSONSnapshotExtension)
+
+
+async def test_the_resource_and_prompt_contract_is_unchanged(snapshot: SnapshotAssertion) -> None:
+    async with Client(gateway(FakeCoreApi(), access_token())) as client:
+        templates = await client.list_resource_templates()
+        prompts = await client.list_prompts()
+
+    exclude = {"meta"}
+    contract = {
+        "resource_templates": {
+            t.name: t.model_dump(mode="json", by_alias=True, exclude_none=True, exclude=exclude)
+            for t in sorted(templates, key=lambda t: t.name)
+        },
+        "prompts": {
+            p.name: p.model_dump(mode="json", by_alias=True, exclude_none=True, exclude=exclude)
+            for p in sorted(prompts, key=lambda p: p.name)
+        },
+    }
+
+    assert contract == snapshot(extension_class=JSONSnapshotExtension)
