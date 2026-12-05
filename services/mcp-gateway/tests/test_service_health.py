@@ -1,5 +1,6 @@
 """`get_service_health` reports what this instance knows about its dependencies (LLD §6)."""
 
+import asyncio
 import time
 from typing import Any
 
@@ -20,6 +21,7 @@ from mcp_gateway.ratelimit import (
     RateLimiter,
     StoreUnavailableError,
 )
+from mcp_gateway.server import create_server
 
 pytestmark = pytest.mark.anyio
 
@@ -107,3 +109,46 @@ async def test_no_shared_store_by_design_is_per_instance_and_not_a_fault() -> No
     mode, status = await _rate_limiter_seen_over_http(InMemoryStore())
 
     assert (mode, status) == ("per_instance", "ok")
+
+
+class Operator:
+    """The force-open flag an operator sets in the shared table, in memory."""
+
+    def __init__(self) -> None:
+        self.forced = False
+
+    async def __call__(self) -> bool:
+        return self.forced
+
+
+async def test_an_operator_forcing_core_api_open_shows_in_health_and_stops_calls() -> None:
+    operator = Operator()
+    core = FakeCoreApi()
+    settings = SETTINGS.model_copy(update={"breaker_override_ttl_s": 0.001})
+    server = create_server(
+        settings,
+        core_api_transport=core,
+        token_source=access_token,
+        breaker_override=operator,
+    )
+    async with Client(server) as client:
+        assert (await _health(client))["dependencies"][0]["breaker_state"] == "closed"
+
+        operator.forced = True
+        await asyncio.sleep(0.01)
+        health = await _health(client)  # no core-api traffic: the report itself refreshes it
+        assert (health["status"], health["dependencies"][0]["breaker_state"]) == (
+            "degraded",
+            "forced_open",
+        )
+
+        refused = await client.call_tool(
+            "get_customer_profile", {"customer_id": CUSTOMER_ID}, raise_on_error=False
+        )
+        assert refused.structured_content is not None
+        assert refused.structured_content["error"]["code"] == "dependency_unavailable"
+        assert core.requests == []
+
+        operator.forced = False
+        await asyncio.sleep(0.01)
+        assert (await _health(client))["dependencies"][0]["breaker_state"] == "closed"

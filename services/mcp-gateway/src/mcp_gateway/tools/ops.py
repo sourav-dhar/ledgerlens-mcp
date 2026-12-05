@@ -36,6 +36,8 @@ class ServiceHealth(BaseModel):
 async def get_service_health(ctx: Context) -> ServiceHealth:
     """Report gateway status, each dependency's breaker state and latency, and rate limiting."""
     report = health(ctx)
+    for dependency in report.dependencies.values():
+        await dependency.breaker.refresh()  # cached: the flag shows even with no traffic
     return ServiceHealth(
         status="degraded" if report.degraded() else "ok",
         service=SERVICE_NAME,

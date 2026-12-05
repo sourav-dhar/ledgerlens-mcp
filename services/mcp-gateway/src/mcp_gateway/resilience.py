@@ -29,6 +29,7 @@ def core_api_policies(
     *,
     clock: Callable[[], float] = time.time,
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+    override: Callable[[], Awaitable[bool]] | None = None,
 ) -> CoreApiPolicies:
     """The read and write policies for core-api, built from the settings."""
     breaker = CircuitBreaker(
@@ -38,6 +39,8 @@ def core_api_policies(
         open_for_s=settings.core_api_breaker_open_for_s,
         clock=clock,
         is_failure=counts_as_failure,
+        override=override,
+        override_ttl_s=settings.breaker_override_ttl_s,
     )
     return CoreApiPolicies(
         reads=Policy(
