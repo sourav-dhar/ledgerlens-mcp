@@ -13,6 +13,7 @@ from uuid import uuid4
 import httpx
 import pytest
 from chaos_header import CHAOS_KEY, HEADER, OPERATOR, chaos_header
+from fake_screening import FakeScreeningSim
 from gateway_harness import FakeCoreApi
 from gateway_http import call, serve
 from identity_provider import FakeIdentityProvider
@@ -253,3 +254,85 @@ async def test_a_response_lost_after_the_commit_is_replayed_to_the_retry_not_wri
     assert (dispute["dispute_id"], dispute["replayed"]) == (DISPUTE.dispute_id, True)
     assert core.deliveries == [key, key]  # delivered twice, under one key...
     assert list(core.committed) == [key]  # ...so committed once
+
+
+# --------------------------------------------------------------- the screening vendor
+
+
+async def _screen(http: Any, idp: FakeIdentityProvider, header: str | None) -> dict[str, Any]:
+    return await _tool(http, idp, header, "screen_entity", {"name": "Ravi Kumar"})
+
+
+async def _breakers(http: Any, idp: FakeIdentityProvider) -> dict[str, str]:
+    health = await _tool(http, idp, None, "get_service_health", {})
+    return {d["name"]: d["breaker_state"] for d in health["structuredContent"]["dependencies"]}
+
+
+async def test_an_error_aimed_at_the_vendor_defers_the_screening_and_never_reaches_it(
+    idp: FakeIdentityProvider, core: FakeCoreApi
+) -> None:
+    stage, vendor = Stage(), FakeScreeningSim()
+
+    async with serve(
+        idp, core_api=core, screening=vendor, chaos_effects=stage.effects, **ENABLED
+    ) as http:
+        result = await _screen(http, idp, chaos_header("error", target="screening-sim"))
+
+    assert not result["isError"]
+    assert result["structuredContent"]["status"] == "deferred"
+    assert result["structuredContent"]["reason"] == "vendor_unavailable"
+    assert result["structuredContent"]["retry_after_s"] == 1.0  # the injected 503's own hint
+    assert stage.attempts == 2  # the vendor's attempts, the retry among them
+    assert vendor.requests == []
+
+
+async def test_a_persistent_vendor_error_opens_the_vendors_breaker_and_only_that_one(
+    idp: FakeIdentityProvider, core: FakeCoreApi
+) -> None:
+    stage, vendor = Stage(), FakeScreeningSim()
+
+    async with serve(
+        idp,
+        core_api=core,
+        screening=vendor,
+        chaos_effects=stage.effects,
+        screening_breaker_window=2,
+        **ENABLED,
+    ) as http:
+        header = chaos_header("error", target="screening-sim")
+        struck = [await _screen(http, idp, header) for _ in range(2)]
+        plain = await _screen(http, idp, None)  # no header: only the breaker can defer it
+        breakers = await _breakers(http, idp)
+
+    assert [r["structuredContent"]["reason"] for r in struck] == ["vendor_unavailable"] * 2
+    assert not plain["isError"]
+    assert plain["structuredContent"]["reason"] == "circuit_open"
+    assert breakers == {"core-api": "closed", "screening-sim": "open"}
+    assert vendor.requests == []
+
+
+async def test_a_fault_aimed_at_core_api_does_not_strike_a_screening(
+    idp: FakeIdentityProvider, core: FakeCoreApi
+) -> None:
+    stage, vendor = Stage(), FakeScreeningSim()
+
+    async with serve(
+        idp, core_api=core, screening=vendor, chaos_effects=stage.effects, **ENABLED
+    ) as http:
+        result = await _screen(http, idp, chaos_header("error", target="core-api"))
+
+    assert result["structuredContent"]["status"] == "completed"
+    assert len(vendor.requests) == 1
+
+
+async def test_with_chaos_disabled_a_signed_header_aimed_at_the_vendor_is_ignored(
+    idp: FakeIdentityProvider, core: FakeCoreApi
+) -> None:
+    vendor = FakeScreeningSim()
+    off: dict[str, Any] = {**ENABLED, "chaos_enabled": False}
+
+    async with serve(idp, core_api=core, screening=vendor, **off) as http:
+        result = await _screen(http, idp, chaos_header("error", target="screening-sim"))
+
+    assert result["structuredContent"]["status"] == "completed"
+    assert len(vendor.requests) == 1
