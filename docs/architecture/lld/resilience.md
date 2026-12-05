@@ -187,7 +187,7 @@ update(
 
 ## 9. Chaos header
 
-Fault injection for demos and resilience tests. Disabled unless `CHAOS_ENABLED=true`, and only honoured for principals with the operator role.
+Fault injection for demos and resilience tests. It is off by default, and off means absent: unless `CHAOS_ENABLED=true` the gateway builds no chaos stage and its clients carry no chaos wrapper, so production has no code path that reads the header.
 
 ```
 X-Kosha-Chaos: v1;target=screening-sim;fault=latency;ms=2500;p=0.5;exp=1767225600;sig=<base64url>
@@ -195,14 +195,28 @@ X-Kosha-Chaos: v1;target=screening-sim;fault=latency;ms=2500;p=0.5;exp=176722560
 
 | Field | Meaning |
 |---|---|
-| `target` | `core-api`, `screening-sim`, `openai`, `postgres` |
-| `fault` | `latency`, `error` (returns 503), `timeout` (hang past attempt cap), `reset` (connection error) |
-| `ms` | Added latency for `latency` |
-| `p` | Probability per call, 0–1 |
-| `exp` | Unix expiry; max 15 minutes ahead |
-| `sig` | HMAC-SHA256 over the header without `sig`, key from Secrets Manager |
+| `target` | `core-api` or `screening-sim`. `openai` and `postgres` are dependencies of core-api, not of the gateway: a header aimed at them is ignored |
+| `fault` | `latency`, `error` (returns 503), `timeout` (hang past attempt cap), `reset` (connection error), `lost` (see below) |
+| `ms` | Added latency for `latency`, 0 to 60000; optional, default 0 |
+| `p` | Probability **per downstream attempt**, 0 to 1; optional, default 1 |
+| `exp` | Unix expiry; in the future and at most 15 minutes ahead |
+| `sig` | HMAC-SHA256 over the header without the final `;sig=...`, base64url without padding, keyed by `CHAOS_KEY` (Secrets Manager), compared in constant time |
 
-Invalid signature, expired header, or missing operator role: the header is ignored and an audit record notes the attempt. `screening-sim` additionally exposes its own knobs (`/admin/chaos`) for scenarios that must not depend on the gateway.
+**Who may use it.** There is no operator Role (plan §4 and ADR 0016 stay as they are). "Operator" means the verified OAuth `client_id` of the call is listed in `CHAOS_OPERATOR_CLIENTS` (comma-separated, empty by default), so arming a fault needs an operator-held client, the signing key and the switch, none of which a Staff Role grants.
+
+**What each fault does**, applied to one downstream attempt by a transport wrapper under that downstream's HTTP client, so the failure travels the same retry policy, breaker and error mapping a real one would:
+
+| Fault | The attempt |
+|---|---|
+| `latency` | waits `ms`, then goes through normally |
+| `error` | is answered `503` with `Retry-After: 1` and core-api's error body (`{"error": {"code": "unavailable", "message": "injected by chaos"}}`); the downstream is not asked |
+| `timeout` | hangs until the caller's attempt cap cancels it; the downstream is not asked |
+| `reset` | fails with a connection error before the request is sent |
+| `lost` | **is delivered and committed by the downstream, then its answer is discarded** and the caller sees a read timeout |
+
+`lost` makes the hardest write failure reproducible: a response lost after the commit. With it, the retry carries the original `Idempotency-Key`, core-api replays the stored response, and the caller sees one Dispute with `replayed: true`. None of the other faults can show this, because none lets the write commit; the P3 exit run could only argue it.
+
+**What is ignored.** A header is ignored, and the call proceeds exactly as without it, when chaos is disabled, no `CHAOS_KEY` is set, the caller is not an operator client, the signature does not verify, the version is not `v1`, its `exp` is already past or more than 15 minutes ahead, the target or fault is unknown, or a number does not parse. Each refusal is logged at `WARNING` with a reason code (`no_key`, `not_operator`, `malformed`, `bad_signature`, `unsupported_version`, `expired`, `too_far_ahead`, `unknown_target`, `unknown_fault`, `bad_number`) and the client and tool; never the key, the signature or the header. The attempt is not in the audit record, which has a fixed set of fields and no free-form place for it; that schema is core-api's and stays as it is. `screening-sim` additionally exposes its own knobs (`/admin/chaos`) for scenarios that must not depend on the gateway.
 
 ## 10. Self-healing
 

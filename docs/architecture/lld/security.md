@@ -45,7 +45,7 @@ flowchart LR
 | **S**poofing | Token issued for another resource used here | Audience must equal the gateway resource identifier (RFC 8707 resource indicator) |
 | **T**ampering | Altered pagination cursor to read another account | HMAC-signed cursors bound to subject and query hash |
 | **T**ampering | Audit rows edited after the fact | `UPDATE`/`DELETE` revoked; hash chain over rows (see §5) |
-| **T**ampering | Chaos header injected by a client | HMAC signature, expiry, operator role, disabled in production by default |
+| **T**ampering | Chaos header injected by a client | HMAC signature (constant-time compare), expiry of at most 15 minutes, caller's verified `client_id` on the `CHAOS_OPERATOR_CLIENTS` allow-list, and no chaos stage at all unless `CHAOS_ENABLED`; a refused header is ignored and logged with a reason code, never the key or signature |
 | **R**epudiation | "I never raised that dispute" | Audit row per call with `actor_sub`, `client_id`, args hash, outcome, trace ID |
 | **I**nformation disclosure | Analyst sees full PAN | Scope `kyc:pii` required; masking at gateway; PAN only decryptable by `core-api` role |
 | **I**nformation disclosure | Support agent retrieves restricted SOP | Postgres RLS ceiling per role |
