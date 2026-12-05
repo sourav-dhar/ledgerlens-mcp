@@ -61,6 +61,8 @@ class Settings(BaseSettings):
     """The DynamoDB table holding the buckets, shared by every instance. Unset, each instance
     limits by itself. The region, credentials and (locally) endpoint come from the standard
     ``AWS_*`` environment variables."""
+    max_in_flight: int = Field(default=64, ge=1)
+    """MCP requests one instance answers at once; the next is shed with `503` (load shedding)."""
     principal_per_minute: int = Field(default=60, ge=1)
     principal_burst: int = Field(default=20, ge=1)
     """Each verified principal's fair share: tokens refilled per minute, and held at most."""

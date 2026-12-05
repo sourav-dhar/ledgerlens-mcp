@@ -12,15 +12,14 @@ other request one token. The body is capped, because it is read before the call 
 
 import json
 import math
-import uuid
 from typing import Any, cast
 
 from mcp.server.auth.middleware.bearer_auth import AuthenticatedUser
-from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from mcp_gateway.auth.principal import subject_of
-from mcp_gateway.errors import ErrorBody, ErrorCode
+from mcp_gateway.errors import ErrorCode
+from mcp_gateway.http_errors import error_response
 from mcp_gateway.ratelimit import Decision, RateLimiter
 from mcp_gateway.ratelimit.weights import DEFAULT_WEIGHT, TOOL_WEIGHTS
 
@@ -49,24 +48,6 @@ def _weight_of_message(message: object) -> int:
     return TOOL_WEIGHTS.get(name, DEFAULT_WEIGHT) if isinstance(name, str) else DEFAULT_WEIGHT
 
 
-def _error(
-    status: int,
-    code: ErrorCode,
-    message: str,
-    *,
-    retry_after_s: float | None = None,
-    headers: dict[str, str] | None = None,
-) -> JSONResponse:
-    body = ErrorBody(
-        code=code, message=message, trace_id=uuid.uuid4().hex, retry_after_s=retry_after_s
-    )
-    return JSONResponse(
-        {"error": body.model_dump(mode="json", exclude_none=True)},
-        status_code=status,
-        headers=headers,
-    )
-
-
 class RateLimit:
     def __init__(self, app: ASGIApp, *, limiter: RateLimiter, mcp_path: str) -> None:
         self._app = app
@@ -86,7 +67,7 @@ class RateLimit:
         body = await _read_body(receive)
         if body is None:
             message = f"the request body is larger than {MAX_BODY_BYTES} bytes"
-            response = _error(413, ErrorCode.INVALID_ARGUMENT, message)
+            response = error_response(413, ErrorCode.INVALID_ARGUMENT, message)
             await response(scope, receive, send)
             return
         token = user.access_token
@@ -97,7 +78,7 @@ class RateLimit:
         if not decision.allowed:
             wait = max(1, math.ceil(decision.retry_after_s))
             message = f"rate limit exceeded; retry in {wait} s"
-            response = _error(
+            response = error_response(
                 429,
                 ErrorCode.RATE_LIMITED,
                 message,
