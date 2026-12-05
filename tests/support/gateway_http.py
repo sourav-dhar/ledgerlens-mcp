@@ -31,7 +31,7 @@ AUTH = {
 
 def settings_with_identity(**overrides: Any) -> Settings:
     return Settings.model_validate(
-        {"core_api_backoff_s": 0, "internal_signing_key": TEST_KEY, **AUTH, **overrides}
+        {"core_api_retry_base_s": 0, "internal_signing_key": TEST_KEY, **AUTH, **overrides}
     )
 
 

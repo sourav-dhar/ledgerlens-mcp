@@ -7,12 +7,11 @@ error, timeout, ``503``, ``504``) is retried; a write only ever with its origina
 idempotency key, so a response lost after core-api committed comes back as the stored
 replay rather than as a second write.
 
-Retry budgets, breakers and deadlines join in P4 (resilience LLD §3-§5).
+Each call goes through a resilience ``Policy`` (LLD §1): reads and writes have their own
+bulkhead, attempt cap and attempts, and share one breaker for core-api.
 """
 
-import asyncio
 import logging
-import random
 import time
 from collections.abc import Callable, Generator, Mapping, Sequence
 from dataclasses import dataclass
@@ -22,6 +21,7 @@ import httpx
 from pydantic import BaseModel, ValidationError
 
 from kosha_domain.signing import Principal, SignedRequest, sign
+from kosha_resilience import AttemptTimeout, BulkheadFull, CircuitOpen, Policy, Retry
 from mcp_gateway.errors import (
     ConflictError,
     DeadlineExceededError,
@@ -30,6 +30,7 @@ from mcp_gateway.errors import (
     InternalError,
     InvalidArgumentError,
     NotFoundError,
+    OverloadedError,
 )
 
 logger = logging.getLogger(__name__)
@@ -156,6 +157,35 @@ def _is_transient(exc: httpx.TransportError) -> bool:
     return isinstance(exc, httpx.TimeoutException | httpx.NetworkError | httpx.RemoteProtocolError)
 
 
+class _Failure(Exception):  # noqa: N818 (carries a mapped error through the policy)
+    """core-api failed in a way that counts against it: the policy sees this, callers never do.
+
+    ``retry`` says whether another attempt could help (a ``503``, a timeout) or not (a ``500``).
+    ``wait_s`` is a pause core-api asked for that the retry must honour (LLD §3 names ``429``
+    only: a ``503``'s ``Retry-After`` is a hint for the caller, and the retry stays jittered).
+    """
+
+    def __init__(self, error: GatewayError, *, retry: bool, wait_s: float | None = None) -> None:
+        super().__init__(error.message)
+        self.error = error
+        self.retry = retry
+        self.wait_s = wait_s
+
+
+def counts_as_failure(exc: Exception) -> bool:
+    """What the breaker counts: timeouts, connection errors and ``5xx``; never a ``4xx``."""
+    return isinstance(exc, _Failure | AttemptTimeout)
+
+
+def _classify(exc: Exception) -> Retry | None:
+    """What the retrier may repeat, and how long core-api asked it to wait."""
+    if isinstance(exc, _Failure) and exc.retry:
+        return Retry(after_s=exc.wait_s)
+    if isinstance(exc, AttemptTimeout):
+        return Retry()
+    return None
+
+
 def _parse[M: BaseModel](response: httpx.Response, model: type[M]) -> M:
     try:
         return model.model_validate_json(response.content)
@@ -172,17 +202,14 @@ class CoreApi:
         http: httpx.AsyncClient,
         *,
         signing_key: bytes,
-        attempts: int = 2,
-        backoff_s: float = 0.1,
+        reads: Policy,
+        writes: Policy,
         clock: Callable[[], float] = time.time,
     ) -> None:
-        if attempts < 1:
-            msg = "attempts must be at least 1"
-            raise ValueError(msg)
         self._http = http
         self._key = signing_key
-        self._attempts = attempts
-        self._backoff_s = backoff_s
+        self._reads = reads
+        self._writes = writes
         self._clock = clock
 
     async def get[M: BaseModel](
@@ -224,19 +251,34 @@ class CoreApi:
         headers: dict[str, str] | None = None,
     ) -> httpx.Response:
         auth = _SignedFor(self._key, principal, self._clock)
-        for attempt in range(1, self._attempts + 1):
-            final = attempt == self._attempts
+        policy = self._reads if method == "GET" else self._writes
+
+        async def attempt() -> httpx.Response:
             try:
                 response = await self._http.request(
                     method, path, params=params, content=content, headers=headers, auth=auth
                 )
             except httpx.TransportError as exc:
-                if final or not _is_transient(exc):
-                    raise _from_transport(exc) from exc
-            else:
-                if response.is_success:
-                    return response
-                if final or response.status_code not in _TRANSIENT_STATUSES:
-                    raise _from_response(response)
-            await asyncio.sleep(random.uniform(0, self._backoff_s))  # noqa: S311 (jitter)
-        raise AssertionError("unreachable: the final attempt returns or raises")  # pragma: no cover
+                raise _Failure(_from_transport(exc), retry=_is_transient(exc)) from exc
+            if response.is_success:
+                return response
+            error = _from_response(response)
+            if response.status_code in _TRANSIENT_STATUSES:
+                raise _Failure(error, retry=True)
+            if response.status_code >= HTTPStatus.INTERNAL_SERVER_ERROR:
+                raise _Failure(error, retry=False)
+            raise error  # the caller's mistake, or a key mismatch: not core-api's failure
+
+        try:
+            return await policy.execute(attempt, classify=_classify)
+        except _Failure as failure:
+            raise failure.error from failure
+        except AttemptTimeout as exc:
+            msg = "core-api did not answer in time"
+            raise DeadlineExceededError(msg) from exc
+        except CircuitOpen as exc:
+            msg = "core-api is unavailable; retry shortly"
+            raise DependencyUnavailableError(msg, dependency=CORE_API) from exc
+        except BulkheadFull as exc:
+            msg = "too many requests to core-api are in flight; retry shortly"
+            raise OverloadedError(msg, dependency=CORE_API) from exc
