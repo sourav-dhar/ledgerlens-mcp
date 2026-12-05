@@ -76,10 +76,19 @@ flowchart LR
 | 3 | Rate limit | `429` + `Retry-After` + `RateLimit-Policy` / `RateLimit` | Two token buckets, `(client_id, sub)` and `client_id`, charged the tool's weight; only a verified identity is charged, anonymous requests fall through to `401`; body capped at 1 MiB (`413`) because it is read to price the call ([resilience §6](resilience.md#6-rate-limiting-in-layers)) |
 | 4 | Authorize | tool error `forbidden` (`403` semantics) | Scope from `TOOL_SCOPES`; KB ceiling from role |
 | 5 | Chaos | ignored if invalid | Only honoured when `CHAOS_ENABLED` and principal has the operator role |
-| 6 | Deadline | — | Budget = `min(client hint, TOOL_BUDGET[tool])` |
+| 6 | Deadline | tool error `deadline_exceeded` | Budget = `min(client hint, TOOL_BUDGET[tool])`, held for the call in a context variable so no tool passes it along; core-api is sent `X-Request-Deadline` (the deadline less a 150 ms hop margin) and every attempt is bounded by it. A budget under 300 ms at the start refuses the call before anyone downstream is asked ([resilience §7](resilience.md#7-load-shedding)). The client hint is the `X-Client-Timeout-Ms` header, a plain positive integer; it can shorten a budget and never lengthen it, and anything else is ignored |
 | 7 | Tool | per taxonomy | Pydantic validation errors map to `invalid_argument` |
 | 8 | Mask | — | Pure function of (payload, principal) |
 | 9 | Audit | — | Wraps `Authorize` and sits inside `ErrorResults`, so denied and failed calls are recorded with the trace ID the caller was given. The write follows the tool and is bounded by `AUDIT_TIMEOUT_S` (1 s); a failure is logged, never raised. A refusal before a tool call exists (`401`, `429`, `413`) is not a tool call and not audited here |
+
+**Tool budgets** (stage 6; the most a call may take, retries included):
+
+| Budget | Tools | Why |
+|---|---|---|
+| 2 s | `get_service_health` | Answers from the gateway's own state |
+| 3 s | `screen_entity` | The vendor: two attempts of up to 1.5 s |
+| 5 s | `get_customer_profile`, `get_kyc_status`, `list_kyc_documents`, `list_accounts`, `get_account_summary`, `get_transaction`, `get_aml_alert`, `get_document`, `search_customers`, `search_transactions`, `get_spending_insights`, `list_aml_alerts` | One lookup, scan or aggregate; three attempts of up to 2 s rarely all run, and the deadline cuts them short |
+| 8 s | `search_knowledge_base`, `raise_dispute`, `flag_transaction_for_review` | Embeds the query with a paid downstream (resilience §2); writes get two attempts of up to 4 s |
 
 ## 3. Tool contract template
 
