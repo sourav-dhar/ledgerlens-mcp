@@ -42,7 +42,7 @@ Delivered in phases; each phase lands as one reviewed pull request with green CI
 | **P0** | Repository, uv workspace, CI/CD, hardened Docker image, design docs, ADRs | ✅ [v0.2.0](https://github.com/sourav-dhar/ledgerlens-mcp/releases/tag/v0.2.0) |
 | **P1** | Deterministic synthetic data generator, PostgreSQL schema and migrations | ✅ Domain, schema, generator, loader and `poe seed` merged; the full 5,000-Customer dataset loads in about 3 minutes (10.7M rows) and the ledger reconciles |
 | **P2** | Core Banking API: customers, accounts, ledger, KYC, AML, disputes | ✅ 16 routes behind signed internal requests, idempotent writes, PAN envelope encryption; failure matrix green (release pending with v0.3.0) |
-| **P3** | MCP gateway: tools, resources, prompts, OAuth, masking, audit | 🚧 Foundation merged: structured errors, signed core-api client with same-key write retries, one Role per principal (ADR 0016), declarative masking, signed cursors; customer, KYC, payments, AML-alert, knowledge and write tools live and proven on real data (PAN revealed only on request, audited; transaction search and the alert queue paged by signed cursors; the KB ceiling enforced by row-level security, results capped at 12 KB; every write idempotent and confirmed by the user in either MCP protocol era, ADR 0017; a PII guard test over every tool output; bearer tokens verified over HTTP with a `401` challenge and RFC 9728 metadata, ADR 0018; per-principal and per-client token buckets in DynamoDB, weighted by tool cost, `429` with `RateLimit` headers and fail-soft fallback, ADR 0015; every tool call audited with its arguments hashed, never failing the call; an instance at capacity sheds the next request with `503` before authenticating it; customer and knowledge-base resources and three investigation prompts, held to the same gates as the tools). The exit run against the compose stack next; `screen_entity` waits for P4 |
+| **P3** | MCP gateway: tools, resources, prompts, OAuth, masking, audit | ✅ 15 of 16 tools (`screen_entity` joins in P4), customer and knowledge-base resources, three investigation prompts, JWT verification with RFC 9728 discovery, per-principal and per-client rate limits shared in DynamoDB, load shedding, an audit record per call and role-aware masking. The exit run, every tool and Role, the limits and a LocalStack outage against the real containers, runs in CI |
 | P4 | Resilience toolkit, chaos mode, screening vendor simulator | |
 | P5 | SOP corpus, SQS ingestion pipeline, hybrid retrieval, RAG evals | |
 | P6 | AWS CDK, OIDC deploys, CodeDeploy canaries, end-to-end and load tests | |
@@ -58,18 +58,13 @@ git clone https://github.com/sourav-dhar/ledgerlens-mcp && cd ledgerlens-mcp
 uv sync --all-packages          # Python 3.13 and every workspace package
 uv run poe check                # lint, strict type check, tests
 uv run poe test-integration     # migrations and constraints against a real Postgres (Docker)
-uv run poe up                   # gateway :8700 · core API :8701 · screening sim :8702
+uv run poe up-e2e               # the stack: gateway :8700 · core API :8701 · screening sim :8702 · DynamoDB :4566
 uv run poe migrate              # bring the local database to the latest schema
 uv run poe seed                 # migrate, load the synthetic dataset, prove the ledger reconciles
+uv run poe test-e2e             # every tool, Role, limit and failure mode against the running containers
 ```
 
-Call a tool over MCP Streamable HTTP:
-
-```bash
-curl -s localhost:8700/mcp \
-  -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
-  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_service_health","arguments":{}}}'
-```
+The gateway refuses every call without a verified identity, so a bare `curl` is answered `401`. `poe up` starts the stack with no identity provider (every tool call is then `unauthenticated`); `poe up-e2e` adds one the end-to-end tests sign tokens for. Real sign-in through Cognito arrives with the deployment in P6.
 
 ## Repository layout
 

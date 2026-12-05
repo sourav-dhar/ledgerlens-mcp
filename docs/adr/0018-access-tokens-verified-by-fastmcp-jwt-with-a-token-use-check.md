@@ -15,5 +15,6 @@ Cognito access tokens carry `client_id` and no `aud` unless resource binding is 
 ## Consequences
 
 - A request without a valid access token is answered `401` with `WWW-Authenticate: Bearer resource_metadata="…"` before any tool or rate limit runs; probes stay open.
+- **A local-only exception to https.** `JWT_ALLOW_INSECURE_JWKS` accepts a plain-http JWKS URI so the compose end-to-end stack can serve its signing keys from the test process. It defaults to off, the gateway logs a warning at start-up when it is on, and a deployment never sets it (keys fetched over http can be swapped by anyone on the path). Without it the container refuses to start with an http JWKS, which the first end-to-end attempt showed.
 - An unreachable issuer reads as `401 invalid_token`, which can make a client discard good tokens. The window is narrow, because the JWKS is cached for an hour and only a cold start or an unknown `kid` needs a fetch; a distinct `503` is deferred.
 - `tests/test_authentication.py` mints tokens with `FakeIdentityProvider` (`tests/support`) and runs them over the deployed transport: expired, wrong audience, wrong issuer, ID token, `alg: none`, HS256 confusion, unknown and unpublished `kid`, refetch counts, and scopes capped by Role. The CI image smoke test checks the challenge and the metadata on the built image.
