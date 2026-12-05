@@ -7,6 +7,7 @@ from fastapi import FastAPI
 
 from core_api import __version__
 from core_api.db import Database
+from core_api.deadline import DeadlineMiddleware
 from core_api.errors import install_error_handlers
 from core_api.health import router as health_router
 from core_api.routers.accounts import router as accounts_router
@@ -47,6 +48,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         None if passphrase is None else PanVault(LocalKeyring(passphrase.get_secret_value()))
     )
     install_error_handlers(app)
+    app.add_middleware(DeadlineMiddleware)
     app.include_router(health_router)
     app.include_router(customers_router)
     app.include_router(kyc_router)

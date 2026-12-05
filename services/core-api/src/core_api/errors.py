@@ -82,7 +82,8 @@ def from_database_error(exc: Exception) -> ApiError | None:
             return None
 
 
-def _respond(error: ApiError) -> JSONResponse:
+def respond(error: ApiError) -> JSONResponse:
+    """The shared error body, for handlers and for middleware that answers before routing."""
     return JSONResponse(
         status_code=error.status_code,
         content={"error": {"code": error.code, "message": error.message}},
@@ -93,14 +94,14 @@ def _respond(error: ApiError) -> JSONResponse:
 async def _api_error(_: Request, exc: Exception) -> JSONResponse:
     if not isinstance(exc, ApiError):  # registered for ApiError only
         raise exc
-    return _respond(exc)
+    return respond(exc)
 
 
 async def _database_error(_: Request, exc: Exception) -> JSONResponse:
     mapped = from_database_error(exc)
     if mapped is None:
         raise exc
-    return _respond(mapped)
+    return respond(mapped)
 
 
 def install_error_handlers(app: FastAPI) -> None:
