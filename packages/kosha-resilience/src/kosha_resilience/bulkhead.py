@@ -14,6 +14,10 @@ class Bulkhead:
         self._in_flight = 0
 
     @property
+    def limit(self) -> int:
+        return self._limit
+
+    @property
     def in_flight(self) -> int:
         return self._in_flight
 
