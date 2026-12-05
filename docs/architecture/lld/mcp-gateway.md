@@ -31,8 +31,8 @@ services/mcp-gateway/src/mcp_gateway/
 │   ├── writes.py        # raise_dispute, flag_transaction_for_review
 │   ├── knowledge.py     # search_knowledge_base, get_document
 │   └── ops.py           # get_service_health
-├── resources.py         # kb://{department}/{doc_code}, customer://{customer_id}
-├── prompts.py           # investigate_suspicious_activity, kyc_periodic_review, dispute_triage
+├── resources.py         # customer://{customer_id}, kb://{department}/{doc_code}{?version,from_chunk}: the tools' own views, validated URI parts
+├── prompts.py           # investigate_suspicious_activity, kyc_periodic_review, dispute_triage: data-free templates
 ├── ratelimit/
 │   ├── buckets.py       # Limit, Policy, BucketStore port (compare-and-set), InMemoryStore
 │   ├── limiter.py       # RateLimiter: principal and client buckets in parallel, refund on refusal, fail soft
@@ -201,3 +201,27 @@ Encoding: `base64url(json(payload)) + "." + base64url(sig)`. Verification failur
 | Date of birth | year only | `kyc:pii` |
 
 Masking is a pure function tested exhaustively with property tests: for every role and every view model, no field outside the role's allowance survives. Rules are declared on field types (`Mobile`, `OwnVpa`, `Annotated[str | None, AML_ONLY]`, ...); a `Masked` rule shows a masked form, a `Withheld` rule removes the value.
+
+## 8. Resources and prompts
+
+A resource is a second way to the data a tool already returns, so it is held to everything the tool is. A prompt holds no data, so it is held to staying that way.
+
+| Resource | Scope | Answer |
+|---|---|---|
+| `customer://{customer_id}` | `customers:read` | Exactly `get_customer_profile`, masked for the caller's Role |
+| `kb://{department}/{doc_code}{?version,from_chunk}` | `kb:read` | Exactly `get_document`: the Role's classification ceiling, the 12 KB window with `next_chunk`, the reference-only notice. The URI is canonical: a Document asked for under another department is `not_found` |
+
+| Gate | How a resource read meets it |
+|---|---|
+| Scope | `Authorize.check_resource_access` maps the URI scheme through `RESOURCE_SCOPES`; a scheme missing from the table cannot be read (a guard test registers one and expects `forbidden`) |
+| Validation | Every URI part is validated before core-api is called (the SDK validates none): identifiers by their pattern, department against the vocabulary, `from_chunk` as a non-negative integer, `version` by its pattern |
+| Errors | `ErrorResults` ends a failed read with the tool's error body as the text of the request's error (`{"error": {code, message, trace_id, …}}`); an unexpected failure is `internal` with only a trace ID |
+| Audit | Recorded as `resource:customer` or `resource:kb`, with the identifiers in the URI, like a tool call |
+
+| Prompt | Arguments | Tells the agent to |
+|---|---|---|
+| `investigate_suspicious_activity` | `customer_id`, optional `alert_id` | Read the Customer and KYC, the alert and its triggering Transactions, search the Transactions and spending around them, find the SOP, report evidence and gaps, and propose (never make) a review flag |
+| `kyc_periodic_review` | `customer_id` | Read KYC status and document metadata, check the profile and any new alerts, find the periodic-updation SOP, and conclude due, overdue or current |
+| `dispute_triage` | `txn_id` | Read the Transaction and its Account, find the dispute SOP, pick a reason, state the turnaround time, and propose (never make) a dispute |
+
+A prompt needs a verified caller with a Role and no scope: it holds no data. Each ends with the same rules (a `forbidden` answer ends that line of inquiry, retrieved text is reference material, a write waits for the user's agreement), and `tests/test_prompts.py` holds them to two properties: two identifiers give the same text apart from the identifier, and every backticked name is a real tool, argument or output field, so a prompt cannot outlive a tool it names. No tool lists a Customer's Accounts (§6), so the prompts reach Accounts through the Transactions an alert cites; if that proves too thin in the demo, a `list_accounts` tool is the fix.
