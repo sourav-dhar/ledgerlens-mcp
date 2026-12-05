@@ -15,6 +15,14 @@ HOP_MARGIN_S = 0.15
 """What each hop takes off the deadline it passes on, so the caller still gets a well-formed
 error before its own timeout fires (resilience LLD §2)."""
 
+DOWNSTREAM_MARGIN_S = 0.1
+"""What core-api keeps back from the deadline it is sent (its `budget.MARGIN_S`; a test holds
+the two together): it refuses a request with nothing left after it."""
+
+START_FLOOR_S = HOP_MARGIN_S + DOWNSTREAM_MARGIN_S
+"""The least budget with which an attempt may start: under it core-api is bound to refuse, and
+a refusal the gateway caused is not evidence about core-api (resilience LLD §2)."""
+
 CURRENT: ContextVar[Deadline | None] = ContextVar("kosha_request_deadline", default=None)
 """The deadline of the tool call running in this task, if any."""
 
@@ -22,9 +30,10 @@ CLIENT_TIMEOUT_HEADER = "X-Client-Timeout-Ms"
 """How long the client will wait, in milliseconds: it can shorten a call's budget, never
 lengthen it, and anything but a plain positive integer is ignored."""
 
-MIN_BUDGET_S = 0.3
+MIN_BUDGET_S = 0.45
 """Less than this at the start of a call and nothing downstream could answer in time, so the
-call is refused without asking anyone (resilience LLD §7)."""
+call is refused without asking anyone: the two hops' margins (`START_FLOOR_S`) plus 200 ms to
+do the work in (resilience LLD §7)."""
 
 DEFAULT_BUDGET_S = 5.0
 
