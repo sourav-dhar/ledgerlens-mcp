@@ -6,7 +6,7 @@ full-text search and report the reason (resilience LLD §8).
 
 import json
 from dataclasses import dataclass, field
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 import httpx
@@ -19,6 +19,7 @@ from kosha_embeddings import (
     InMemorySpendLedger,
     RequestLimiter,
     embedder_policy,
+    retry_after_s,
 )
 from kosha_resilience import Deadline
 
@@ -217,3 +218,122 @@ async def test_a_budget_too_short_to_call_is_refused_as_a_deadline(
 
     assert refused.value.reason == "deadline"
     assert openai.requests == []
+
+
+async def test_an_open_breaker_is_answered_before_the_quota_or_the_cap(
+    openai: FakeOpenAI, clock: Clock, slept: Slept
+) -> None:
+    limiter = RequestLimiter(requests_per_minute=12, tokens_per_minute=1_000_000)
+    ledger = InMemorySpendLedger()
+    embedder = _embedder(openai, clock, slept, limiter=limiter, spend=DailySpendCap(ledger, 10**9))
+    openai.failures.extend(httpx.Response(500) for _ in range(20))
+    for _ in range(10):
+        with pytest.raises(EmbeddingsUnavailable):
+            await embedder.embed(["query"])
+    spent = dict(ledger.days)
+
+    with pytest.raises(EmbeddingsUnavailable, match="circuit_open"):
+        await embedder.embed(["query"])
+
+    assert ledger.days == spent
+    assert limiter.take(1)  # the refused call gave its token back
+
+
+async def test_a_query_policy_does_not_wait_out_a_retry_after(
+    openai: FakeOpenAI, clock: Clock, slept: Slept
+) -> None:
+    embedder = _embedder(openai, clock, slept)
+    embedder.policy = embedder_policy(attempts=1, attempt_cap_s=0.8, sleep=slept)
+    openai.failures.append(httpx.Response(429, headers={"Retry-After": "4"}))
+
+    with pytest.raises(EmbeddingsUnavailable, match="failed"):
+        await embedder.embed(["query"])
+
+    assert slept.waits == []
+    assert len(openai.requests) == 1
+
+
+@pytest.mark.parametrize(
+    ("answer", "reason"),
+    [
+        pytest.param(
+            {"data": [{"index": 0, "embedding": [1.0] * 4}] * 2, "usage": {"total_tokens": 1}},
+            "duplicate",
+            id="the same index twice",
+        ),
+        pytest.param(
+            '{"data": [{"index": 0, "embedding": [NaN, 0, 0, 0]}], "usage": {"total_tokens": 1}}',
+            "finite|OpenAI",
+            id="a value that is not a number",
+        ),
+        pytest.param(
+            {"data": [{"index": 0, "embedding": [1.0] * 4}], "usage": {"total_tokens": -5}},
+            "OpenAI",
+            id="negative usage",
+        ),
+    ],
+)
+async def test_an_answer_that_does_not_fit_the_request_is_refused(
+    openai: FakeOpenAI, clock: Clock, slept: Slept, answer: dict[str, Any] | str, reason: str
+) -> None:
+    raw = answer if isinstance(answer, str) else json.dumps(answer)
+    openai.failures.append(httpx.Response(200, content=raw.encode()))
+    texts = ["one", "two"] if "duplicate" in reason else ["one"]
+
+    with pytest.raises(EmbeddingsUnavailable, match=reason):
+        await _embedder(openai, clock, slept).embed(texts)
+
+
+async def test_a_refusal_of_our_request_is_named_and_does_not_open_the_breaker(
+    openai: FakeOpenAI, clock: Clock, slept: Slept
+) -> None:
+    embedder = _embedder(openai, clock, slept)
+    openai.failures.extend(httpx.Response(401) for _ in range(12))
+    for _ in range(11):
+        with pytest.raises(EmbeddingsUnavailable, match="401"):
+            await embedder.embed(["query"])
+
+    with pytest.raises(EmbeddingsUnavailable, match="401"):  # still asked: not a health signal
+        await embedder.embed(["query"])
+
+
+async def test_a_spend_ledger_that_cannot_be_read_degrades_instead_of_failing(
+    openai: FakeOpenAI, clock: Clock, slept: Slept
+) -> None:
+    class Broken(InMemorySpendLedger):
+        async def spent(self, day: date) -> int:
+            del day
+            raise ConnectionError("ledger unreachable")
+
+    spend = DailySpendCap(Broken(), tokens_per_day=10**9)
+
+    with pytest.raises(EmbeddingsUnavailable, match="spend_cap"):
+        await _embedder(openai, clock, slept, spend=spend).embed(["query"])
+    assert openai.requests == []
+
+
+async def test_spend_that_cannot_be_recorded_does_not_lose_the_vectors(
+    openai: FakeOpenAI, clock: Clock, slept: Slept
+) -> None:
+    class WriteOnlyBroken(InMemorySpendLedger):
+        async def add(self, day: date, tokens: int) -> None:
+            del day, tokens
+            raise ConnectionError("ledger unreachable")
+
+    spend = DailySpendCap(WriteOnlyBroken(), tokens_per_day=10**9)
+
+    vectors = await _embedder(openai, clock, slept, spend=spend).embed(["query"])
+
+    assert len(vectors) == 1
+
+
+def test_a_retry_after_date_is_capped_like_a_number() -> None:
+    far = (datetime.now(UTC) + timedelta(hours=2)).strftime("%a, %d %b %Y %H:%M:%S GMT")
+
+    assert retry_after_s(httpx.Response(429, headers={"Retry-After": far})) == 30.0
+
+
+def test_the_api_key_never_appears_in_a_repr(
+    openai: FakeOpenAI, clock: Clock, slept: Slept
+) -> None:
+    assert "sk-test-not-a-key" not in repr(_embedder(openai, clock, slept))

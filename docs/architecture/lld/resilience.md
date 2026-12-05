@@ -25,7 +25,7 @@ Per-dependency defaults (all overridable in settings):
 | `core-api` (reads) | 2.0 s | 3 | 32 | 20 calls / 50% | 15 s |
 | `core-api` (writes) | 4.0 s | 2, same `Idempotency-Key` (a retry after a lost response replays the stored one) | 16 | 20 calls / 50% | 15 s |
 | `screening-sim` | 1.5 s | 2, on connect errors, timeouts, `502`, `503`, `504` only (never after a connection broke mid-request: the vendor may already have screened); a `429` is a deferral, not a retry | 8 | 10 calls / 50% | 30 s |
-| OpenAI embeddings (query, core-api) | 2.0 s | 2 | 8 | 10 calls / 50% | 30 s |
+| OpenAI embeddings (query, core-api) | 0.8 s, and never past the request's deadline less 1 s kept for the search | 1 (a 429's `Retry-After` is not waited out: the search degrades instead) | 8 | 10 calls / 50% | 30 s |
 | OpenAI embeddings (chunks, ingest worker) | 10 s | 2 | 4 | 10 calls / 50% | 30 s |
 | PostgreSQL | statement timeout 3 s, pool wait 0.5 s | 1 | pool max 2 | n/a | n/a |
 
@@ -123,7 +123,7 @@ Each layer stops a different kind of excess, so no single one has to be perfect 
 | 3 | Fair share per principal | Gateway, **after** JWT validation | `(client_id, sub)` | 60 tokens/min, burst 20 | `429` + `Retry-After` | P3 |
 | 4 | Ceiling per client | Gateway, same request | `client_id` | 300 tokens/min, burst 100 | `429` + `Retry-After` | P3 |
 | 5 | Cost weights | Gateway | Tool | Tokens per call, below | Fewer calls per minute for costly tools | P3 |
-| 6 | Outbound quotas | Client side, per downstream | Dependency | OpenAI: the account's RPM/TPM and a daily spend cap; `screening-sim`: 5 screenings per second per instance, burst 5 (an in-memory token bucket, one token per screening, retries not charged, returned only if no attempt reached the vendor: a screening the vendor was asked keeps its token, so a short caller budget cannot lift the quota; an open breaker is answered before the bucket is asked) | Degrade (`full_text`, `deferred` with `reason: rate_limited` and the wait for a token); never queue | `screening-sim` ✅ (P4); OpenAI ✅ (P5: `kosha-embeddings`, a per-instance limiter on the account's RPM and TPM and a daily token cap shared in `ops.embedding_spend`) |
+| 6 | Outbound quotas | Client side, per downstream | Dependency | OpenAI: the account's RPM/TPM and a daily spend cap; `screening-sim`: 5 screenings per second per instance, burst 5 (an in-memory token bucket, one token per screening, retries not charged, returned only if no attempt reached the vendor: a screening the vendor was asked keeps its token, so a short caller budget cannot lift the quota; an open breaker is answered before the bucket is asked) | Degrade (`full_text`, `deferred` with `reason: rate_limited` and the wait for a token); never queue | `screening-sim` ✅ (P4); OpenAI ✅ (P5: `kosha-embeddings`; each instance's limiter holds the account's whole RPM and TPM, so it stops one runaway instance, while across instances OpenAI's own 429 is the guard; the daily token cap is shared in `ops.embedding_spend`, raised only through a `SECURITY DEFINER` function; an open breaker is answered before the cap or the limiter is asked, and a call that reached no attempt gives its token back) |
 | 7 | Concurrency ceilings | Lambda reserved concurrency; SQS event-source maximum concurrency | Function | Gateway 20; `core-api` 10; each worker 2 | Throttled invocations; SQS keeps the backlog | P6 |
 | 8 | Connection budget | `core-api` pool, `statement_timeout` | Instance | 2 connections; 3 s per statement | `503` / `504` (built in P2) | ✅ |
 

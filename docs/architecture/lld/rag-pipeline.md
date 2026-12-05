@@ -20,6 +20,8 @@ flowchart LR
 
 *Notice: the queue absorbs bursts and OpenAI rate limits; a document that keeps failing lands in the DLQ instead of blocking the others.*
 
+**When embeddings are unavailable** (OpenAI failing, the quota or the daily cap spent, the invocation's time running out), the worker stores the document without vectors, so it is searchable by words at once, and returns the message without recording its event: the next delivery embeds it and rewrites it with vectors. It returns at once if time ran out, at 00:00 UTC if the daily cap is spent, and after the usual backoff otherwise. The embedding is given the invocation's remaining time less the write's reserve. One document may become at most 1,000,000 characters of text (about 250,000 tokens, a twentieth of the daily cap), so no single file can spend it; more is refused as unreadable.
+
 **Built (P5 slices 1 to 3):** the corpus; parse, chunk, embed and upsert; the queue path above, emulated in LocalStack (`poe corpus-upload` puts `corpus/` in the bucket, its notifications feed `kosha-ingest`, and the `ingest-worker` container consumes it with the same `Consumer.handle` the Lambda handler calls); and hybrid search (§2). `poe corpus-load` ingests and embeds `corpus/` directly and is what `poe seed` and CI use. Locally and in PR CI, embeddings come from `embeddings-sim`, which replays vectors recorded once from OpenAI ([ADR 0021](../../adr/0021-ci-embeddings-replay-vectors-recorded-from-openai.md)); the client is `kosha-embeddings` (resilience §1 and §6 layer 6).
 
 | Step | Detail |
@@ -93,10 +95,10 @@ LIMIT $4;
 
 | Detail | Choice |
 |---|---|
-| Vector distance | Cosine (`<=>`), HNSW with `SET LOCAL hnsw.ef_search = 80` |
+| Vector distance | Cosine (`<=>`), HNSW with `SET LOCAL hnsw.ef_search = 80`. The query vector is a parameter in the candidates' `ORDER BY`, so the index serves it (checked with `EXPLAIN`); the 50 candidates are then ranked by exact distance, ties by chunk |
 | Filtered HNSW | `SET LOCAL hnsw.iterative_scan = relaxed_order` so department filters do not starve results (pgvector ≥ 0.8) |
 | Superseded versions | Excluded by `d.status = 'effective'`; `get_document` can still fetch a specific version |
-| Degraded mode | When the query cannot be embedded (breaker open, quota or daily cap spent, budget too short, OpenAI failing), the full-text half runs alone and the response carries `degraded: true, degraded_reason: "embeddings_unavailable"` |
+| Degraded mode | When the query cannot be embedded (breaker open, quota or daily cap spent, a budget too short to leave the search its second, OpenAI slow, throttling or failing), the full-text half runs alone and the response carries `degraded: true, degraded_reason: "embeddings_unavailable"`; the query embedding gets one attempt of 0.8 s at most, so this answer comes well inside the gateway's attempt cap |
 | Result shape | `doc_code`, `title`, `version`, `effective_date`, `section_path`, `content`, `score`, `citation` (`kb://compliance/CMP-SOP-004#4.2`) |
 | RLS | Every row in every CTE passes the `kb.chunks` policy, so the ceiling cannot be bypassed by a query bug |
 | As built (P5) | `GET /v1/kb/search` embeds the query and runs the query above (`retrieval: "hybrid"`); a test pins the fusion with literal scores (2/61, 1/62 + 1/63, 1/62). A chunk without a vector is never a vector hit. Without an embedder configured it answers full text, not degraded |

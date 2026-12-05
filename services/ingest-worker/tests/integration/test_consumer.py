@@ -20,6 +20,7 @@ from localstack_container import MAX_RECEIVES, IngestQueue
 from ingest_worker.consumer import Consumer, lambda_event, poll, redrive
 from ingest_worker.handler import _consumer, handler  # pyright: ignore[reportPrivateUsage]
 from ingest_worker.prepare import PreparedDocument
+from kosha_embeddings import EmbeddingsUnavailable, Reason
 
 if TYPE_CHECKING:
     from mypy_boto3_s3.client import S3Client
@@ -355,7 +356,7 @@ def _fixed_vectors(prepared: PreparedDocument) -> list[list[float]]:
 async def test_each_chunk_is_embedded_on_its_way_in(
     pipeline: Pipeline, api_database_url: str
 ) -> None:
-    pipeline.consumer.embed = _fixed_vectors
+    pipeline.consumer.embed = lambda prepared, _deadline_s: _fixed_vectors(prepared)
     pipeline.upload("compliance/CMP-SOP-985@1.0.md", corpus_file("CMP-SOP-985", "abiu"))
 
     result = pipeline.consumer.handle(pipeline.receive())
@@ -368,3 +369,54 @@ async def test_each_chunk_is_embedded_on_its_way_in(
         ).fetchone()
     assert counted is not None
     assert counted[0] == counted[1] > 0
+
+
+def _refusing(reason: Reason) -> Callable[[PreparedDocument, float | None], list[list[float]]]:
+    def embed(prepared: PreparedDocument, deadline_s: float | None) -> list[list[float]]:
+        del prepared, deadline_s
+        raise EmbeddingsUnavailable(reason)
+
+    return embed
+
+
+async def test_without_embeddings_a_document_is_searchable_by_words_and_retried_for_vectors(
+    api: AsyncClient, pipeline: Pipeline
+) -> None:
+    pipeline.consumer.embed = _refusing("failed")
+    pipeline.upload("compliance/CMP-SOP-984@1.0.md", corpus_file("CMP-SOP-984", "kiwano"))
+
+    result = pipeline.consumer.handle(pipeline.receive())
+
+    assert len(result["batchItemFailures"]) == 1  # back on the queue, to be embedded later
+    assert await _search(api, "kiwano") == ["CMP-SOP-984"]  # but searchable by words now
+    pipeline.consumer.embed = lambda prepared, _deadline_s: _fixed_vectors(prepared)
+    retried = pipeline.consumer.handle(pipeline.receive(wait_s=3))
+    assert retried == {"batchItemFailures": []}
+
+
+async def test_a_spent_daily_cap_holds_the_message_until_the_next_utc_day(
+    pipeline: Pipeline,
+) -> None:
+    pipeline.consumer.embed = _refusing("spend_cap")
+    pipeline.upload("compliance/CMP-SOP-983@1.0.md", corpus_file("CMP-SOP-983", "mamoncillo"))
+
+    pipeline.consumer.handle(pipeline.receive())
+
+    assert pipeline.receive(wait_s=3)["Records"] == []  # a backoff would be 1 s here
+
+
+async def test_the_embedding_is_given_what_the_invocation_has_left(pipeline: Pipeline) -> None:
+    given: list[float | None] = []
+
+    def embed(prepared: PreparedDocument, deadline_s: float | None) -> list[list[float]]:
+        given.append(deadline_s)
+        return _fixed_vectors(prepared)
+
+    pipeline.consumer.embed = embed
+    pipeline.upload("compliance/CMP-SOP-982@1.0.md", corpus_file("CMP-SOP-982", "langsat"))
+
+    pipeline.consumer.handle(pipeline.receive(), remaining_ms=lambda: 40_000)
+
+    [deadline_s] = given
+    assert deadline_s is not None
+    assert deadline_s <= 35.0

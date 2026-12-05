@@ -5,6 +5,7 @@ The documents here are in the marketing department, which no other test writes, 
 vectors point along an axis no other test uses, so the ranks below are this test's own.
 """
 
+import time
 from collections.abc import AsyncGenerator, Iterator, Sequence
 from contextlib import asynccontextmanager
 from typing import Any
@@ -33,16 +34,17 @@ def _vector(**weights: float) -> str:
 
 
 class FixedQuery:
-    """A query embedder that answers with one vector, or refuses."""
+    """A query embedder that answers with one vector, or refuses, and notes its deadline."""
 
-    def __init__(self, refusal: EmbeddingsUnavailable | None = None) -> None:
+    def __init__(self, refusal: Exception | None = None) -> None:
         self.refusal = refusal
         self.asked: list[str] = []
+        self.deadlines: list[Deadline | None] = []
 
     async def embed(
         self, texts: Sequence[str], *, deadline: Deadline | None = None
     ) -> list[list[float]]:
-        del deadline
+        self.deadlines.append(deadline)
         self.asked += texts
         if self.refusal is not None:
             raise self.refusal
@@ -137,3 +139,49 @@ async def test_with_no_embedder_configured_search_is_full_text_and_not_degraded(
 
     assert (body["retrieval"], body["degraded"]) == ("full_text", False)
     assert marketing["vector"] not in [r["doc_code"] for r in body["results"]]
+
+
+async def _search_by(client: AsyncClient, q: str, deadline_ms: int) -> dict[str, Any]:
+    response = await client.get(
+        "/v1/kb/search",
+        params={"q": q, "department": "marketing"},
+        headers={"X-Request-Deadline": str(deadline_ms)},
+    )
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+async def test_the_query_is_embedded_within_the_request_s_budget_less_the_search_s_share(
+    api_settings: Settings, marketing: dict[str, str]
+) -> None:
+    del marketing
+    embedder = FixedQuery()
+    ends_ms = round(time.time() * 1000) + 3_000
+    async with _client(api_settings, embedder) as client:
+        await _search_by(client, "rambutan", ends_ms)
+
+    [deadline] = embedder.deadlines
+    assert deadline is not None
+    assert deadline.at <= ends_ms / 1000 - api_settings.embedding_search_reserve_s + 0.001
+
+
+async def test_a_budget_too_short_for_both_searches_by_words_without_asking(
+    api_settings: Settings, marketing: dict[str, str]
+) -> None:
+    embedder = FixedQuery()
+    async with _client(api_settings, embedder) as client:
+        body = await _search_by(client, "rambutan", round(time.time() * 1000) + 600)
+
+    assert embedder.asked == []
+    assert (body["retrieval"], body["degraded"]) == ("full_text", True)
+    assert [r["doc_code"] for r in body["results"]] == [marketing["both"], marketing["text"]]
+
+
+async def test_an_embedder_that_breaks_unexpectedly_still_degrades(
+    api_settings: Settings, marketing: dict[str, str]
+) -> None:
+    del marketing
+    async with _client(api_settings, FixedQuery(RuntimeError("bug"))) as client:
+        body = await _search(client, "rambutan")
+
+    assert (body["retrieval"], body["degraded"]) == ("full_text", True)

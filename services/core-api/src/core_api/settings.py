@@ -2,7 +2,7 @@
 
 from typing import Literal
 
-from pydantic import Field, SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from kosha_domain.signing import MIN_KEY_BYTES
@@ -45,6 +45,12 @@ class Settings(BaseSettings):
     embedding_requests_per_minute: int = Field(default=500, ge=1)
     embedding_tokens_per_minute: int = Field(default=1_000_000, ge=1)
     """The account's limits, rationed per instance (resilience LLD §6 layer 6)."""
+    embedding_attempt_cap_s: float = Field(default=0.8, gt=0)
+    """One attempt, this long at most, with no waiting out a ``Retry-After``: a query that
+    cannot be embedded promptly is searched by words instead (resilience LLD §1, §6)."""
+    embedding_search_reserve_s: float = Field(default=1.0, ge=0)
+    """Time kept back from the request's budget for the search itself: the embedding gets
+    what is left, and none if that is too little."""
     rrf_k: int = Field(default=60, ge=1)
     """Reciprocal rank fusion's constant: each list contributes ``1 / (k + rank)``."""
 
@@ -57,6 +63,13 @@ class Settings(BaseSettings):
     During a rotation it holds the new key and the previous one. Without it, every data
     route answers `401`: the service fails closed.
     """
+
+    @model_validator(mode="after")
+    def _an_embeddings_endpoint_needs_a_key(self) -> "Settings":
+        if self.embeddings_base_url and self.openai_api_key is None:
+            msg = "EMBEDDINGS_BASE_URL is set but OPENAI_API_KEY is not"
+            raise ValueError(msg)
+        return self
 
     @field_validator("internal_signing_keys")
     @classmethod

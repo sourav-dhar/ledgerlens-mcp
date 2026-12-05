@@ -8,6 +8,7 @@ call that cannot be made, or that fails, raises ``EmbeddingsUnavailable`` with t
 a caller can fall back to full-text search and say why.
 """
 
+import logging
 import math
 import time
 from collections.abc import Awaitable, Callable, Sequence
@@ -21,10 +22,11 @@ from typing import Any, Literal, Protocol
 import httpx
 import psycopg
 from psycopg.rows import tuple_row
-from pydantic import BaseModel, ConfigDict, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from kosha_resilience import (
     AttemptTimeout,
+    BreakerState,
     Bulkhead,
     BulkheadFull,
     CircuitBreaker,
@@ -35,6 +37,8 @@ from kosha_resilience import (
     Retrier,
     Retry,
 )
+
+logger = logging.getLogger(__name__)
 
 OPENAI = "openai"
 MODEL = "text-embedding-3-large"
@@ -93,6 +97,15 @@ class RequestLimiter:
         ):
             self._buckets[name] = _Bucket(per_minute, per_minute / 60, per_minute, now)
 
+    def give_back(self, tokens: int) -> None:
+        """Return what ``take`` took for a call no attempt of which reached OpenAI."""
+        self._buckets["requests"].level = min(
+            self._buckets["requests"].capacity, self._buckets["requests"].level + 1
+        )
+        self._buckets["tokens"].level = min(
+            self._buckets["tokens"].capacity, self._buckets["tokens"].level + tokens
+        )
+
     def take(self, tokens: int) -> bool:
         now = self.clock()
         for bucket in self._buckets.values():
@@ -138,7 +151,10 @@ class PostgresSpendLedger:
 
     async def spent(self, day: date) -> int:
         async with self.connect() as conn, conn.transaction():
-            await conn.execute("SELECT set_config('role', %s, true)", [self.role])
+            await conn.execute(
+                "SELECT set_config('role', %s, true), set_config('statement_timeout', '1s', true)",
+                [self.role],
+            )
             # A tuple row whatever the connection's own row factory (core-api's is dicts).
             cursor = conn.cursor(row_factory=tuple_row)
             await cursor.execute("SELECT tokens FROM ops.embedding_spend WHERE day = %s", [day])
@@ -147,14 +163,11 @@ class PostgresSpendLedger:
 
     async def add(self, day: date, tokens: int) -> None:
         async with self.connect() as conn, conn.transaction():
-            await conn.execute("SELECT set_config('role', %s, true)", [self.role])
             await conn.execute(
-                "INSERT INTO ops.embedding_spend (day, tokens, requests) VALUES (%s, %s, 1)"
-                " ON CONFLICT (day) DO UPDATE SET"
-                " tokens = ops.embedding_spend.tokens + EXCLUDED.tokens,"
-                " requests = ops.embedding_spend.requests + 1, updated_at = now()",
-                [day, tokens],
+                "SELECT set_config('role', %s, true), set_config('statement_timeout', '1s', true)",
+                [self.role],
             )
+            await conn.execute("SELECT ops.add_embedding_spend(%s, %s)", [day, tokens])
 
 
 @dataclass
@@ -181,7 +194,7 @@ class _Vector(BaseModel):
 class _Usage(BaseModel):
     model_config = ConfigDict(extra="ignore", frozen=True)
 
-    total_tokens: int
+    total_tokens: int = Field(ge=0)
 
 
 class _Answer(BaseModel):
@@ -223,17 +236,23 @@ def _classify(exc: Exception) -> Retry | None:
             return None
 
 
-def _retry_after(response: httpx.Response) -> float | None:
+MAX_RETRY_AFTER_S = 30.0
+"""The longest OpenAI's ``Retry-After`` is honoured, in either of its forms."""
+
+
+def retry_after_s(response: httpx.Response) -> float | None:
+    """The wait a 429 names, as seconds or as an HTTP date, at most ``MAX_RETRY_AFTER_S``."""
     value = response.headers.get("retry-after")
     if value is None:
         return None
     try:
-        return min(float(value), 30.0)
+        seconds = float(value)
     except ValueError:
         try:
-            return max(0.0, parsedate_to_datetime(value).timestamp() - time.time())
+            seconds = parsedate_to_datetime(value).timestamp() - time.time()
         except (TypeError, ValueError):
             return None
+    return min(max(seconds, 0.0), MAX_RETRY_AFTER_S)
 
 
 def embedder_policy(
@@ -272,7 +291,7 @@ def embedder_policy(
 class Embedder:
     http: httpx.AsyncClient
     """Its ``base_url`` ends in ``/v1``: OpenAI's, or the local simulator's."""
-    api_key: str
+    api_key: str = field(repr=False)
     policy: Policy
     limiter: RequestLimiter
     spend: DailySpendCap
@@ -290,9 +309,16 @@ class Embedder:
         return vectors
 
     async def _batch(self, texts: Sequence[str], deadline: Deadline | None) -> list[list[float]]:
+        # An open breaker is answered first: no ledger read, no quota taken (resilience §6).
+        if self.policy.breaker.state in (BreakerState.OPEN, BreakerState.FORCED_OPEN):
+            raise EmbeddingsUnavailable("circuit_open")
         day = datetime.fromtimestamp(self.clock(), UTC).date()
         estimate = sum(token_estimate(text) for text in texts)
-        if not await self.spend.allows(day, estimate):
+        try:
+            allowed = await self.spend.allows(day, estimate)
+        except Exception as exc:  # an unreadable ledger fails closed: no call, degrade
+            raise EmbeddingsUnavailable("spend_cap", "the spend ledger cannot be read") from exc
+        if not allowed:
             raise EmbeddingsUnavailable("spend_cap", f"the {day} cap is reached")
         if not self.limiter.take(estimate):
             raise EmbeddingsUnavailable("rate_limited", "the per-minute quota is spent")
@@ -301,17 +327,34 @@ class Embedder:
                 lambda: self._attempt(texts), classify=_classify, deadline=deadline
             )
         except CircuitOpen as exc:
+            self.limiter.give_back(estimate)
             raise EmbeddingsUnavailable("circuit_open") from exc
         except BulkheadFull as exc:
+            self.limiter.give_back(estimate)
             raise EmbeddingsUnavailable("rate_limited", "every slot is in use") from exc
         except DeadlineExceeded as exc:
             raise EmbeddingsUnavailable("deadline") from exc
         except (_Throttled, _Failed, AttemptTimeout, httpx.HTTPError) as exc:
-            raise EmbeddingsUnavailable("failed", type(exc).__name__) from exc
-        await self.spend.record(day, answer.usage.total_tokens)
+            raise EmbeddingsUnavailable("failed", f"{type(exc).__name__}: {exc}") from exc
+        try:
+            await self.spend.record(day, answer.usage.total_tokens)
+        except Exception:  # the vectors are paid for: keep them, and say the count is short
+            logger.warning("embedding spend of %d tokens not recorded", answer.usage.total_tokens)
+        return self._vectors(answer, len(texts))
+
+    def _vectors(self, answer: _Answer, count: int) -> list[list[float]]:
+        """The vectors in input order, refused unless there is exactly one per input, of the
+        right length, with every value a finite number."""
+        indexes = sorted(vector.index for vector in answer.data)
+        if indexes != list(range(count)):
+            detail = "duplicate or missing indexes" if len(indexes) == count else "wrong count"
+            raise EmbeddingsUnavailable("failed", f"the answer has {detail}")
         ordered = sorted(answer.data, key=lambda vector: vector.index)
-        if len(ordered) != len(texts) or any(len(v.embedding) != self.dimensions for v in ordered):
-            raise EmbeddingsUnavailable("failed", "the answer does not match the request")
+        for vector in ordered:
+            if len(vector.embedding) != self.dimensions:
+                raise EmbeddingsUnavailable("failed", "a vector has the wrong length")
+            if not all(math.isfinite(value) for value in vector.embedding):
+                raise EmbeddingsUnavailable("failed", "a vector holds a value that is not finite")
         return [vector.embedding for vector in ordered]
 
     async def _attempt(self, texts: Sequence[str]) -> _Answer:
@@ -326,7 +369,7 @@ class Embedder:
             },
         )
         if response.status_code == HTTPStatus.TOO_MANY_REQUESTS:
-            raise _Throttled(_retry_after(response))
+            raise _Throttled(retry_after_s(response))
         if response.status_code >= HTTPStatus.INTERNAL_SERVER_ERROR:
             msg = f"OpenAI answered {response.status_code}"
             raise _Failed(msg, retry=True)

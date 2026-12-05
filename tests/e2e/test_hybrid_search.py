@@ -1,8 +1,10 @@
 """Hybrid search on the running stack: core-api embeds the query through the embeddings
 simulator, which replays the vectors recorded from OpenAI, and degrades to full text when the
-simulator is made to throttle (its chaos knobs, bound to loopback)."""
+simulator is made to throttle or stall (its chaos knobs, bound to loopback): promptly, well
+inside the gateway's attempt cap, so a slow OpenAI never becomes a failed tool call."""
 
 import os
+import time
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -27,10 +29,20 @@ async def _search(caller: CallerFactory, query: str) -> dict[str, Any]:
     return result.structured_content
 
 
-@pytest.fixture
-def throttled() -> Iterator[None]:
+CHAOS = {
+    # OpenAI at its limit, naming a wait longer than the whole tool call's attempt cap.
+    "throttled with a long Retry-After": {"throttle": True, "retry_after_s": 4},
+    # OpenAI hanging: an answer only after the gateway's attempt cap has passed.
+    "slower than the gateway waits": {"latency_ms": 3_000},
+}
+PROMPT_S = 1.8
+"""Under the gateway's 2 s attempt cap for core-api reads: no attempt is abandoned there."""
+
+
+@pytest.fixture(params=list(CHAOS), ids=list(CHAOS))
+def unavailable(request: pytest.FixtureRequest) -> Iterator[None]:
     with httpx.Client(base_url=EMBEDDINGS) as sim:
-        sim.put("/admin/chaos", json={"throttle": True}).raise_for_status()
+        sim.put("/admin/chaos", json=CHAOS[request.param]).raise_for_status()
         try:
             yield
         finally:
@@ -55,11 +67,13 @@ async def test_a_search_ranks_by_meaning_and_words_together(caller: CallerFactor
     assert "kb://compliance/CMP-SOP-004#4.2.1" in [p["citation"] for p in found["passages"]]
 
 
-async def test_without_embeddings_a_search_falls_back_to_words_and_says_so(
-    caller: CallerFactory, throttled: None
+async def test_without_embeddings_a_search_falls_back_to_words_promptly_and_says_so(
+    caller: CallerFactory, unavailable: None
 ) -> None:
-    del throttled
+    del unavailable
+    started = time.monotonic()
     found = await _search(caller, "foreign politically exposed person source of wealth")
+    took_s = time.monotonic() - started
 
     assert (found["retrieval"], found["degraded"], found["degraded_reason"]) == (
         "full_text",
@@ -67,3 +81,4 @@ async def test_without_embeddings_a_search_falls_back_to_words_and_says_so(
         "embeddings_unavailable",
     )
     assert found["passages"]  # words alone still find it
+    assert took_s < PROMPT_S

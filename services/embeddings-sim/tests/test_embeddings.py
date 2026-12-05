@@ -2,6 +2,7 @@
 them and from a deterministic stand-in when it does not."""
 
 import math
+import time
 from pathlib import Path
 from typing import Any
 
@@ -88,4 +89,24 @@ def test_the_chaos_knobs_are_not_mounted_unless_asked_for(recorded: Path) -> Non
 
 def test_the_recordings_shipped_with_the_simulator_load(tmp_path: Path) -> None:
     del tmp_path
-    assert len(Recordings.load(Settings().recordings_dir)) >= 0
+    assert len(Recordings.load(Settings().recordings_dir)) > 1_000
+
+
+def test_chaos_can_name_a_longer_retry_after(recorded: Path) -> None:
+    client = _client(recorded, chaos=True)
+    client.put("/admin/chaos", json={"throttle": True, "retry_after_s": 4})
+
+    response = client.post("/v1/embeddings", json={"input": ["q"], "model": MODEL})
+
+    assert (response.status_code, response.headers["retry-after"]) == (429, "4")
+
+
+def test_chaos_can_slow_every_answer(recorded: Path) -> None:
+    client = _client(recorded, chaos=True)
+    client.put("/admin/chaos", json={"latency_ms": 300})
+
+    started = time.monotonic()
+    response = client.post("/v1/embeddings", json={"input": ["q"], "model": MODEL})
+
+    assert response.status_code == 200
+    assert time.monotonic() - started >= 0.3
