@@ -142,6 +142,12 @@ wheels = [
 dynamodb = [
     { name = "mypy-boto3-dynamodb" },
 ]
+s3 = [
+    { name = "mypy-boto3-s3" },
+]
+sqs = [
+    { name = "mypy-boto3-sqs" },
+]
 
 [[package]]
 name = "botocore"
@@ -905,11 +911,13 @@ name = "kosha-ingest-worker"
 version = "0.5.0"
 source = { editable = "services/ingest-worker" }
 dependencies = [
+    { name = "boto3" },
     { name = "kosha-domain" },
     { name = "markdown-it-py" },
     { name = "pdfplumber" },
     { name = "psycopg", extra = ["binary"] },
     { name = "pydantic" },
+    { name = "pydantic-settings" },
     { name = "python-docx" },
     { name = "pyyaml" },
     { name = "selectolax" },
@@ -917,11 +925,13 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
+    { name = "boto3", specifier = ">=1.44.19" },
     { name = "kosha-domain", editable = "packages/kosha-domain" },
     { name = "markdown-it-py", specifier = ">=4" },
     { name = "pdfplumber", specifier = ">=0.11" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.3.9" },
     { name = "pydantic", specifier = ">=2.12" },
+    { name = "pydantic-settings", specifier = ">=2.16" },
     { name = "python-docx", specifier = ">=1.2" },
     { name = "pyyaml", specifier = ">=6.0.3" },
     { name = "selectolax", specifier = ">=0.4" },
@@ -981,7 +991,7 @@ source = { virtual = "." }
 
 [package.dev-dependencies]
 dev = [
-    { name = "boto3-stubs", extra = ["dynamodb"] },
+    { name = "boto3-stubs", extra = ["dynamodb", "s3", "sqs"] },
     { name = "httpx" },
     { name = "hypothesis" },
     { name = "poethepoet" },
@@ -1005,7 +1015,7 @@ docs = [
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "boto3-stubs", extras = ["dynamodb"], specifier = ">=1.44.19" },
+    { name = "boto3-stubs", extras = ["dynamodb", "s3", "sqs"], specifier = ">=1.44.19" },
     { name = "httpx" },
     { name = "hypothesis" },
     { name = "poethepoet" },
@@ -1244,6 +1254,24 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/f4/51/6bc879b0859f46d3beffd98e0e98946a305e00b59980a9f844aec592f88e/mypy_boto3_dynamodb-1.44.0.tar.gz", hash = "sha256:3fd6198fa9eb698919c1cb666b3a9f314d2b6f2258c3921a84a2bef3d47f2dd9", size = 52899, upload-time = "2026-11-10T21:52:03.894Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/c3/f9/a139e76e4d5acbceaf9294c40a2f1d39fefc1a8f1a83e0ac5d11a97b7b95/mypy_boto3_dynamodb-1.44.0-py3-none-any.whl", hash = "sha256:a9b2052552e9c9c0c0a1db7306628552d6f289e8772bb4d324e522d19255c4c9", size = 63500, upload-time = "2026-11-10T21:52:00.192Z" },
+]
+
+[[package]]
+name = "mypy-boto3-s3"
+version = "1.44.14"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/0f/31/1ffd325ba0d513e269e1ee297535f5b3277630d68f61946f219a5533d345/mypy_boto3_s3-1.44.14.tar.gz", hash = "sha256:5ab738d5a81ac77c26282fdfff91e3dd4ef7e4dd28dc741538643946f2486b3d", size = 80611, upload-time = "2026-11-30T01:02:56.256Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/fd/13/a879c6adc6fc468f3244df90c49100669ca80eadd9e33fc6dbab62fa5472/mypy_boto3_s3-1.44.14-py3-none-any.whl", hash = "sha256:4c801070710d0f6dceaf92e62f0dd4cff5da7e97217fafdaad115e1785923d5a", size = 88128, upload-time = "2026-11-30T01:02:54.346Z" },
+]
+
+[[package]]
+name = "mypy-boto3-sqs"
+version = "1.44.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/c1/ab/b4980ce6108fdc8f3a1ba5c870eddbcb250ba325aa06a42cc32a6aefeebf/mypy_boto3_sqs-1.44.0.tar.gz", hash = "sha256:8225fff746c9e69e5067d3aa9f1918b6ade07e5da9eac5f77f3f8f38fb5bb969", size = 23605, upload-time = "2026-11-10T21:58:34.485Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/82/79/6d97bfb301a231739068fe6fcf09f0d58205f43bda5792b45479a7e56a0f/mypy_boto3_sqs-1.44.0-py3-none-any.whl", hash = "sha256:a25966f8db3018b367fdb4f27a39b2abe674276f3272795959e50a15056e12f7", size = 33764, upload-time = "2026-11-10T21:58:32.247Z" },
 ]
 
 [[package]]

@@ -5,7 +5,9 @@ between the two: what the generator writes, ingestion can read.
 """
 
 import hashlib
+import io
 import itertools
+import zipfile
 from copy import deepcopy
 from datetime import date
 from typing import Any
@@ -13,7 +15,14 @@ from typing import Any
 import pytest
 import yaml
 
-from ingest_worker.prepare import MAX_CHUNK_TOKENS, DocumentRecord, UnreadableDocument, prepare
+from ingest_worker.parse import MAX_PDF_PAGES, MAX_UNPACKED_BYTES
+from ingest_worker.prepare import (
+    MAX_CHUNK_TOKENS,
+    MAX_FILE_BYTES,
+    DocumentRecord,
+    UnreadableDocument,
+    prepare,
+)
 from kosha_corpus import render
 from kosha_corpus.catalogue import Entry, Version
 from kosha_corpus.sources import FrontMatter, Revision, Source
@@ -403,3 +412,39 @@ def test_a_table_larger_than_the_largest_chunk_is_cut_between_rows() -> None:
     assert len(tables) > 1
     assert all(c.content.startswith("| Row | Value |\n|---|---|\n| row ") for c in tables)
     assert sum(c.content.count("\n| row ") for c in tables) >= 150
+
+
+def test_a_file_larger_than_ten_megabytes_is_refused() -> None:
+    data, filename = _rendered(SourceFormat.MD)
+
+    with pytest.raises(UnreadableDocument, match="larger than"):
+        prepare(data + b" " * MAX_FILE_BYTES, filename)
+
+
+def test_a_docx_that_unpacks_to_more_than_fifty_megabytes_is_refused() -> None:
+    packed = io.BytesIO()
+    with zipfile.ZipFile(packed, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("word/document.xml", b"\0" * (MAX_UNPACKED_BYTES + 1))
+
+    with pytest.raises(UnreadableDocument, match="unpacks"):
+        prepare(packed.getvalue(), "CMP-SOP-004@3.1.docx")
+
+
+def test_an_api_reference_with_yaml_aliases_is_refused() -> None:
+    bomb = b"a: &a ['x','x','x','x','x','x','x','x','x','x']\nb: &b [*a,*a,*a,*a,*a,*a,*a,*a]\n"
+
+    with pytest.raises(UnreadableDocument, match="alias"):
+        prepare(bomb, "ENG-API-001@2.4.yaml")
+
+
+def test_a_pdf_with_too_many_pages_is_refused() -> None:
+    from reportlab.pdfgen.canvas import Canvas  # noqa: PLC0415 (only this test draws a PDF)
+
+    out = io.BytesIO()
+    canvas = Canvas(out, invariant=1)
+    for _ in range(MAX_PDF_PAGES + 1):
+        canvas.showPage()
+    canvas.save()
+
+    with pytest.raises(UnreadableDocument, match="pages"):
+        prepare(out.getvalue(), "CMP-SOP-004@3.1.pdf")

@@ -316,7 +316,7 @@ def _operations(document: dict[str, Any]) -> list[ChunkRecord]:
 
 def _openapi(data: bytes, filename: str) -> tuple[DocumentRecord, tuple[ChunkRecord, ...]]:
     try:
-        document: dict[str, Any] = yaml.safe_load(data)
+        document: dict[str, Any] = _yaml(data)
         control: dict[str, Any] = document["info"]["x-kosha-document"]
         effective = control["effective_date"]
         review_due = control.get("review_due")
@@ -374,13 +374,30 @@ def _blocks(data: bytes, source_format: SourceFormat, filename: str) -> list[Blo
     except Exception as exc:
         # Each reader fails in its own way on a damaged file (pdfminer, zipfile, lxml,
         # UnicodeDecodeError); all of them mean the same thing here.
-        msg = f"{filename}: cannot be read as {source_format.value} ({type(exc).__name__})"
+        msg = f"{filename}: cannot be read as {source_format.value} ({type(exc).__name__}: {exc})"
         raise UnreadableDocument(msg) from exc
+
+
+MAX_FILE_BYTES = 10 * 1024 * 1024
+"""The largest file ingestion reads; corpus files are tens of kilobytes."""
+
+
+def _yaml(data: bytes) -> Any:
+    """``data`` parsed as YAML without aliases: an alias is a reference, and a few hundred
+    bytes of nested aliases expand to gigabytes once the document is turned into text."""
+    for event in yaml.parse(data, Loader=yaml.SafeLoader):
+        if isinstance(event, yaml.AliasEvent):
+            msg = "YAML aliases are not accepted"
+            raise ValueError(msg)  # noqa: TRY004 (a refused document, not a type error)
+    return yaml.safe_load(data)
 
 
 def prepare(data: bytes, filename: str) -> PreparedDocument:
     """The document record and chunks in ``data``, a file named ``filename`` whose suffix
     says its format. Raises ``UnreadableDocument`` for a file that can never be a document."""
+    if len(data) > MAX_FILE_BYTES:
+        msg = f"{filename}: {len(data):,} bytes, larger than {MAX_FILE_BYTES:,}"
+        raise UnreadableDocument(msg)
     source_format = _FORMATS.get(PurePath(filename).suffix.lower())
     if source_format is None:
         msg = f"{filename}: not a format ingestion reads"

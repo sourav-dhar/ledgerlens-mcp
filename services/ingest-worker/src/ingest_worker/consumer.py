@@ -1,0 +1,203 @@
+"""The ingest queue's consumer: S3 notifications in, documents in the knowledge base out.
+
+``Consumer.handle`` takes the event Lambda's SQS source sends and answers with the messages
+that failed (``ReportBatchItemFailures``), so only those return to the queue. The local
+poller (``python -m ingest_worker poll``) receives messages itself and calls the same method,
+so the code under test is the code that runs on Lambda.
+"""
+
+import hashlib
+import json
+import logging
+import time
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+from urllib.parse import unquote_plus
+
+import psycopg
+from botocore.exceptions import ClientError
+
+from ingest_worker.prepare import UnreadableDocument, prepare
+from ingest_worker.store import ingest
+
+if TYPE_CHECKING:
+    from mypy_boto3_s3.client import S3Client
+    from mypy_boto3_sqs.client import SQSClient
+    from mypy_boto3_sqs.type_defs import MessageTypeDef
+
+logger = logging.getLogger(__name__)
+
+
+def lambda_event(messages: Sequence["MessageTypeDef"], queue_arn: str) -> dict[str, Any]:
+    """Messages from ``ReceiveMessage`` in the shape Lambda's SQS event source delivers."""
+    return {
+        "Records": [
+            {
+                "messageId": m.get("MessageId", ""),
+                "receiptHandle": m.get("ReceiptHandle", ""),
+                "body": m.get("Body", ""),
+                "attributes": dict(m.get("Attributes", {})),
+                "eventSource": "aws:sqs",
+                "eventSourceARN": queue_arn,
+            }
+            for m in messages
+        ]
+    }
+
+
+BACKOFF_CAP_S = 900
+"""Fifteen minutes: the longest a transient failure hides its message (resilience §10)."""
+
+
+def backoff(receive_count: int, *, base_s: int = 30, cap_s: int = BACKOFF_CAP_S) -> int:
+    """Seconds to hide a message after its ``receive_count``-th attempt failed for a reason
+    that may pass: 30 s, 60 s, 120 s ... up to 15 minutes, so a short outage is retried with
+    backoff instead of using up ``maxReceiveCount`` in seconds."""
+    return min(base_s * 2 ** max(receive_count - 1, 0), cap_s)
+
+
+def _permanent(exc: Exception) -> bool:
+    """A failure no retry can fix: the file, or the notification, is wrong."""
+    if isinstance(exc, UnreadableDocument | json.JSONDecodeError | KeyError | TypeError):
+        return True
+    return isinstance(exc, ClientError) and exc.response.get("Error", {}).get("Code") in (
+        "NoSuchKey",
+        "NoSuchBucket",
+    )
+
+
+def redrive(sqs: "SQSClient", *, dlq_arn: str, queue_arn: str, wait_s: float = 30) -> int:
+    """Move every message parked in the dead-letter queue back to the queue (an SQS message
+    move task), once the cause is fixed; ``poe redrive`` runs it. Returns how many moved."""
+    sqs.start_message_move_task(SourceArn=dlq_arn, DestinationArn=queue_arn)
+    deadline = time.monotonic() + wait_s
+    while time.monotonic() < deadline:
+        [task, *_] = sqs.list_message_move_tasks(SourceArn=dlq_arn, MaxResults=1)["Results"]
+        if task.get("Status") in ("COMPLETED", "FAILED", "CANCELLED"):
+            return int(task.get("ApproximateNumberOfMessagesMoved", 0))
+        time.sleep(0.5)
+    msg = f"the message move task from {dlq_arn} did not finish in {wait_s} s"
+    raise TimeoutError(msg)
+
+
+_CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+
+
+@dataclass(frozen=True)
+class _Object:
+    bucket: str
+    key: str
+    sequencer: str
+
+    @property
+    def event_id(self) -> str:
+        """A stable ``evt_`` identifier for this S3 event: the same notification delivered
+        twice names the same event, and a new upload of the key (a new sequencer) does not.
+        Shaped like a prefixed ULID so ``ops.processed_events`` accepts it."""
+        digest = int.from_bytes(
+            hashlib.sha256(f"{self.bucket}\n{self.key}\n{self.sequencer}".encode()).digest()
+        )
+        chars = [_CROCKFORD[(digest >> (5 * i)) & 31] for i in range(25)]
+        return "evt_" + _CROCKFORD[digest % 8] + "".join(chars)
+
+
+def _objects(body: str) -> list[_Object]:
+    """The objects an S3 notification announces; none for S3's own test event."""
+    notification: dict[str, Any] = json.loads(body)
+    return [
+        _Object(
+            bucket=record["s3"]["bucket"]["name"],
+            # S3 URL-encodes keys in notifications ("@" arrives as "%40", a space as "+").
+            key=unquote_plus(record["s3"]["object"]["key"]),
+            sequencer=str(record["s3"]["object"].get("sequencer", "")),
+        )
+        for record in notification.get("Records", [])
+    ]
+
+
+@dataclass
+class Consumer:
+    s3: "S3Client"
+    sqs: "SQSClient"
+    queue_url: str
+    connect: Callable[[], psycopg.Connection]
+    backoff_base_s: int = 30
+
+    def handle(self, event: dict[str, Any]) -> dict[str, list[dict[str, str]]]:
+        """Process each message; report the ones that failed so only they return.
+
+        A transient failure hides its message for ``backoff(receive count)``; a permanent one
+        returns it at once, so it reaches the dead-letter queue after ``maxReceiveCount``
+        receives instead of waiting out the backoff three times."""
+        failures: list[dict[str, str]] = []
+        for record in event.get("Records", []):
+            try:
+                self._process(record)
+            except Exception as exc:  # each failure is classified, logged and reported
+                permanent = _permanent(exc)
+                receives = int(record.get("attributes", {}).get("ApproximateReceiveCount", 1))
+                hide_s = 0 if permanent else backoff(receives, base_s=self.backoff_base_s)
+                logger.warning(
+                    "ingest failed (%s, receive %d, retry in %d s) for message %s: %s",
+                    "permanent" if permanent else "transient",
+                    receives,
+                    hide_s,
+                    record["messageId"],
+                    exc,
+                )
+                self.sqs.change_message_visibility(
+                    QueueUrl=self.queue_url,
+                    ReceiptHandle=record["receiptHandle"],
+                    VisibilityTimeout=hide_s,
+                )
+                failures.append({"itemIdentifier": record["messageId"]})
+        return {"batchItemFailures": failures}
+
+    def _process(self, record: dict[str, Any]) -> None:
+        for found in _objects(record["body"]):
+            data = self.s3.get_object(Bucket=found.bucket, Key=found.key)["Body"].read()
+            prepared = prepare(data, found.key.rsplit("/", 1)[-1])
+            with self.connect() as conn:
+                ingest(
+                    conn,
+                    prepared,
+                    s3_uri=f"s3://{found.bucket}/{found.key}",
+                    event_id=found.event_id,
+                )
+
+
+def poll(
+    consumer: Consumer,
+    *,
+    queue_arn: str,
+    rounds: int | None = None,
+    wait_s: int = 20,
+    heartbeat: Path | None = None,
+) -> None:
+    """Receive and handle batches as Lambda's event source would: up to five messages per
+    round (the LLD's batch size), long polling, and the handled ones deleted. Runs for
+    ``rounds`` rounds, or until the process is stopped."""
+    done = 0
+    while rounds is None or done < rounds:
+        messages = consumer.sqs.receive_message(
+            QueueUrl=consumer.queue_url,
+            MaxNumberOfMessages=5,
+            WaitTimeSeconds=wait_s,
+            MessageSystemAttributeNames=["ApproximateReceiveCount"],
+        ).get("Messages", [])
+        if messages:
+            failed = {
+                f["itemIdentifier"]
+                for f in consumer.handle(lambda_event(messages, queue_arn))["batchItemFailures"]
+            }
+            for message in messages:
+                if message.get("MessageId") not in failed:
+                    consumer.sqs.delete_message(
+                        QueueUrl=consumer.queue_url,
+                        ReceiptHandle=message.get("ReceiptHandle", ""),
+                    )
+        if heartbeat is not None:
+            heartbeat.touch()
+        done += 1

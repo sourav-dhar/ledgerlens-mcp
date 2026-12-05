@@ -1,12 +1,16 @@
 """`python -m ingest_worker load <folder>` ingests every corpus file under it."""
 
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 from corpus_files import corpus_file
 from httpx import AsyncClient
 
 from ingest_worker.__main__ import main
+
+if TYPE_CHECKING:
+    from mypy_boto3_s3.client import S3Client
 
 pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
@@ -55,3 +59,27 @@ def test_a_file_that_cannot_be_a_document_fails_the_load_after_the_others(
     out = capsys.readouterr().out
     assert "CMP-SOP-964@1.0.md: no title and document-control block" in out
     assert "2 files: 1 ingested, 0 replaced, 0 unchanged, 1 unreadable" in out
+
+
+def test_upload_puts_each_corpus_file_under_its_relative_path(
+    tmp_path: Path,
+    corpus_bucket: str,
+    s3: "S3Client",
+    dynamodb_endpoint: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    (tmp_path / "legal").mkdir()
+    (tmp_path / "legal" / "LGL-POL-901@1.0.md").write_bytes(corpus_file("LGL-POL-901", "x"))
+    (tmp_path / "notes.txt").write_text("not a corpus file", encoding="utf-8")
+    for name, value in {
+        "AWS_ENDPOINT_URL": dynamodb_endpoint,
+        "AWS_DEFAULT_REGION": "eu-north-1",
+        "AWS_ACCESS_KEY_ID": "test",
+        "AWS_SECRET_ACCESS_KEY": "test",
+    }.items():
+        monkeypatch.setenv(name, value)
+
+    main(["upload", str(tmp_path), "--bucket", corpus_bucket])
+
+    listed = s3.list_objects_v2(Bucket=corpus_bucket).get("Contents", [])
+    assert [o.get("Key") for o in listed] == ["legal/LGL-POL-901@1.0.md"]

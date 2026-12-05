@@ -117,14 +117,27 @@ def html_blocks(text: str) -> list[Block]:
     return out
 
 
+MAX_UNPACKED_BYTES = 50 * 1024 * 1024
+"""What a DOCX may unpack to. python-docx reads each part whole, so a small archive of
+compressed zeros (a zip bomb) would otherwise take the worker's memory."""
+MAX_PDF_PAGES = 300
+"""The longest corpus PDF has a few dozen pages; pdfminer decompresses every one."""
+
+
 def docx_blocks(data: bytes) -> list[Block]:
     """Paragraphs and tables in body order. ``Title`` is the level-1 heading and ``Heading n``
     is level n + 1, as the generator writes them; list styles become ``- `` items."""
     import io  # noqa: PLC0415
+    import zipfile  # noqa: PLC0415
 
     from docx import Document  # noqa: PLC0415 (only DOCX needs it)
     from docx.table import Table as DocxTable  # noqa: PLC0415
 
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        unpacked = sum(info.file_size for info in archive.infolist())
+    if unpacked > MAX_UNPACKED_BYTES:
+        msg = f"unpacks to {unpacked:,} bytes, more than {MAX_UNPACKED_BYTES:,}"
+        raise ValueError(msg)
     out: list[Block] = []
     for item in Document(io.BytesIO(data)).iter_inner_content():
         if isinstance(item, DocxTable):
@@ -181,6 +194,9 @@ def pdf_blocks(data: bytes) -> list[Block]:
 
     items: list[tuple[int, float, _Line | Table]] = []
     with pdfplumber.open(io.BytesIO(data)) as pdf:
+        if len(pdf.pages) > MAX_PDF_PAGES:
+            msg = f"{len(pdf.pages)} pages, more than {MAX_PDF_PAGES}"
+            raise ValueError(msg)
         for number, page in enumerate(pdf.pages):
             tables = page.find_tables()
             for table in tables:

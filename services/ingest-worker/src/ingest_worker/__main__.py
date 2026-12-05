@@ -1,8 +1,13 @@
-"""``python -m ingest_worker load <folder>``: ingest every corpus file under a folder.
+"""``python -m ingest_worker <command>``: the ingestion pipeline's commands.
 
-Each file is prepared and written as one transaction; a file that can never be a document is
-reported and the others still load, then the command exits non-zero. Running it again skips
-every unchanged file, so it is safe to repeat. ``uv run poe corpus-load`` loads ``corpus/``.
+- ``load <folder>``: ingest every corpus file under a folder directly (``poe corpus-load``).
+  Each file is one transaction; a file that can never be a document is reported and the
+  others still load, then the command exits non-zero. Unchanged files are skipped.
+- ``upload <folder>``: put the corpus files in the corpus bucket (``poe corpus-upload``); the
+  bucket's notifications queue them and the worker ingests them.
+- ``poll``: consume the ingest queue as Lambda's event source would (the container's
+  ``kosha-serve``).
+- ``redrive``: move the messages parked in the dead-letter queue back (``poe redrive``).
 """
 
 import argparse
@@ -11,11 +16,19 @@ import sys
 from collections import Counter
 from collections.abc import Sequence
 from pathlib import Path
+from typing import TYPE_CHECKING
 
+import boto3
 import psycopg
 
+from ingest_worker.consumer import Consumer, poll, redrive
 from ingest_worker.prepare import UnreadableDocument, prepare
+from ingest_worker.settings import WorkerSettings
 from ingest_worker.store import Outcome, ingest
+
+if TYPE_CHECKING:
+    from mypy_boto3_s3.client import S3Client
+    from mypy_boto3_sqs.client import SQSClient
 
 BUCKET = "kosha-corpus"
 _SUFFIXES = frozenset({".md", ".pdf", ".docx", ".html", ".yaml"})
@@ -28,7 +41,7 @@ def _say(message: str) -> None:
 
 def load(conn: psycopg.Connection, folder: Path) -> Counter[str]:
     counts: Counter[str] = Counter()
-    for path in sorted(p for p in folder.rglob("*") if p.is_file() and p.suffix in _SUFFIXES):
+    for path in _files(folder):
         key = path.relative_to(folder).as_posix()
         try:
             prepared = prepare(path.read_bytes(), path.name)
@@ -40,21 +53,91 @@ def load(conn: psycopg.Connection, folder: Path) -> Counter[str]:
     return counts
 
 
+def _files(folder: Path) -> list[Path]:
+    return sorted(p for p in folder.rglob("*") if p.is_file() and p.suffix in _SUFFIXES)
+
+
+def upload(s3: "S3Client", folder: Path, bucket: str) -> int:
+    """Put every corpus file under ``folder`` in ``bucket``, keyed by its relative path."""
+    files = _files(folder)
+    for path in files:
+        s3.put_object(
+            Bucket=bucket, Key=path.relative_to(folder).as_posix(), Body=path.read_bytes()
+        )
+    return len(files)
+
+
+def _queue_arn(sqs: "SQSClient", url: str) -> str:
+    return sqs.get_queue_attributes(QueueUrl=url, AttributeNames=["QueueArn"])["Attributes"][
+        "QueueArn"
+    ]
+
+
+def _poll(settings: WorkerSettings) -> None:
+    database_url, queue_url = settings.required()
+    sqs: SQSClient = boto3.client("sqs")  # pyright: ignore[reportUnknownMemberType]
+    consumer = Consumer(
+        s3=boto3.client("s3"),  # pyright: ignore[reportUnknownMemberType]
+        sqs=sqs,
+        queue_url=queue_url,
+        connect=lambda: psycopg.connect(database_url),
+        backoff_base_s=settings.backoff_base_s,
+    )
+    _say(f"polling {queue_url}")
+    poll(consumer, queue_arn=_queue_arn(sqs, queue_url), heartbeat=settings.heartbeat_path)
+
+
+def _redrive(settings: WorkerSettings) -> None:
+    if not settings.ingest_queue_url or not settings.ingest_dlq_url:
+        sys.exit("INGEST_QUEUE_URL and INGEST_DLQ_URL must both be set")
+    sqs: SQSClient = boto3.client("sqs")  # pyright: ignore[reportUnknownMemberType]
+    moved = redrive(
+        sqs,
+        dlq_arn=_queue_arn(sqs, settings.ingest_dlq_url),
+        queue_arn=_queue_arn(sqs, settings.ingest_queue_url),
+    )
+    _say(f"{moved} message{'s' if moved != 1 else ''} moved back to the ingest queue")
+
+
+def serve() -> None:
+    """The container's ``kosha-serve``: poll until stopped."""
+    _poll(WorkerSettings())
+
+
 def main(argv: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="kosha-ingest", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("load", help="ingest a folder of corpus files").add_argument(
         "folder", type=Path
     )
+    up = commands.add_parser("upload", help="put a folder of corpus files in the bucket")
+    up.add_argument("folder", type=Path)
+    up.add_argument("--bucket", default=BUCKET)
+    commands.add_parser("poll", help="consume the ingest queue until stopped")
+    commands.add_parser("redrive", help="move parked messages back to the ingest queue")
     args = parser.parse_args(argv)
+    match args.command:
+        case "poll":
+            _poll(WorkerSettings())
+            return
+        case "redrive":
+            _redrive(WorkerSettings())
+            return
+        case _:
+            pass
     if not args.folder.is_dir():
         sys.exit(f"{args.folder}: no such folder")
+    if args.command == "upload":
+        s3: S3Client = boto3.client("s3")  # pyright: ignore[reportUnknownMemberType]
+        _say(f"{upload(s3, args.folder, args.bucket)} files uploaded to s3://{args.bucket}")
+        return
     url = os.environ.get("DATABASE_URL")
     if not url:
         sys.exit("DATABASE_URL is not set")
     with psycopg.connect(url) as conn:
         counts = load(conn, args.folder)
-    summary = ", ".join(f"{counts[o.value]} {o.value}" for o in Outcome)
+    loaded = (Outcome.INGESTED, Outcome.REPLACED, Outcome.UNCHANGED)
+    summary = ", ".join(f"{counts[o.value]} {o.value}" for o in loaded)
     unreadable = counts["unreadable"]
     total = sum(counts.values())
     _say(f"{total} files: {summary}" + (f", {unreadable} unreadable" if unreadable else ""))
