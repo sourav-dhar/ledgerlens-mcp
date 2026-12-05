@@ -7,7 +7,7 @@ from fastmcp.server.dependencies import get_access_token
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
-from mcp_gateway import SERVICE_NAME, __version__
+from mcp_gateway import SERVICE_NAME, __version__, resources
 from mcp_gateway.auth.provider import build_auth
 from mcp_gateway.errors import ErrorResults
 from mcp_gateway.middleware.audit import Audit
@@ -76,6 +76,7 @@ def create_server(
     )
     ops.register(mcp)
     customers.register(mcp)
+    resources.register(mcp)
     kyc.register(mcp)
     payments.register(mcp)
     risk.register(mcp)

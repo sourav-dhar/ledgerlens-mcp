@@ -120,16 +120,21 @@ async def search_customers(
     return mask(found, caller.scopes)
 
 
-async def get_customer_profile(ctx: Context, customer_id: CustomerId) -> CustomerProfile:
-    """A Customer's profile with the Addresses in force today.
-
-    Mobile, email and date of birth (year only) are masked unless you hold kyc:pii.
-    """
+async def read_customer_profile(ctx: Context, customer_id: str) -> CustomerProfile:
+    """The caller's masked view of a Customer, for the tool and the resource alike."""
     caller = await principal(ctx)
     profile = await core_api(ctx).get(
         caller.signed_as(), f"/v1/customers/{customer_id}", CustomerProfile
     )
     return mask(profile, caller.scopes)
+
+
+async def get_customer_profile(ctx: Context, customer_id: CustomerId) -> CustomerProfile:
+    """A Customer's profile with the Addresses in force today.
+
+    Mobile, email and date of birth (year only) are masked unless you hold kyc:pii.
+    """
+    return await read_customer_profile(ctx, customer_id)
 
 
 def register(mcp: FastMCP) -> None:

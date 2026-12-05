@@ -16,7 +16,7 @@ from pydantic import BaseModel, ConfigDict
 from kosha_domain.vocabulary import AuditOutcome
 from mcp_gateway.errors import ErrorCode
 
-_RESOURCE_ID = re.compile(r"^[a-z]{3,4}_[0-7][0-9A-HJKMNP-TV-Z]{25}$")
+_RESOURCE_ID = re.compile(r"\b[a-z]{3,4}_[0-7][0-9A-HJKMNP-TV-Z]{25}\b")
 MAX_RESOURCES = 50
 
 UNASSIGNED = "unassigned"
@@ -58,13 +58,12 @@ def args_hash(arguments: dict[str, Any] | None) -> str:
 
 
 def resource_ids(arguments: dict[str, Any] | None) -> list[str]:
-    """The identifiers among the arguments (``cus_…``, ``txn_…``), in order, without repeats."""
+    """The identifiers in the arguments (``cus_…``, ``txn_…``), in order, without repeats."""
     found: list[str] = []
 
     def walk(value: object) -> None:
         if isinstance(value, str):
-            if _RESOURCE_ID.match(value) and value not in found:
-                found.append(value)
+            found.extend(i for i in _RESOURCE_ID.findall(value) if i not in found)
         elif isinstance(value, list | tuple):
             for item in cast("Sequence[object]", value):
                 walk(item)

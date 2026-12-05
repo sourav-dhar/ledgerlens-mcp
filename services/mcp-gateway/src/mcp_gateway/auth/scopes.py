@@ -80,3 +80,12 @@ TOOL_SCOPES: Mapping[str, Scope] = MappingProxyType(
     }
 )
 """The scope each tool requires (LLD §6). A tool missing here cannot be called."""
+
+RESOURCE_SCOPES: Mapping[str, Scope] = MappingProxyType(
+    {
+        "customer": Scope.CUSTOMERS_READ,
+        "kb": Scope.KB_READ,
+    }
+)
+"""The scope reading a resource of each URI scheme requires. A scheme missing here cannot be
+read: a resource is a second way to the same data, so it needs the same scope as the tool."""
