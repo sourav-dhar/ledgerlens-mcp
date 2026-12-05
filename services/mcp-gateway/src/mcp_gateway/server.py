@@ -1,5 +1,7 @@
 """MCP server definition: the pipeline, and every tool, resource and prompt."""
 
+from collections.abc import Awaitable, Callable
+
 import httpx
 import httpx2
 from fastmcp import FastMCP
@@ -45,6 +47,7 @@ def create_server(
     core_api_transport: httpx.AsyncBaseTransport | None = None,
     token_source: TokenSource = get_access_token,
     jwks_client: httpx2.AsyncClient | None = None,
+    breaker_override: Callable[[], Awaitable[bool]] | None = None,
 ) -> FastMCP:
     """Build the MCP server with every tool registered.
 
@@ -59,7 +62,7 @@ def create_server(
         instructions=INSTRUCTIONS,
         auth=build_auth(settings, jwks_client),
         version=__version__,
-        lifespan=lifespan(settings, instance_health, core_api_transport),
+        lifespan=lifespan(settings, instance_health, core_api_transport, breaker_override),
         mask_error_details=True,
         strict_input_validation=True,
     )

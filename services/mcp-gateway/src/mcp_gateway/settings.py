@@ -46,6 +46,8 @@ class Settings(BaseSettings):
     core_api_breaker_window: int = Field(default=20, ge=1)
     core_api_breaker_failure_threshold: float = Field(default=0.5, gt=0, le=1)
     core_api_breaker_open_for_s: float = Field(default=15.0, gt=0)
+    breaker_override_table: str | None = None
+    """The DynamoDB table of ``breaker#<dependency>`` flags; the rate-limit table when unset."""
     breaker_override_ttl_s: float = Field(default=5.0, gt=0)
     """How long the operator's force-open flag is cached (ADR 0006)."""
 

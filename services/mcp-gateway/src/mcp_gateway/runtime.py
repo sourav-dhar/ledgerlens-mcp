@@ -5,11 +5,12 @@ the `Authorize` middleware resolves the principal once per call. Tools read both
 the typed accessors here, so a missing piece is a clear error rather than a `KeyError`.
 """
 
-from collections.abc import AsyncGenerator, Callable, Collection
+from collections.abc import AsyncGenerator, Awaitable, Callable, Collection
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import dataclass
 from typing import Any
 
+import boto3
 import httpx
 from fastmcp import FastMCP
 from fastmcp.server.context import Context
@@ -17,11 +18,13 @@ from pydantic import BaseModel
 
 from mcp_gateway.auth.principal import Principal
 from mcp_gateway.auth.scopes import Scope
+from mcp_gateway.breaker_override import DynamoDbOverride
 from mcp_gateway.clients.core_api import CORE_API, CoreApi
 from mcp_gateway.cursors import Cursors
 from mcp_gateway.errors import DependencyUnavailableError, InternalError
 from mcp_gateway.health import Dependency, InstanceHealth
 from mcp_gateway.masking import mask, reveals_anything
+from mcp_gateway.ratelimit.dynamodb import DYNAMODB_CONFIG
 from mcp_gateway.resilience import core_api_policies
 from mcp_gateway.settings import Settings, split_keys
 
@@ -48,9 +51,23 @@ class Runtime:
     """What `get_service_health` reports; filled in as the instance starts."""
 
 
-def _runtime(settings: Settings, http: httpx.AsyncClient, health: InstanceHealth) -> Runtime:
+def _dynamodb_override(settings: Settings) -> DynamoDbOverride | None:
+    """The shared force-open flag, when a table is configured; without one there is none."""
+    table = settings.breaker_override_table or settings.rate_limit_table
+    if not table:
+        return None
+    client = boto3.client("dynamodb", config=DYNAMODB_CONFIG)  # pyright: ignore[reportUnknownMemberType]
+    return DynamoDbOverride(client, table, CORE_API)
+
+
+def _runtime(
+    settings: Settings,
+    http: httpx.AsyncClient,
+    health: InstanceHealth,
+    override: Callable[[], Awaitable[bool]] | None,
+) -> Runtime:
     key, cursor_keys = settings.internal_signing_key, settings.cursor_keys
-    policies = core_api_policies(settings)
+    policies = core_api_policies(settings, override=override or _dynamodb_override(settings))
     client = (
         None
         if key is None
@@ -75,7 +92,10 @@ def _runtime(settings: Settings, http: httpx.AsyncClient, health: InstanceHealth
 
 
 def lifespan(
-    settings: Settings, health: InstanceHealth, transport: httpx.AsyncBaseTransport | None = None
+    settings: Settings,
+    health: InstanceHealth,
+    transport: httpx.AsyncBaseTransport | None = None,
+    breaker_override: Callable[[], Awaitable[bool]] | None = None,
 ) -> Callable[[FastMCP[Any]], AbstractAsyncContextManager[dict[str, Any]]]:
     """Open the instance's client to core-api for as long as the server runs."""
 
@@ -87,7 +107,7 @@ def lifespan(
         async with httpx.AsyncClient(
             base_url=settings.core_api_url, transport=transport, timeout=timeout
         ) as http:
-            yield {RUNTIME: _runtime(settings, http, health)}
+            yield {RUNTIME: _runtime(settings, http, health, breaker_override)}
 
     return run
 
