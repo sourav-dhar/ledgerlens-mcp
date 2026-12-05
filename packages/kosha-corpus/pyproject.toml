@@ -1,0 +1,13 @@
+[project]
+name = "kosha-corpus"
+version = "0.5.0"
+description = "The Kosha Financial knowledge-base corpus: authored sources rendered deterministically into Markdown, PDF, DOCX, HTML and OpenAPI"
+requires-python = ">=3.13,<3.14"
+dependencies = []
+
+[build-system]
+requires = ["uv_build>=0.13,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "kosha_corpus"
