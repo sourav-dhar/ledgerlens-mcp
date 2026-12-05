@@ -3174,13 +3174,15 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Set when completed. `potential_match` and `true_match` need a human's review."
         },
         "matches": {
+          "description": "Set when completed: the watch-list entries the name matched, if any.",
           "items": {
             "properties": {
               "list_source": {
-                "description": "The (synthetic) watch list a Screening matched against.",
+                "description": "The watch list the name matched.",
                 "enum": [
                   "un_sc",
                   "ofac_sdn",
@@ -3190,9 +3192,11 @@
                 "type": "string"
               },
               "match_score": {
+                "description": "How close the vendor judges the match, 0 to 1.",
                 "type": "number"
               },
               "matched_name": {
+                "description": "The name as the list holds it.",
                 "type": "string"
               }
             },
@@ -3220,7 +3224,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Set when deferred. `vendor_unavailable`: the vendor failed or timed out. `circuit_open`: it has been failing, so it is not being asked until `retry_after_s`. `rate_limited`: the quota for asking it is used up. `busy`: too many screenings are in flight."
         },
         "retry_after_s": {
           "anyOf": [
@@ -3231,7 +3236,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Set when deferred: how many seconds to wait before asking again."
         },
         "screened_at": {
           "anyOf": [
@@ -3243,9 +3249,11 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Set when completed: when the vendor screened the name, in UTC."
         },
         "status": {
+          "description": "`completed`: the vendor answered. `deferred`: it could not be asked now, nothing was screened and nothing was recorded; ask again after `retry_after_s`. A deferred name is not a cleared one.",
           "enum": [
             "completed",
             "deferred"
@@ -3261,7 +3269,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Set when completed: the vendor's reference for this screening."
         }
       },
       "required": [

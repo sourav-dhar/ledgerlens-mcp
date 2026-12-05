@@ -14,16 +14,25 @@ import time
 from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC
 from http import HTTPStatus
-from typing import Literal
+from typing import Annotated, Literal
 
 import httpx
-from pydantic import BaseModel, ConfigDict, ValidationError, field_validator
+from pydantic import (
+    AfterValidator,
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    ValidationError,
+    field_validator,
+)
 
 from kosha_domain.vocabulary import ListSource, ScreeningDecision
 from kosha_resilience import (
     AttemptTimeout,
+    BreakerState,
     BulkheadFull,
     CircuitBreaker,
     CircuitOpen,
@@ -49,21 +58,25 @@ _RETRIED_STATUSES = frozenset(
     {HTTPStatus.BAD_GATEWAY, HTTPStatus.SERVICE_UNAVAILABLE, HTTPStatus.GATEWAY_TIMEOUT}
 )
 _REJECTIONS = frozenset({HTTPStatus.BAD_REQUEST, HTTPStatus.UNPROCESSABLE_ENTITY})
+MAX_MATCHES = 20
+MAX_NAME_CHARS = 200
 
 type DeferralReason = Literal["vendor_unavailable", "circuit_open", "rate_limited", "busy"]
 
 
 class _Vendor(BaseModel):
-    """What the vendor sends: fields the gateway does not use are ignored."""
+    """What the vendor sends, bounded: it is an outside party, so nothing it says is trusted
+    to be in range. Fields the gateway does not use are ignored, and a failed check never
+    puts what the vendor sent into an error or a log."""
 
-    model_config = ConfigDict(frozen=True, extra="ignore")
+    model_config = ConfigDict(frozen=True, extra="ignore", hide_input_in_errors=True)
 
 
 class VendorMatch(_Vendor):
     list_source: ListSource
     """The vendor names lists in capitals (``OFAC_SDN``); the domain's vocabulary is lower case."""
-    matched_name: str
-    match_score: float
+    matched_name: str = Field(max_length=MAX_NAME_CHARS)
+    match_score: float = Field(ge=0, le=1)  # this also refuses NaN
 
     @field_validator("list_source", mode="before")
     @classmethod
@@ -74,10 +87,11 @@ class VendorMatch(_Vendor):
 class Screened(_Vendor):
     """The vendor's answer for one name."""
 
-    vendor_ref: str
+    vendor_ref: str = Field(pattern=r"^VND-[0-9a-f]{10}$")
     decision: ScreeningDecision
-    matches: list[VendorMatch]
-    screened_at: datetime
+    matches: list[VendorMatch] = Field(max_length=MAX_MATCHES)
+    screened_at: Annotated[AwareDatetime, AfterValidator(lambda moment: moment.astimezone(UTC))]
+    """A timestamp with no offset is refused; any other is converted to UTC."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -113,6 +127,15 @@ class OutboundLimiter:
         self._tokens = min(self._burst, self._tokens + 1)
 
 
+class _Throttled(Exception):  # noqa: N818 (carries the vendor's 429 through the policy)
+    """The vendor asked the gateway to slow down: a deferral, which is neither retried nor
+    counted against the vendor, since a vendor that limits us is working."""
+
+    def __init__(self, retry_after_s: float | None) -> None:
+        super().__init__("the screening vendor is limiting the gateway's requests")
+        self.retry_after_s = retry_after_s
+
+
 class _Failure(Exception):  # noqa: N818 (carries the vendor's failure through the policy)
     """The vendor failed in a way that counts against it: the policy sees this, callers never do.
 
@@ -133,34 +156,40 @@ def counts_as_failure(exc: Exception) -> bool:
 def _classify(exc: Exception) -> Retry | None:
     """What the retrier may repeat: transient failures, and an attempt that ran out of time."""
     if isinstance(exc, _Failure) and exc.retry:
-        return Retry()
+        return Retry(after_s=exc.retry_after_s)
     if isinstance(exc, AttemptTimeout):
         return Retry()
     return None
 
 
 def _is_transient(exc: httpx.TransportError) -> bool:
-    return isinstance(exc, httpx.TimeoutException | httpx.NetworkError | httpx.RemoteProtocolError)
+    """Only a failure before the request was sent, or no answer at all, may be repeated: a
+    connection that broke after sending may mean the vendor already screened the name."""
+    return isinstance(exc, httpx.ConnectError | httpx.TimeoutException)
 
 
-def _retry_after(response: httpx.Response) -> float | None:
+def _retry_after(response: httpx.Response, *, at_most_s: float) -> float | None:
+    """The wait the vendor asked for, if it is a usable number, never more than ``at_most_s``."""
     try:
-        return max(0.0, float(response.headers["Retry-After"]))
+        asked_s = float(response.headers["Retry-After"])
     except (KeyError, ValueError):
         return None
+    return min(max(0.0, asked_s), at_most_s) if math.isfinite(asked_s) else None
 
 
-def _rejection(response: httpx.Response) -> str:
-    """The vendor's message for a rejected name, if the body has the shape it promises."""
+def _log_rejection(response: httpx.Response) -> None:
+    """Record the vendor's error code; its message is free text and never goes further."""
     try:
         body = response.json()
     except ValueError:
-        return "the screening vendor rejected the name"
+        body = None
+    code = None
     match body:
-        case {"error": {"message": str() as message}}:
-            return message
+        case {"error": {"code": str() as code}}:
+            pass
         case _:
-            return "the screening vendor rejected the name"
+            pass
+    logger.info("the screening vendor rejected a name: %s", code)
 
 
 class ScreeningVendor:
@@ -172,7 +201,7 @@ class ScreeningVendor:
         *,
         policy: Policy,
         limiter: OutboundLimiter,
-        circuit_retry_after_s: float,
+        max_retry_after_s: float,
         monotonic: Callable[[], float] = time.monotonic,
     ) -> None:
         self._http = http
@@ -180,7 +209,7 @@ class ScreeningVendor:
         self._latencies_s: deque[float] = deque(maxlen=_LATENCY_WINDOW)
         self._policy = policy
         self._limiter = limiter
-        self._circuit_retry_after_s = circuit_retry_after_s
+        self._max_retry_after_s = max_retry_after_s
 
     @property
     def breaker(self) -> CircuitBreaker:
@@ -194,47 +223,20 @@ class ScreeningVendor:
 
     async def screen(self, name: str) -> Screened | Deferred:
         """Screen ``name`` now, or say why it cannot be done now and when to ask again."""
+        breaker = self._policy.breaker
+        await breaker.refresh()
+        if breaker.state in (BreakerState.OPEN, BreakerState.FORCED_OPEN):
+            return self._circuit_open()  # before the quota: no token is spent on a refusal
         wait_s = self._limiter.take()
         if wait_s > 0:
             return Deferred("rate_limited", math.ceil(wait_s * 100) / 100)
 
-        async def attempt() -> httpx.Response:
-            started = self._monotonic()
-            try:
-                response = await self._http.post("/v1/screen", json={"name": name})
-            except httpx.TransportError as exc:
-                raise _Failure(
-                    "the screening vendor could not be reached", retry=_is_transient(exc)
-                ) from exc
-            if response.is_success:
-                self._latencies_s.append(self._monotonic() - started)
-                return response
-            status = response.status_code
-            if status in _REJECTIONS:
-                raise InvalidArgumentError(_rejection(response))  # the caller's mistake
-            if status >= HTTPStatus.INTERNAL_SERVER_ERROR:
-                raise _Failure(
-                    f"the screening vendor answered {status}",
-                    retry=status in _RETRIED_STATUSES,
-                    retry_after_s=_retry_after(response),
-                )
-            logger.error("the screening vendor answered %s to the gateway's request", status)
-            raise InternalError("the screening vendor refused the gateway's request")
-
         try:
             response = await self._policy.execute(
-                attempt, classify=_classify, deadline=CURRENT.get()
+                lambda: self._attempt(name), classify=_classify, deadline=CURRENT.get()
             )
-        except _Failure as failure:
-            return Deferred("vendor_unavailable", failure.retry_after_s or DEFAULT_RETRY_AFTER_S)
-        except AttemptTimeout:
-            return Deferred("vendor_unavailable", DEFAULT_RETRY_AFTER_S)
-        except CircuitOpen:
-            self._limiter.give_back()
-            return Deferred("circuit_open", self._circuit_retry_after_s)
-        except BulkheadFull:
-            self._limiter.give_back()
-            return Deferred("busy", BUSY_RETRY_AFTER_S)
+        except (_Failure, _Throttled, AttemptTimeout, CircuitOpen, BulkheadFull) as exc:
+            return self._deferral(exc)
         except DeadlineExceeded as exc:
             self._limiter.give_back()
             msg = "the screening vendor could not be asked within the request's budget"
@@ -244,3 +246,63 @@ class ScreeningVendor:
         except ValidationError:
             logger.exception("the screening vendor's answer broke the contract")
             raise InternalError("the screening vendor answered in an unexpected shape") from None
+
+    async def _attempt(self, name: str) -> httpx.Response:
+        """One request to the vendor: its answer, or the failure the policy should judge."""
+        started = self._monotonic()
+        try:
+            response = await self._http.post("/v1/screen", json={"name": name})
+        except httpx.UnsupportedProtocol as exc:
+            logger.error("the screening vendor's address is unusable: %s", exc)  # noqa: TRY400
+            msg = "the screening vendor is misconfigured"
+            raise InternalError(msg) from exc
+        except httpx.TransportError as exc:
+            raise _Failure(
+                "the screening vendor could not be reached", retry=_is_transient(exc)
+            ) from exc
+        if response.is_success:
+            self._latencies_s.append(self._monotonic() - started)
+            return response
+        status = response.status_code
+        wait = _retry_after(response, at_most_s=self._max_retry_after_s)
+        if status in _REJECTIONS:
+            _log_rejection(response)
+            msg = "the screening vendor rejected the name"
+            raise InvalidArgumentError(msg)  # the caller's mistake
+        if status == HTTPStatus.TOO_MANY_REQUESTS:
+            raise _Throttled(wait)
+        if status >= HTTPStatus.INTERNAL_SERVER_ERROR:
+            raise _Failure(
+                f"the screening vendor answered {status}",
+                retry=status in _RETRIED_STATUSES,
+                retry_after_s=wait,
+            )
+        # 401, 403, 404 and the like: the gateway's own configuration, not the vendor's health.
+        logger.error("the screening vendor answered %s to the gateway's request", status)
+        raise InternalError("the screening vendor refused the gateway's request")
+
+    def _deferral(
+        self, exc: _Failure | _Throttled | AttemptTimeout | CircuitOpen | BulkheadFull
+    ) -> Deferred:
+        """What the agent is told when the policy gave up or refused to start."""
+        match exc:
+            case CircuitOpen():
+                self._limiter.give_back()  # refused by a half-open breaker's probe limit
+                return self._circuit_open()
+            case BulkheadFull():
+                self._limiter.give_back()
+                return Deferred("busy", BUSY_RETRY_AFTER_S)
+            case _Throttled():
+                wait = BUSY_RETRY_AFTER_S if exc.retry_after_s is None else exc.retry_after_s
+                return Deferred("rate_limited", wait)
+            case _Failure():
+                wait = DEFAULT_RETRY_AFTER_S if exc.retry_after_s is None else exc.retry_after_s
+                return Deferred("vendor_unavailable", wait)
+            case AttemptTimeout():
+                return Deferred("vendor_unavailable", DEFAULT_RETRY_AFTER_S)
+
+    def _circuit_open(self) -> Deferred:
+        """Why not now, and when the breaker next lets a call through (never under a second)."""
+        return Deferred(
+            "circuit_open", max(BUSY_RETRY_AFTER_S, self._policy.breaker.reopens_in_s())
+        )

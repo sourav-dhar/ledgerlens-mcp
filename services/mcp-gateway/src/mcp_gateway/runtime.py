@@ -5,6 +5,7 @@ the `Authorize` middleware resolves the principal once per call. Tools read both
 the typed accessors here, so a missing piece is a clear error rather than a `KeyError`.
 """
 
+import asyncio
 import time
 from collections.abc import AsyncGenerator, Awaitable, Callable, Collection
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
@@ -56,13 +57,13 @@ class Runtime:
     """The screening vendor's client; ``None`` only in a hand-built runtime."""
 
 
-def _dynamodb_override(settings: Settings) -> DynamoDbOverride | None:
-    """The shared force-open flag, when a table is configured; without one there is none."""
+def _dynamodb_override(settings: Settings, dependency: str) -> DynamoDbOverride | None:
+    """The shared force-open flag of ``dependency``, when a table is configured; else none."""
     table = settings.breaker_override_table or settings.rate_limit_table
     if not table:
         return None
     client = boto3.client("dynamodb", config=DYNAMODB_CONFIG)  # pyright: ignore[reportUnknownMemberType]
-    return DynamoDbOverride(client, table, CORE_API)
+    return DynamoDbOverride(client, table, dependency)
 
 
 def _runtime(
@@ -70,10 +71,16 @@ def _runtime(
     http: httpx.AsyncClient,
     vendor_http: httpx.AsyncClient,
     health: InstanceHealth,
+    *,
     override: Callable[[], Awaitable[bool]] | None,
+    screening_override: Callable[[], Awaitable[bool]] | None,
+    screening_sleep: Callable[[float], Awaitable[None]],
+    screening_clock: Callable[[], float],
 ) -> Runtime:
     key, cursor_keys = settings.internal_signing_key, settings.cursor_keys
-    policies = core_api_policies(settings, override=override or _dynamodb_override(settings))
+    policies = core_api_policies(
+        settings, override=override or _dynamodb_override(settings, CORE_API)
+    )
     client = (
         None
         if key is None
@@ -90,11 +97,16 @@ def _runtime(
     )
     screening = ScreeningVendor(
         vendor_http,
-        policy=screening_policy(settings),
+        policy=screening_policy(
+            settings,
+            sleep=screening_sleep,
+            clock=screening_clock,
+            override=screening_override or _dynamodb_override(settings, SCREENING_SIM),
+        ),
         limiter=OutboundLimiter(
             settings.screening_rate_per_s, settings.screening_burst, clock=time.monotonic
         ),
-        circuit_retry_after_s=settings.screening_breaker_open_for_s,
+        max_retry_after_s=settings.screening_breaker_open_for_s,
     )
     health.dependencies[SCREENING_SIM] = Dependency(
         breaker=screening.breaker, latency_ms=screening.latency_ms
@@ -117,6 +129,9 @@ def lifespan(
     breaker_override: Callable[[], Awaitable[bool]] | None = None,
     chaos_effects: Effects | None = None,
     screening_transport: httpx.AsyncBaseTransport | None = None,
+    screening_breaker_override: Callable[[], Awaitable[bool]] | None = None,
+    screening_sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+    screening_clock: Callable[[], float] = time.time,
 ) -> Callable[[FastMCP[Any]], AbstractAsyncContextManager[dict[str, Any]]]:
     """Open the instance's clients to core-api and the screening vendor while the server runs."""
 
@@ -151,7 +166,18 @@ def lifespan(
                 timeout=vendor_timeout,
             ) as vendor_http,
         ):
-            yield {RUNTIME: _runtime(settings, http, vendor_http, health, breaker_override)}
+            yield {
+                RUNTIME: _runtime(
+                    settings,
+                    http,
+                    vendor_http,
+                    health,
+                    override=breaker_override,
+                    screening_override=screening_breaker_override,
+                    screening_sleep=screening_sleep,
+                    screening_clock=screening_clock,
+                )
+            }
 
     return run
 

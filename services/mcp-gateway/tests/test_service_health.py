@@ -7,6 +7,7 @@ from typing import Any
 import httpx
 import pytest
 from fake_screening import FakeScreeningSim, unavailable
+from fake_time import FakeClock
 from fastmcp import Client
 from gateway_harness import SETTINGS, FakeCoreApi, access_token, core_api_error, gateway
 from gateway_http import call, serve
@@ -186,3 +187,62 @@ async def test_an_operator_forcing_core_api_open_shows_in_health_and_stops_calls
         operator.forced = False
         await asyncio.sleep(0.01)
         assert (await _health(client))["dependencies"][0]["breaker_state"] == "closed"
+
+
+async def test_an_operator_forcing_the_vendor_open_shows_in_health_and_stops_its_calls() -> None:
+    operator, clock = Operator(), FakeClock()
+    vendor = FakeScreeningSim()
+    server = gateway(
+        FakeCoreApi(),
+        access_token(),
+        screening_transport=vendor,
+        screening_breaker_override=operator,
+        screening_clock=clock,
+    )
+    async with Client(server) as client:
+        operator.forced = True
+        clock.advance(6.0)  # past the flag's 5 s cache
+        health = await _health(client)
+        refused = await client.call_tool("screen_entity", {"name": "Ravi Kumar"})
+
+        operator.forced = False
+        clock.advance(6.0)
+        lifted = await _health(client)
+
+    core_api, screening = health["dependencies"]
+    assert (health["status"], core_api["breaker_state"]) == ("degraded", "closed")
+    assert (screening["name"], screening["breaker_state"]) == ("screening-sim", "forced_open")
+    assert refused.structured_content is not None
+    assert (refused.structured_content["status"], refused.structured_content["reason"]) == (
+        "deferred",
+        "circuit_open",
+    )
+    assert vendor.requests == []
+    assert lifted["dependencies"][1]["breaker_state"] == "closed"
+
+
+class _FakeDynamoDb:
+    """The shared table's client, keeping the flags the gateway asked for."""
+
+    def __init__(self) -> None:
+        self.asked: list[str] = []
+
+    def get_item(self, **request: Any) -> dict[str, Any]:
+        self.asked.append(request["Key"]["pk"]["S"])
+        return {}
+
+
+async def test_each_dependency_reads_its_own_flag_from_the_shared_table(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    table = _FakeDynamoDb()
+
+    def fake_client(*_args: Any, **_kwargs: Any) -> _FakeDynamoDb:
+        return table
+
+    monkeypatch.setattr("mcp_gateway.runtime.boto3.client", fake_client)
+    settings = SETTINGS.model_copy(update={"breaker_override_table": "kosha-breakers"})
+    async with Client(gateway(FakeCoreApi(), access_token(), settings=settings)) as client:
+        await _health(client)
+
+    assert sorted(table.asked) == ["breaker#core-api", "breaker#screening-sim"]
