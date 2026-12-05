@@ -307,6 +307,12 @@ class CoreApi:
                 msg = "too little of the time allowed for this call is left to ask core-api"
                 raise DeadlineExceeded(msg)
             started = self._monotonic()
+            # What core-api can use is what is left after both margins. If that is less than an
+            # attempt is allowed, a 504 may be the caller's budget running out, not core-api being
+            # slow, and it must not count against core-api.
+            budget_limited = (
+                deadline is not None and deadline.remaining() - START_FLOOR_S < policy.attempt_cap_s
+            )
             try:
                 response = await self._http.request(
                     method, path, params=params, content=content, headers=headers, auth=auth
@@ -317,6 +323,9 @@ class CoreApi:
                 self._latencies_s.append(self._monotonic() - started)
                 return response
             error = _from_response(response)
+            if budget_limited and response.status_code == HTTPStatus.GATEWAY_TIMEOUT:
+                msg = "core-api ran out of the time this call allowed it"
+                raise DeadlineExceeded(msg)
             if response.status_code == HTTPStatus.TOO_MANY_REQUESTS:
                 raise _Failure(error, retry=True, wait_s=error.retry_after_s, counts=False)
             if response.status_code in _TRANSIENT_STATUSES:

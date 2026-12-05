@@ -6,7 +6,7 @@ from fake_time import FakeClock
 from kosha_resilience.breaker import BreakerState, CircuitBreaker
 from kosha_resilience.bulkhead import Bulkhead
 from kosha_resilience.deadline import Deadline
-from kosha_resilience.errors import BulkheadFull, CircuitOpen, DeadlineExceeded
+from kosha_resilience.errors import AttemptTimeout, BulkheadFull, CircuitOpen, DeadlineExceeded
 from kosha_resilience.policy import Policy
 from kosha_resilience.retry import Retrier, Retry, RetryBudget
 
@@ -158,3 +158,54 @@ async def test_an_open_breaker_refuses_without_calling_and_gives_back_the_slot()
 
     assert downstream.calls == 0
     assert guarded.bulkhead.in_flight == 0
+
+
+def _timeout_counting_policy(clock: FakeClock, *, attempt_cap_s: float) -> Policy:
+    """As the gateway's clients are built: an attempt that times out is a failure."""
+    return Policy(
+        bulkhead=Bulkhead("core-api", limit=4),
+        breaker=CircuitBreaker(
+            "core-api",
+            window=2,
+            failure_threshold=0.5,
+            open_for_s=15.0,
+            clock=clock,
+            is_failure=lambda exc: isinstance(exc, AttemptTimeout),
+        ),
+        retrier=Retrier(max_attempts=1, attempt_cap_s=attempt_cap_s, sleep=clock.sleep),
+    )
+
+
+async def _hangs() -> str:
+    await asyncio.sleep(3600)
+    return "never"
+
+
+async def test_timeouts_a_short_budget_caused_never_open_the_breaker() -> None:
+    clock = FakeClock()
+    guarded = _timeout_counting_policy(clock, attempt_cap_s=3600.0)
+
+    for _ in range(4):  # a healthy-but-slow dependency and callers with 20 ms to spare
+        with pytest.raises(DeadlineExceeded):
+            await guarded.execute(
+                _hangs, classify=transient, deadline=Deadline.after(0.12, clock=clock)
+            )
+
+    assert guarded.breaker.state is BreakerState.CLOSED
+
+
+async def test_timeouts_the_attempt_cap_caused_still_open_it() -> None:
+    clock = FakeClock()
+    guarded = _timeout_counting_policy(clock, attempt_cap_s=0.02)
+
+    for _ in range(2):  # the same slowness with all the budget in the world: the dependency
+        with pytest.raises(AttemptTimeout):
+            await guarded.execute(
+                _hangs, classify=transient, deadline=Deadline.after(10.0, clock=clock)
+            )
+
+    assert guarded.breaker.state is BreakerState.OPEN
+
+
+def test_a_policy_says_how_long_one_attempt_may_take_when_the_budget_does_not_shorten_it() -> None:
+    assert policy(FakeClock()).attempt_cap_s == 2.0

@@ -612,3 +612,26 @@ async def test_a_budget_that_runs_out_between_attempts_is_deadline_exceeded_not_
         await _get_with(api, Deadline.after(0.6, clock=clock))
 
     assert ate_the_budget == 1
+
+
+async def _breaker_after_a_504(budget_s: float) -> BreakerState:
+    script = Script(_error(504, "deadline_exceeded"))  # what core-api sends when its time is up
+    policies = _policies(
+        attempts=1, core_api_breaker_window=1, core_api_breaker_failure_threshold=0.5
+    )
+    http = httpx.AsyncClient(transport=httpx.MockTransport(script), base_url="http://core-api")
+    with pytest.raises(DeadlineExceededError):
+        await _get_with(_client(http, policies), Deadline.after(budget_s, clock=FakeClock()))
+    return policies.breaker.state
+
+
+async def test_a_504_to_an_attempt_a_short_budget_limited_is_not_core_apis_failure() -> None:
+    # 0.5 s left leaves core-api 0.25 s after the two margins, less than the 2 s a read is
+    # allowed: core-api's time ran out because the caller's did, not because core-api is slow.
+    assert await _breaker_after_a_504(0.5) is BreakerState.CLOSED
+
+
+async def test_a_504_to_an_attempt_with_all_the_time_it_is_meant_to_need_is_core_apis_failure() -> (
+    None
+):
+    assert await _breaker_after_a_504(10.0) is BreakerState.OPEN

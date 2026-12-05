@@ -622,3 +622,43 @@ async def test_the_wait_for_an_open_breaker_is_rounded_up_to_a_hundredth_of_a_se
     clock.advance(10.123456)  # 19.876544 s left
 
     assert await vendor.screen("b") == Deferred("circuit_open", 19.88)
+
+
+class HangingVendor(httpx.AsyncBaseTransport):
+    """A healthy-but-slow vendor: it never answers within any time the tests allow."""
+
+    async def handle_async_request(self, request: httpx.Request) -> httpx.Response:  # noqa: ARG002
+        await asyncio.sleep(3600)
+        raise AssertionError("unreachable")  # pragma: no cover
+
+
+async def test_timeouts_a_short_budget_caused_never_open_the_vendors_breaker() -> None:
+    vendor = _vendor(HangingVendor(), screening_breaker_window=2)
+
+    for _ in range(4):  # callers with 120 ms to spare, so 20 ms per attempt: not the vendor's fault
+        token = CURRENT.set(Deadline.after(0.12))
+        try:
+            with pytest.raises(DeadlineExceededError):
+                await vendor.screen("Ravi Kumar")
+        finally:
+            CURRENT.reset(token)
+
+    assert vendor.breaker.state is BreakerState.CLOSED
+
+
+async def test_timeouts_the_attempt_cap_caused_still_open_the_vendors_breaker() -> None:
+    vendor = _vendor(
+        HangingVendor(),
+        screening_breaker_window=2,
+        screening_attempt_cap_s=0.02,
+        screening_attempts=1,
+    )
+
+    for _ in range(2):  # the same slowness with budget to spare: the cap ended it
+        token = CURRENT.set(Deadline.after(3.0))
+        try:
+            assert await vendor.screen("Ravi Kumar") == Deferred("vendor_unavailable", 5.0)
+        finally:
+            CURRENT.reset(token)
+
+    assert vendor.breaker.state is BreakerState.OPEN
