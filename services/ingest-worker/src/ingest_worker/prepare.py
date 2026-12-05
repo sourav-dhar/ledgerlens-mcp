@@ -72,6 +72,10 @@ class PreparedDocument:
     """Of the file's bytes: an unchanged file is recognised and skipped."""
 
 
+MAX_FILE_BYTES = 10 * 1024 * 1024
+"""The largest file ingestion reads; corpus files are tens of kilobytes."""
+
+
 VERSION = re.compile(r"^[0-9]+(\.[0-9]+)*$")
 DOC_CODE = re.compile(r"^[A-Z]{2,4}-[A-Z]{2,5}-[0-9]{3}$")
 """The database's own checks on ``kb.documents``, applied before a write can fail on them."""
@@ -209,7 +213,11 @@ def _value(label: str) -> str:
 def _record(blocks: list[Block], source_format: SourceFormat, filename: str) -> DocumentRecord:
     title = next((b.text for b in blocks if isinstance(b, Heading) and b.level == 1), None)
     control = next(
-        (b for b in blocks if isinstance(b, Table) and b.rows and b.rows[0][0] == _CONTROL),
+        (
+            b
+            for b in blocks
+            if isinstance(b, Table) and b.rows and b.rows[0] and b.rows[0][0] == _CONTROL
+        ),
         None,
     )
     if title is None or control is None:
@@ -287,9 +295,30 @@ def _operation_text(
         code: _resolve(document, response) for code, response in op.get("responses", {}).items()
     }
     if responses:
-        described = [f"{code} {r.get('description', '').strip()}" for code, r in responses.items()]
+        described: list[str] = []
+        size = sum(len(part) for part in parts)
+        for code, response in responses.items():
+            text = str(response.get("description", "")).strip()
+            size += len(text)
+            if size > MAX_TEXT_CHARS:  # measured before the text is built, not after
+                msg = f"an operation expands into more than {MAX_TEXT_CHARS:,} characters of text"
+                raise LimitExceeded(msg)
+            described.append(f"{code} {text}")
         parts.append("Responses: " + "; ".join(described))
     return "\n\n".join(parts)
+
+
+MAX_TEXT_CHARS = 2 * MAX_FILE_BYTES
+"""The most text one document may become. References (an OpenAPI ``$ref`` written out at each
+use) can turn a small file into hundreds of megabytes; corpus documents are tens of kilobytes."""
+
+
+def _check_text(chunks: list[ChunkRecord], filename: str = "") -> None:
+    total = sum(len(c.content) for c in chunks)
+    if total > MAX_TEXT_CHARS:
+        where = f"{filename}: " if filename else ""
+        msg = f"{where}expands into more than {MAX_TEXT_CHARS:,} characters of text"
+        raise LimitExceeded(msg)
 
 
 def _operations(document: dict[str, Any]) -> list[ChunkRecord]:
@@ -308,10 +337,16 @@ def _operations(document: dict[str, Any]) -> list[ChunkRecord]:
         for method in _METHODS
         if method in item
     ]
+    total = 0
     for heading, item, op in operations:
-        content = _operation_text(document, heading, item, op)
         path = str(op.get("operationId", heading))
-        chunks.append(ChunkRecord(len(chunks), path, content, token_estimate(content)))
+        text = _operation_text(document, heading, item, op)
+        total += len(text)
+        if total > MAX_TEXT_CHARS:
+            msg = f"expands into more than {MAX_TEXT_CHARS:,} characters of text"
+            raise LimitExceeded(msg)
+        for content in _split([text]):
+            chunks.append(ChunkRecord(len(chunks), path, content, token_estimate(content)))
     return chunks
 
 
@@ -386,10 +421,6 @@ def _why(exc: BaseException) -> str:
     return str(exc) if isinstance(exc, LimitExceeded) else type(exc).__name__
 
 
-MAX_FILE_BYTES = 10 * 1024 * 1024
-"""The largest file ingestion reads; corpus files are tens of kilobytes."""
-
-
 def _yaml(data: bytes) -> Any:
     """``data`` parsed as YAML without aliases: an alias is a reference, and a few hundred
     bytes of nested aliases expand to gigabytes once the document is turned into text."""
@@ -415,6 +446,7 @@ def prepare(data: bytes, filename: str) -> PreparedDocument:
     else:
         blocks = _blocks(data, source_format, filename)
         record, chunks = _record(blocks, source_format, filename), _chunks(blocks)
+    _check_text(list(chunks), filename)
     if not chunks:
         msg = f"{filename}: no sections below the title, so nothing to retrieve"
         raise UnreadableDocument(msg)
