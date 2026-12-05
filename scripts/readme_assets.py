@@ -110,6 +110,12 @@ def version() -> str:
     return f"v{manifest['.']}"
 
 
+def phase_status() -> str:
+    done = FACTS["phases_done"]
+    last = f"P0–P{done - 1}" if done > 1 else "P0"
+    return f"{last} complete  ·  P{done} next" if done < len(PHASES) else f"{last} complete"
+
+
 def count(pattern: str, directory: str) -> int:
     return len(list((ROOT / directory).glob(pattern)))
 
@@ -171,7 +177,7 @@ def hero() -> str:
         + t(
             118,
             64,
-            f"{version()}  ·  P0–P3 complete  ·  P4 next",
+            f"{version()}  ·  {phase_status()}",
             13,
             INK,
             600,
@@ -204,16 +210,17 @@ def hero() -> str:
 
 # ----------------------------------------------------------------------------- pipeline
 
+# (number, name, caption lines, refusal, colour, phases that must be done for it to be built)
 STAGES = [
-    ("1", "Load shed", ["in-flight cap"], "503", RED, False),
-    ("2", "Authenticate", ["JWT · JWKS", "RS256"], "401", RED, False),
-    ("3", "Rate limit", ["2 buckets", "weighted"], "429", AMBER, False),
-    ("4", "Authorize", ["Role + scope", "per tool"], "forbidden", AMBER, False),
-    ("5", "Chaos", ["fault injection"], "P4", DIM, True),
-    ("6", "Deadline", ["request budget"], "P4", DIM, True),
-    ("7", "Tool", ["validate input", "call core-api"], "invalid_argument", AMBER, False),
-    ("8", "Mask", ["per Role", "PII rules"], "never fails", GREEN, False),
-    ("9", "Audit", ["every call", "hash, not args"], "never fails", GREEN, False),
+    ("1", "Load shed", ["in-flight cap"], "503", RED, 0),
+    ("2", "Authenticate", ["JWT · JWKS", "RS256"], "401", RED, 0),
+    ("3", "Rate limit", ["2 buckets", "weighted"], "429", AMBER, 0),
+    ("4", "Authorize", ["Role + scope", "per tool"], "forbidden", AMBER, 0),
+    ("5", "Chaos", ["fault injection"], "P4", DIM, 5),
+    ("6", "Deadline", ["request budget"], "P4", DIM, 5),
+    ("7", "Tool", ["validate input", "call core-api"], "invalid_argument", AMBER, 0),
+    ("8", "Mask", ["per Role", "PII rules"], "never fails", GREEN, 0),
+    ("9", "Audit", ["every call", "hash, not args"], "never fails", GREEN, 0),
 ]
 
 
@@ -222,7 +229,8 @@ def pipeline() -> str:
     x0, cw, gap, y, ch = 31, 122, 15, 150, 170
     period = 10.0
     cards = ""
-    for i, (num, name, lines, code, colour, later) in enumerate(STAGES):
+    for i, (num, name, lines, code, colour, ready_at) in enumerate(STAGES):
+        later = FACTS["phases_done"] < ready_at
         x = x0 + i * (cw + gap)
         centre = x + cw / 2
         delay = (centre - 20) / 1240 * period
@@ -275,14 +283,18 @@ def pipeline() -> str:
         + cards
         + f'<circle r="7" cy="112" fill="{CYAN}" filter="url(#glow)"><animate attributeName="cx" values="20;1260" '
         f'dur="{period}s" repeatCount="indefinite"/></circle>'
-        + t(
-            640,
-            416,
-            "Gates 5 and 6 (fault injection, request deadlines) arrive with the resilience toolkit in P4.",
-            13,
-            DIM,
-            400,
-            "middle",
+        + (
+            t(
+                640,
+                416,
+                "Gates 5 and 6 (fault injection, request deadlines) arrive with the resilience toolkit in P4.",
+                13,
+                DIM,
+                400,
+                "middle",
+            )
+            if any(FACTS["phases_done"] < stage[5] for stage in STAGES)
+            else ""
         )
     )
     return svg(w, h, body, BG + GRID + GLOW, css)
