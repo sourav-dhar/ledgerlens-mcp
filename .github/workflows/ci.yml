@@ -139,10 +139,11 @@ jobs:
         run: uv sync --locked --all-packages
       - name: Start the database and LocalStack
         run: docker compose up -d --wait db localstack
-      - name: Migrate and load a tenth of the dataset
+      - name: Migrate, load a tenth of the dataset, and ingest the corpus
         run: |
           uv run poe migrate
           uv run poe seed-data --scale 0.1
+          uv run poe corpus-load
       - name: Start the services
         run: docker compose up --build -d --wait
       - name: Run the end-to-end tests

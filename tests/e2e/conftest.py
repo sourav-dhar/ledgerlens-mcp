@@ -158,7 +158,9 @@ def seed(db: psycopg.Connection) -> Iterator[Seed]:
         lost_txn_id = fresh_debit("ops.transaction_reviews")
 
     doc_id = rows.document(db, classification="confidential")
-    rows.chunk(db, doc_id, "confidential", chunk_index=0, content="Escalate structuring alerts.")
+    # A word no corpus document uses, so the real corpus cannot crowd this chunk out.
+    tagged = "Escalate structuring alerts tagged zygocactus."
+    rows.chunk(db, doc_id, "confidential", chunk_index=0, content=tagged)
     rows.chunk(db, doc_id, "confidential", chunk_index=1, content="Record the reason in the case.")
     [(doc_code,)] = db.execute(
         "SELECT doc_code FROM kb.documents WHERE doc_id = %s", [doc_id]

@@ -1,0 +1,57 @@
+"""`python -m ingest_worker load <folder>` ingests every corpus file under it."""
+
+from pathlib import Path
+
+import pytest
+from corpus_files import corpus_file
+from httpx import AsyncClient
+
+from ingest_worker.__main__ import main
+
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
+
+
+async def test_a_folder_is_loaded_once_and_then_found_unchanged(
+    api: AsyncClient,
+    api_database_url: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    (tmp_path / "compliance").mkdir()
+    (tmp_path / "compliance" / "CMP-SOP-961@1.0.md").write_bytes(
+        corpus_file("CMP-SOP-961", "jabuticaba")
+    )
+    (tmp_path / "compliance" / "CMP-SOP-962@1.0.md").write_bytes(
+        corpus_file("CMP-SOP-962", "cupuacu")
+    )
+    (tmp_path / "README.txt").write_text("not a corpus file", encoding="utf-8")
+    monkeypatch.setenv("DATABASE_URL", api_database_url)
+
+    main(["load", str(tmp_path)])
+    main(["load", str(tmp_path)])
+
+    assert capsys.readouterr().out.splitlines() == [
+        "2 files: 2 ingested, 0 replaced, 0 unchanged",
+        "2 files: 0 ingested, 0 replaced, 2 unchanged",
+    ]
+    response = await api.get("/v1/kb/search", params={"q": "jabuticaba"})
+    assert [r["doc_code"] for r in response.json()["results"]] == ["CMP-SOP-961"]
+
+
+def test_a_file_that_cannot_be_a_document_fails_the_load_after_the_others(
+    api_database_url: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    (tmp_path / "CMP-SOP-963@1.0.md").write_bytes(corpus_file("CMP-SOP-963", "salak"))
+    (tmp_path / "CMP-SOP-964@1.0.md").write_text("## 1 No control block\n", encoding="utf-8")
+    monkeypatch.setenv("DATABASE_URL", api_database_url)
+
+    with pytest.raises(SystemExit, match="1 file could not be ingested"):
+        main(["load", str(tmp_path)])
+
+    out = capsys.readouterr().out
+    assert "CMP-SOP-964@1.0.md: no title and document-control block" in out
+    assert "2 files: 1 ingested, 0 replaced, 0 unchanged, 1 unreadable" in out

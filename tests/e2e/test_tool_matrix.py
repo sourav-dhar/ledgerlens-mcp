@@ -102,7 +102,7 @@ async def test_the_knowledge_base_shows_each_role_only_what_its_ceiling_allows(
     found: dict[str, list[str]] = {}
     for role in Role:
         async with mcp(caller(role)) as client:
-            result = await client.call_tool("search_knowledge_base", {"query": "structuring"})
+            result = await client.call_tool("search_knowledge_base", {"query": "zygocactus"})
         assert result.structured_content is not None
         found[role.value] = [p["doc_code"] for p in result.structured_content["passages"]]
 

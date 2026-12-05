@@ -1,0 +1,159 @@
+"""Write a prepared document into ``kb.documents`` and ``kb.chunks``, in one transaction.
+
+Runs as ``kosha_ingest`` (revision 0009), the only role that may write the knowledge base.
+The transaction makes each outcome all or nothing: a reader sees the old chunks or the new
+ones, never a mix, and a new effective version and its predecessor's demotion to superseded
+commit together, so a document never has two effective versions or none.
+"""
+
+from enum import StrEnum
+
+import psycopg
+from psycopg.rows import dict_row
+from psycopg.types.json import Jsonb
+
+from ingest_worker.prepare import PreparedDocument
+from kosha_domain.ids import IdPrefix, new_id
+from kosha_domain.vocabulary import DocumentStatus
+
+ROLE = "kosha_ingest"
+
+
+class Outcome(StrEnum):
+    INGESTED = "ingested"
+    """A version not seen before."""
+    REPLACED = "replaced"
+    """The same version with different bytes: its record and chunks replaced."""
+    UNCHANGED = "unchanged"
+    """The same bytes as the stored version: nothing written."""
+
+
+def _version_key(version: str) -> tuple[int, ...]:
+    return tuple(int(part) for part in version.split("."))
+
+
+_FIND = """
+    SELECT doc_id, sha256 FROM kb.documents
+    WHERE doc_code = %(doc_code)s AND version = %(version)s
+    FOR UPDATE
+"""
+
+_UPDATE = """
+    UPDATE kb.documents SET
+    title = %(title)s, department = %(department)s, doc_type = %(doc_type)s,
+    status = %(status)s, effective_date = %(effective_date)s, review_due = %(review_due)s,
+    owner_role = %(owner_role)s, approver = %(approver)s,
+    classification = %(classification)s, source_format = %(source_format)s,
+    s3_uri = %(s3_uri)s, sha256 = %(sha256)s, regulatory_refs = %(regulatory_refs)s,
+    tags = %(tags)s, supersedes_doc_id = %(supersedes_doc_id)s
+    WHERE doc_id = %(doc_id)s
+"""
+
+_INSERT = """
+    INSERT INTO kb.documents (
+        doc_id, doc_code, version, title, department, doc_type, status, effective_date,
+        review_due, owner_role, approver, classification, source_format, s3_uri, sha256,
+        regulatory_refs, tags, supersedes_doc_id
+    ) VALUES (
+        %(doc_id)s, %(doc_code)s, %(version)s, %(title)s, %(department)s, %(doc_type)s,
+        %(status)s, %(effective_date)s, %(review_due)s, %(owner_role)s, %(approver)s,
+        %(classification)s, %(source_format)s, %(s3_uri)s, %(sha256)s, %(regulatory_refs)s,
+        %(tags)s, %(supersedes_doc_id)s
+    )
+"""
+
+_CHUNK = """
+    INSERT INTO kb.chunks (
+        chunk_id, doc_id, classification, chunk_index, section_path, content, token_count,
+        metadata
+    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+"""
+
+
+def _settle_versions(
+    conn: psycopg.Connection, prepared: PreparedDocument
+) -> tuple[str, str | None]:
+    """The status to store this version with, and the version it supersedes.
+
+    Locks the code's other versions. A newer effective version keeps its place, so an older
+    file delivered late is stored as superseded; an older effective version is demoted now,
+    before this one is written, because the index allows one effective version per code.
+    """
+    record = prepared.document
+    others = conn.execute(
+        "SELECT doc_id, version, status FROM kb.documents"
+        " WHERE doc_code = %s AND version <> %s ORDER BY doc_id FOR UPDATE",
+        [record.doc_code, record.version],
+    ).fetchall()
+    mine = _version_key(record.version)
+    older = [o for o in others if _version_key(o[1]) < mine]
+    status = record.status
+    newer_effective = any(
+        o[2] == DocumentStatus.EFFECTIVE and _version_key(o[1]) > mine for o in others
+    )
+    if status is DocumentStatus.EFFECTIVE and newer_effective:
+        status = DocumentStatus.SUPERSEDED
+    if status is DocumentStatus.EFFECTIVE:
+        for other_id, _, other_status in older:
+            if other_status == DocumentStatus.EFFECTIVE:
+                conn.execute(
+                    "UPDATE kb.documents SET status = 'superseded' WHERE doc_id = %s", [other_id]
+                )
+    previous = max(older, key=lambda o: _version_key(o[1]))[0] if older else None
+    return status.value, previous
+
+
+def ingest(conn: psycopg.Connection, prepared: PreparedDocument, *, s3_uri: str) -> Outcome:
+    """Store ``prepared`` unless the same bytes are already stored for its version."""
+    record = prepared.document
+    params: dict[str, object] = {
+        "doc_code": record.doc_code,
+        "version": record.version,
+        "title": record.title,
+        "department": record.department.value,
+        "doc_type": record.doc_type.value,
+        "status": record.status.value,
+        "effective_date": record.effective_date,
+        "review_due": record.review_due,
+        "owner_role": record.owner_role,
+        "approver": record.approver,
+        "classification": record.classification.value,
+        "source_format": record.source_format.value,
+        "s3_uri": s3_uri,
+        "sha256": prepared.sha256,
+        "regulatory_refs": list(record.regulatory_refs),
+        "tags": list(record.tags),
+    }
+    with conn.transaction():
+        conn.execute("SELECT set_config('role', %s, true)", [ROLE])
+        found = conn.cursor(row_factory=dict_row).execute(_FIND, params).fetchone()
+        if found is not None and found["sha256"] == prepared.sha256:
+            return Outcome.UNCHANGED
+        params["status"], params["supersedes_doc_id"] = _settle_versions(conn, prepared)
+        if found is None:
+            doc_id = new_id(IdPrefix.DOCUMENT)
+            conn.execute(_INSERT, {**params, "doc_id": doc_id})
+            outcome = Outcome.INGESTED
+        else:
+            doc_id = str(found["doc_id"])
+            conn.execute(_UPDATE, {**params, "doc_id": doc_id})
+            conn.execute("DELETE FROM kb.chunks WHERE doc_id = %s", [doc_id])
+            outcome = Outcome.REPLACED
+        with conn.cursor() as cursor:
+            cursor.executemany(
+                _CHUNK,
+                [
+                    (
+                        new_id(IdPrefix.CHUNK),
+                        doc_id,
+                        record.classification.value,
+                        chunk.chunk_index,
+                        chunk.section_path,
+                        chunk.content,
+                        chunk.token_count,
+                        Jsonb({}),
+                    )
+                    for chunk in prepared.chunks
+                ],
+            )
+    return outcome
