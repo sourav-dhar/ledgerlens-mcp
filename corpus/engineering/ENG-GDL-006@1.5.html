@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<title>Sandbox Guide</title>
+<meta name="kosha:doc_code" content="ENG-GDL-006">
+</head>
+<body>
+<main>
+<h1>Sandbox Guide</h1>
+<table>
+<thead>
+<tr>
+<th>Document control</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Document code</td>
+<td>ENG-GDL-006</td>
+</tr>
+<tr>
+<td>Version</td>
+<td>1.5</td>
+</tr>
+<tr>
+<td>Status</td>
+<td>Effective</td>
+</tr>
+<tr>
+<td>Effective date</td>
+<td>2026-05-11</td>
+</tr>
+<tr>
+<td>Review due</td>
+<td>2027-05-11</td>
+</tr>
+<tr>
+<td>Department</td>
+<td>Engineering</td>
+</tr>
+<tr>
+<td>Document type</td>
+<td>Guideline</td>
+</tr>
+<tr>
+<td>Owner</td>
+<td>Head of Developer Experience</td>
+</tr>
+<tr>
+<td>Approver</td>
+<td>Head of Platform Engineering</td>
+</tr>
+<tr>
+<td>Classification</td>
+<td>Public</td>
+</tr>
+<tr>
+<td>Regulatory references</td>
+<td>Reserve Bank of India, Storage of Payment System Data (RBI/2017-18/153, 6 April 2018): payment-system data is stored only in India; Reserve Bank of India, Authentication mechanisms for digital payment transactions Directions, 2025 (RBI/2025-26/79, 25 September 2025), in force from 1 April 2026; Digital Personal Data Protection Act, 2023, and the Digital Personal Data Protection Rules, 2025: personal data is protected wherever it sits, including test systems</td>
+</tr>
+<tr>
+<td>Tags</td>
+<td>sandbox, test-data, magic-values, reset, webhooks, v-cip, pii-guard, go-live</td>
+</tr>
+</tbody>
+</table>
+<h2>Revision history</h2>
+<table>
+<thead>
+<tr>
+<th>Version</th>
+<th>Date</th>
+<th>Summary</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1.5</td>
+<td>2026-05-11</td>
+<td>Added the amount-ending 21, 37, 66 and 99 magic values, the returned-NEFT account number and the personal-data guard; purge window set at 30 days; clarified that sandbox webhooks use their own key pair.</td>
+</tr>
+<tr>
+<td>1.4</td>
+<td>2025-12-15</td>
+<td>Weekly reset moved to Sunday 20:30 UTC.</td>
+</tr>
+<tr>
+<td>1.0</td>
+<td>2024-03-18</td>
+<td>First edition.</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.</p>
+</blockquote>
+<h2>1 Purpose</h2>
+<p>The sandbox lets a partner build and test an integration against the Kosha Public API without moving money or touching real people's data. It behaves like production except for the differences in section 6. Everything in it is synthetic: the Customers, Accounts, balances and KYC records are invented, and Kosha Financial and Nilgiri Bank are fictional.</p>
+<h2>2 Environments</h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Production</th>
+<th>Sandbox</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>API base URL</td>
+<td><code>https://api.kosha.example/v1</code></td>
+<td><code>https://api.sandbox.kosha.example/v1</code></td>
+</tr>
+<tr>
+<td>Token endpoint</td>
+<td><code>https://auth.kosha.example/oauth2/token</code></td>
+<td><code>https://auth.sandbox.kosha.example/oauth2/token</code></td>
+</tr>
+<tr>
+<td>Developer console</td>
+<td><code>https://developers.kosha.example</code></td>
+<td><code>https://developers.kosha.example</code> (sandbox tab)</td>
+</tr>
+<tr>
+<td>V-CIP session host</td>
+<td><code>vcip.kosha.example</code></td>
+<td><code>vcip.sandbox.kosha.example</code></td>
+</tr>
+</tbody>
+</table>
+<p>Clients, secrets, signing keys and tokens are separate in each environment. A sandbox token presented to production returns <code>401 invalid_token</code>, and a production client ID does not exist in the sandbox.</p>
+<h2>3 Getting test credentials</h2>
+<ol>
+<li>Sign in to the developer console with your partner account and open the sandbox tab.</li>
+<li>Create a client. Choose the grant (client credentials for servers, authorization code with PKCE for apps) and the scopes you need. The client secret is shown once, as <code>&lt;client_secret&gt;</code> in your own notes; store it in a secret manager.</li>
+<li>Request a token as in ENG-GDL-002. Sandbox tokens last 10 minutes, as in production.</li>
+<li>Call <code>GET /v1/accounts</code> to see the seeded Accounts.</li>
+</ol>
+<h2>4 Synthetic data and the reset schedule</h2>
+<p>Each sandbox client has a private tenant seeded with <strong>10 Customers and 14 Accounts</strong>. Savings Accounts start with <strong>₹5,00,000</strong> (50000000 paise) available. The seed includes Customers whose KYC status is <code>verified</code>, <code>pending_vcip</code>, <code>re_kyc_due</code> and <code>rejected</code>, and one Account in <code>debit_freeze</code>, so that error paths can be tested.</p>
+<table>
+<thead>
+<tr>
+<th>Event</th>
+<th>When</th>
+<th>What happens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Weekly reset</td>
+<td>Every Sunday at 20:30 UTC (Monday 02:00 IST)</td>
+<td>Balances return to the seed values; payments, Transactions, V-CIP sessions and delivery logs are deleted; clients, secrets, webhook endpoints and keys are kept</td>
+</tr>
+<tr>
+<td>Nightly purge</td>
+<td>Every day at 01:00 UTC</td>
+<td>Records older than 30 days are deleted</td>
+</tr>
+<tr>
+<td>On-demand reset</td>
+<td>From the console, at most once an hour</td>
+<td>Resets one client's data only</td>
+</tr>
+</tbody>
+</table>
+<h2>5 Magic values</h2>
+<p>Magic values force an outcome so that you can test failure paths. They work <strong>only in the sandbox</strong>; in production they are ordinary values.</p>
+<h3>5.1 Amounts</h3>
+<p>The rule reads the last two digits of <code>amount_paise</code> (the paise part). Amounts must still be integers of at least 100.</p>
+<table>
+<thead>
+<tr>
+<th><code>amount_paise</code> ends in</th>
+<th>Example</th>
+<th>Outcome</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>any other value</td>
+<td>125000</td>
+<td><code>success</code> about 2 seconds after creation</td>
+</tr>
+<tr>
+<td><code>13</code></td>
+<td>10013 (₹100.13)</td>
+<td><code>failed</code> with <code>failure_reason_code</code> <code>U30</code></td>
+</tr>
+<tr>
+<td><code>21</code></td>
+<td>10021</td>
+<td><code>credit_delayed</code> for 120 seconds, then <code>success</code></td>
+</tr>
+<tr>
+<td><code>37</code></td>
+<td>10037</td>
+<td><code>deemed_success</code>, then <code>success</code> after 300 seconds</td>
+</tr>
+<tr>
+<td><code>51</code></td>
+<td>10051</td>
+<td>Immediate <code>422 insufficient_funds</code></td>
+</tr>
+<tr>
+<td><code>66</code></td>
+<td>10066</td>
+<td>Immediate <code>409 duplicate_payment_suspected</code></td>
+</tr>
+<tr>
+<td><code>99</code></td>
+<td>10099</td>
+<td>No answer from the rail: <code>pending</code>, then <code>timed_out</code> after 30 seconds</td>
+</tr>
+</tbody>
+</table>
+<h3>5.2 VPAs and bank accounts</h3>
+<p>Sandbox VPAs use the handle <code>sbx</code>. Any other handle is unknown: <code>validateVpa</code> returns <code>valid: false</code> and <code>createPayment</code> returns <code>422 validation_failed</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Beneficiary</th>
+<th>Outcome</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>valid@sbx</code> and any other <code>@sbx</code> VPA</td>
+<td>Normal; the amount rule applies</td>
+</tr>
+<tr>
+<td><code>unknown@sbx</code></td>
+<td><code>validateVpa</code> returns <code>valid: false</code></td>
+</tr>
+<tr>
+<td><code>timeout@sbx</code></td>
+<td>No answer from the rail: <code>pending</code>, then <code>timed_out</code> after 30 seconds, whatever the amount</td>
+</tr>
+<tr>
+<td><code>failed@sbx</code></td>
+<td><code>failed</code>, whatever the amount</td>
+</tr>
+<tr>
+<td>Bank account number ending <code>9999</code> (IMPS or NEFT)</td>
+<td><code>returned</code> 60 seconds after creation</td>
+</tr>
+</tbody>
+</table>
+<p>The beneficiary rule is applied before the amount rule.</p>
+<h3>5.3 KYC and V-CIP</h3>
+<p>The sandbox V-CIP session is simulated: there is no camera and no official. Opening <code>session_url</code> marks the session <code>in_progress</code>.</p>
+<table>
+<thead>
+<tr>
+<th><code>partner_reference</code> starts with</th>
+<th>Outcome</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>anything else</td>
+<td><code>completed</code> after 60 seconds; the Customer's KYC status becomes <code>verified</code></td>
+</tr>
+<tr>
+<td><code>reject-</code></td>
+<td><code>rejected</code> after 30 seconds with <code>outcome_reason: face_match_failed</code></td>
+</tr>
+<tr>
+<td><code>expire-</code></td>
+<td>Never opened: <code>expired</code> after 5 minutes (30 minutes in production)</td>
+</tr>
+</tbody>
+</table>
+<h3>5.4 One-time passwords</h3>
+<p>Wherever the sandbox sign-in or customer-authentication simulator asks for a one-time password, the value is <strong><code>123456</code></strong>. No SMS is sent. Production never accepts it. A well-formed <code>aut_</code> identifier is accepted as <code>authentication_id</code> in the sandbox.</p>
+<h2>6 Differences from production</h2>
+<table>
+<thead>
+<tr>
+<th>Area</th>
+<th>Production</th>
+<th>Sandbox</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Rate limit</td>
+<td>Classes in ENG-GDL-005: 600 per minute for reads, 100 per minute for payment creation</td>
+<td>60 per minute in total, and 5,000 per day</td>
+</tr>
+<tr>
+<td>Money</td>
+<td>Real</td>
+<td>None moves</td>
+</tr>
+<tr>
+<td>Messages</td>
+<td>Real SMS and email alerts</td>
+<td>None sent to anyone, ever</td>
+</tr>
+<tr>
+<td>Webhook retries</td>
+<td>10 attempts over about 75 hours 35 minutes</td>
+<td>4 attempts: delays of 5 seconds, 30 seconds and 2 minutes</td>
+</tr>
+<tr>
+<td>Webhook keys</td>
+<td>Per endpoint, production</td>
+<td>A different key pair for every sandbox endpoint</td>
+</tr>
+<tr>
+<td>Data lifetime</td>
+<td>Per retention rules</td>
+<td>Weekly reset and 30-day purge</td>
+</tr>
+<tr>
+<td>KYC values</td>
+<td>Real masked PAN and Aadhaar</td>
+<td>Synthetic tokens and last four characters</td>
+</tr>
+<tr>
+<td>V-CIP</td>
+<td>Live official, 30-minute session</td>
+<td>Simulated, outcome set by <code>partner_reference</code></td>
+</tr>
+<tr>
+<td>Location</td>
+<td>Data stored in India</td>
+<td>Data stored in India as well</td>
+</tr>
+</tbody>
+</table>
+<p>Timestamps are UTC in both environments. The 60-second minimum before the first status poll and the limit of three polls apply in the sandbox as well.</p>
+<h2>7 Webhooks in the sandbox</h2>
+<p>Sandbox events are signed as ENG-GDL-003 describes, with the sandbox endpoint's own key pair, and carry the same headers. The retry schedule is compressed (section 6) so that a failing receiver is visible in minutes. Use the <strong>send test event</strong> button or <code>POST /v1/webhooks/endpoints/{endpoint_id}/test-events</code> to check a receiver without creating a payment. A registered URL must be a public HTTPS address; <code>localhost</code> and private addresses are refused.</p>
+<h2>8 Personal-data guard</h2>
+<p>The sandbox accepts only synthetic data. Free-text fields (<code>remarks</code>, <code>partner_reference</code>) are scanned: a value that looks like a real PAN (five letters, four digits, one letter), a 12-digit number that looks like an Aadhaar number, or a 13 to 19 digit number that passes the Luhn check is rejected with <code>422 validation_failed</code> and a pointer to the field. Kosha does not store the rejected value. Test PANs that the guard accepts have <code>X</code> as the fourth character, for example <code>ABCXE1234F</code>. Do not copy production records into the sandbox; the DPDP Act and Rules protect personal data wherever it sits.</p>
+<h2>9 Moving to production</h2>
+<table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Detail</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1. Test the paths</td>
+<td>Successful payment, each failure in section 5, a replayed <code>Idempotency-Key</code>, a <code>429</code>, a webhook retry, a V-CIP rejection</td>
+</tr>
+<tr>
+<td>2. Request a production client</td>
+<td>In the console; Kosha reviews the integration, normally within 5 working days</td>
+</tr>
+<tr>
+<td>3. Certificate</td>
+<td>Register your mutual TLS certificate if you need <code>payments:write</code> or <code>kyc:pii</code></td>
+</tr>
+<tr>
+<td>4. New credentials</td>
+<td>Create new secrets and register new webhook endpoints: nothing carries over from the sandbox</td>
+</tr>
+<tr>
+<td>5. First payment</td>
+<td>Make a small payment to an Account you control and confirm the <code>payment.succeeded</code> webhook</td>
+</tr>
+</tbody>
+</table>
+<h2>10 Worked examples and edge cases</h2>
+<h3>10.1 Forcing a failure</h3>
+<p>A partner sends a payment of 10013 paise to <code>valid@sbx</code> with key <code>&quot;3f6c1c1e-2b8c-4a7e-9d55-0d4c9a1b7e10&quot;</code>. The call returns <code>201</code> with <code>status: processing</code>, and about 2 seconds later the payment is <code>failed</code> with <code>failure_reason_code: U30</code> and a <code>payment.failed</code> event. A payment of ₹113.00 is 11300 paise, which ends in <code>00</code> and so succeeds; the rule reads the paise digits, not the rupee amount.</p>
+<h3>10.2 A timeout that looks like success</h3>
+<p>A payment of 10099 paise returns <code>201</code> and shows <code>pending</code>. A client that polls at 20 seconds still sees <code>pending</code>; at 30 seconds the rail times out and the status becomes <code>timed_out</code>. The same happens for any amount sent to <code>timeout@sbx</code>. A client that treats <code>pending</code> as success after 20 seconds will mis-handle the production behaviour. Also keep to the 60-second minimum before the first poll: an earlier call returns <code>429</code>.</p>
+<h3>10.3 A webhook to localhost</h3>
+<p>A developer registers <code>https://localhost:8443/hooks</code>. The call returns <code>422 validation_failed</code>. Run the receiver behind a public HTTPS tunnel with a valid certificate, or use a hosted test receiver, and register that URL. The signature check then works exactly as in production, with the sandbox key pair.</p>
+<h3>10.4 Test data that looks like a real PAN</h3>
+<p>A developer writes <code>ABCPE1234F</code> in <code>remarks</code> while testing a payment. The call returns <code>422 validation_failed</code> with the pointer <code>/remarks</code>, and Kosha does not keep the value. The same text with <code>X</code> as the fourth character, <code>ABCXE1234F</code>, is accepted. Real PANs must never be used, even by accident; Kosha may contact you.</p>
+<h3>10.5 The weekly reset in the middle of a test</h3>
+<p>A developer in Bengaluru starts a payout test at 01:45 IST on Monday 7 December 2026, which is 20:15 UTC on Sunday 6 December. At 20:30 UTC the weekly reset deletes the payments and restores the balances, so a later <code>getPayment</code> for a payment created before it returns <code>404 not_found</code>. The client and its webhook endpoint survive.</p>
+<h3>10.6 Sandbox retries are not production retries</h3>
+<p>A receiver that returns <code>500</code> to a sandbox event sees attempts at 00:00:00, 00:00:05, 00:00:35 and 00:02:35, and the event is then <code>failed</code>. In production the same receiver would be retried for 75 hours 35 minutes. Test dedupe with the sandbox, but size your production dedupe store from ENG-GDL-003.</p>
+<h3>10.7 Load-testing</h3>
+<p>A partner runs 300 requests in a minute against the sandbox and gets <code>429</code> after the 60th. Ask Kosha for a temporary higher quota instead of testing in production.</p>
+<h2>11 Related documents</h2>
+<ul>
+<li>ENG-API-001 is the API reference.</li>
+<li>ENG-GDL-002 explains tokens; ENG-GDL-003 explains webhooks.</li>
+<li>ENG-GDL-004 explains <code>Idempotency-Key</code>; ENG-GDL-005 lists limits and errors.</li>
+</ul>
+</main>
+</body>
+</html>
