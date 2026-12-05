@@ -2,7 +2,7 @@
 
 > Read at the start of every session; rewrite at the end of every session. Durable lessons go to [MEMORY.md](MEMORY.md), standing rules to [CLAUDE.md](CLAUDE.md).
 
-**Last updated:** 2026-12-05 · **Current release:** v0.4.0 (no release PR open) · **Phase:** P3 MCP gateway **complete and released**: foundation (#23), real-data tests and KYC (#28), payments (#30), AML (#31), knowledge (#32), writes (#33), PII guard and authentication (#36), rate limits (#37), audit (#40), load shedding (#41), resources and prompts (#42), exit run against compose (#43), `list_accounts` and the wider `pii_unmasked` (#44), showcase README (#45) · **Next:** P4 resilience toolkit, chaos mode, screening vendor simulator
+**Last updated:** 2026-12-05 · **Current release:** v0.4.0 (no release PR open) · **Phase:** P3 MCP gateway **complete and released**: foundation (#23), real-data tests and KYC (#28), payments (#30), AML (#31), knowledge (#32), writes (#33), PII guard and authentication (#36), rate limits (#37), audit (#40), load shedding (#41), resources and prompts (#42), exit run against compose (#43), `list_accounts` and the wider `pii_unmasked` (#44), showcase README (#45) · **P4 in progress:** `packages/kosha-resilience` is built (deadline, retry with a budget, circuit breaker, bulkhead and the composed policy; 61 tests, PR open) · **Next:** wire it into the gateway, then chaos mode and the screening vendor simulator
 
 ## Where things stand
 
@@ -57,8 +57,8 @@ Test harness: `tests/support/gateway_harness.py` runs the gateway in-process wit
 Read first: [resilience LLD](docs/architecture/lld/resilience.md) §1-§5 and §9-§10 (the policy composition, deadline propagation, retry with budget, breakers, the self-healing table), [ADR 0006](docs/adr/0006-per-instance-breakers-with-shared-override.md), `clients/core_api.py` (today's timeouts and one retry, which the policy replaces), `middleware/load_shed.py` and `middleware/rate_limit.py` (the stage pattern), and `tests/e2e/` (the run each P4 behaviour should also be seen in).
 
 1. Branch `feat/p4-<slug>` from an up-to-date `main`.
-2. **`packages/kosha-resilience`** (plan v1.0 §7): deadline, retry with full jitter and a budget, circuit breaker (closed, open, half-open, forced open by a DynamoDB override), bulkhead; small, typed, async, no framework imports. Property and state-machine tests first.
-3. **Wire it into the gateway's core-api client** and add the stages that were waiting for it: the deadline (stage 6: budget from the client's hint and the tool's, `X-Request-Deadline` to core-api, which already reads none), load shedding for a spent budget (the half of resilience §7 left out of P3), and real `dependencies` in `get_service_health` (breaker state and latency).
+2. ✅ **`packages/kosha-resilience`** (plan v1.0 §7), built test-first at five agreed seams: `Deadline` (epoch-millisecond header, spent budget starts nothing), `Retrier` (full jitter, `Retry-After` floor, budget in whole units, deadline-aware, per-attempt `AttemptTimeout`), `CircuitBreaker` (count window, three probes, epochs for stale outcomes, injected override source, transitions held to the LLD §4 diagram by a parsing test, a Hypothesis state machine), `Bulkhead`, and `Policy` composing them in LLD §1 order. Decisions taken are in the LLD (§2-§5). **Not built here, on purpose:** the DynamoDB override adapter (it belongs with the wiring), metrics emission (the breaker reports changes through `on_change`; the log line is there), and a bulkhead wait (0 ms).
+3. **Next: wire it into the gateway's core-api client** (add `kosha-resilience` to the gateway's dependencies and to **both** stages of `docker/Dockerfile`; replace `CoreApi._send`'s own retry loop with a `Policy` per route kind: reads 2.0 s x 3 attempts, bulkhead 32; writes 4.0 s x 2 with the same `Idempotency-Key`, bulkhead 16; breaker 20 calls / 50% / 15 s; its `classify` and `is_failure` come from today's `_is_transient` and `_TRANSIENT_STATUSES`, with `429` honouring `Retry-After`) and add the stages that were waiting for it: the deadline (stage 6: budget from the client's hint and the tool's, `X-Request-Deadline` to core-api, which already reads none), load shedding for a spent budget (the half of resilience §7 left out of P3), and real `dependencies` in `get_service_health` (breaker state and latency).
 4. **Chaos** (stage 5): HMAC-verified fault injection, off in production, operator scope. It is also what makes "a response lost after the commit" reproducible in compose, which the exit run could not do.
 5. **`screening-sim` and the screening client**, then `screen_entity` (`screening:run`): behind its own breaker, `status: deferred` when it is open.
 6. Extend `tests/e2e/` with the breaker lifecycle (closed, open, half-open, closed) against the running stack.
@@ -83,4 +83,4 @@ Read first: [resilience LLD](docs/architecture/lld/resilience.md) §1-§5 and §
 
 ## Suggested opening prompt for the next session
 
-> Continue LedgerLens: P4 per HANDOFF.md, starting with the `kosha-resilience` package.
+> Continue LedgerLens: P4 per HANDOFF.md, starting with step 3, wiring `kosha-resilience` into the gateway's core-api client.

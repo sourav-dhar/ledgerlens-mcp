@@ -56,6 +56,8 @@ sequenceDiagram
 
 The deadline is an absolute UTC timestamp (not a duration), so clock time spent in queues and network counts against it. Margins absorb serialisation and network time.
 
+On the wire it is `X-Request-Deadline`: a plain integer count of epoch milliseconds, already reduced by the hop margin. The header comes from the network, so anything else (missing, empty, non-digits, zero, more than 16 digits) means no deadline and never fails the request. A spent budget, or one smaller than the margin, starts nothing: `DeadlineExceeded` (`kosha_resilience.deadline`).
+
 ## 3. Retry with full jitter and a budget
 
 Delay before attempt `n` (n ≥ 1):
@@ -71,8 +73,8 @@ Full jitter (AWS Architecture Blog, "Exponential Backoff and Jitter") spreads re
 |---|---|
 | Retryable | Connect errors, timeouts, `502`/`503`/`504`, `429` honouring `Retry-After` |
 | Never retried | `4xx` other than `429`; any write without an idempotency key. A write is retried only with its original key, never a new one |
-| Retry budget | Token bucket per dependency: each success deposits 0.1 token, each retry withdraws 1. Empty budget means no retry; retries can add at most ~10% load |
-| Deadline aware | A retry is skipped if `delay + attempt_cap` would exceed the remaining budget |
+| Retry budget | Token bucket per dependency: each success deposits 0.1 token, each retry withdraws 1. Empty budget means no retry; retries can add at most ~10% load. Counted in whole units (`successes_per_retry = 10`) because ten additions of `0.1` do not sum to `1.0` in floating point. The LLD gave no starting balance and without one a cold instance could never retry, so a fresh budget holds 3 retries and banks at most 10. A skipped retry spends nothing |
+| Deadline aware | A retry is skipped, and its pause not slept, if `delay + attempt_cap` would exceed the remaining budget. `Retry-After` is a floor under the jittered delay: the pause is the larger of the two |
 
 ## 4. Circuit breaker
 
@@ -93,18 +95,19 @@ stateDiagram-v2
 
 | Aspect | Design |
 |---|---|
-| Window | Count-based sliding window of the last N outcomes |
+| Window | Count-based sliding window of the last N outcomes. Only a full window is judged (minimum calls = N), so a quiet instance does not trip on its first few failures |
+| What counts | The caller classifies each exception (`is_failure`); an error that is not a failure, such as a `4xx`, is recorded as a healthy answer. The policy places retries inside the breaker, so one logical call is one outcome however many attempts it took |
 | Counted as failure | Timeouts, connection errors, `5xx`; not `4xx` |
-| Half-open | Admits a limited number of probe calls (3); other calls fail fast |
+| Half-open | Admits a limited number of probe calls (3); other calls fail fast. All three must succeed to close it (a fresh window follows); one failure reopens it for a full open duration. Every outcome carries the epoch of the state it was admitted in, so a slow probe that answers after the breaker moved on is ignored |
 | State scope | In memory, per Lambda execution environment |
-| Override | Item `breaker#<dependency>` in DynamoDB, read at most every 5 s (cached) |
+| Override | Item `breaker#<dependency>` in DynamoDB, read at most every 5 s (cached). The package takes an injected `async () -> bool` source; the DynamoDB adapter is wiring. A source that cannot be read is ignored in both directions: it neither forces the breaker open nor lifts a force already in effect |
 | Observability | State changes emit a log event and a `breaker_state` gauge (0 closed, 1 half-open, 2 open, 3 forced) |
 
 Trade-off: with N warm instances, each instance discovers an outage on its own (up to N × min-calls failures). This is acceptable at demo scale and is recorded in an ADR; the override covers incidents an operator already knows about.
 
 ## 5. Bulkhead
 
-`asyncio.Semaphore` per dependency with a non-blocking acquire (`acquire` with a timeout of 0–50 ms). A full bulkhead fails fast with `overloaded` instead of queueing. Lambda reserved concurrency is the outer bulkhead: `core-api` reserved concurrency × pool max (2) stays below `max_connections` on `db.t4g.micro`.
+A counter per dependency with a non-blocking acquire: it refuses at once (the 0 ms end of the 0–50 ms the first draft allowed; a wait can be added if a measurement asks for it), and the slot returns however the call ends, cancellation included. A full bulkhead fails fast with `overloaded` instead of queueing. Lambda reserved concurrency is the outer bulkhead: `core-api` reserved concurrency × pool max (2) stays below `max_connections` on `db.t4g.micro`.
 
 ## 6. Rate limiting, in layers
 
