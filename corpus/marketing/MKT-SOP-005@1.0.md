@@ -15,13 +15,13 @@
 | Regulatory references | Telecom Commercial Communications Customer Preference Regulations, 2018 (TCCCPR) |
 | Tags | trai, dlt, sms, header, template, consent, otp, tcccpr |
 
+> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
+
 ## Revision history
 
 | Version | Date | Summary |
 |---|---|---|
 | 1.0 | 2024-03-04 | First issue under TCCCPR 2018. |
-
-> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
 
 ## 1 Purpose
 

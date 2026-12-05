@@ -15,6 +15,8 @@
 | Regulatory references | draft-ietf-httpapi-ratelimit-headers, RateLimit header fields for HTTP (IETF Internet-Draft; not an RFC); RFC 9457, Problem Details for HTTP APIs, IETF, July 2023; RFC 9110, HTTP Semantics, IETF, June 2022 (Retry-After) |
 | Tags | rate-limit, ratelimit-policy, retry-after, backoff, error-codes, problem-details, 429, 503 |
 
+> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
+
 ## Revision history
 
 | Version | Date | Summary |
@@ -23,8 +25,6 @@
 | 2.1 | 2026-04-27 | Payment creation limit restored to 100 per minute. |
 | 2.0 | 2025-04-14 | Daily quotas introduced; error codes aligned with RFC 9457 problem details. |
 | 1.0 | 2024-03-18 | First edition. |
-
-> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
 
 ## 1 Purpose
 

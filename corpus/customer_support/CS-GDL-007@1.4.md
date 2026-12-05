@@ -15,6 +15,8 @@
 | Regulatory references | Prevention of Money-laundering Act, 2002, s.12 (reporting entities and confidentiality of information furnished to FIU-IND); FIU-IND circular of 2 June 2025 (informing an Account holder of the law-enforcement agency's contact details is not tipping off); Master Direction – Know Your Customer (KYC) Direction, 2016, as amended (temporary cessation of operations only after notice and a reasonable opportunity to be heard; relaxations for illness and old age; periodic updation every 2, 8 and 10 years for high, medium and low risk Customers); Order dated 2 February 2021 under s.51A of the Unlawful Activities (Prevention) Act, 1967 (freezing of funds; unfreezing applications forwarded to the Central Nodal Officer within 2 working days) |
 | Tags | frozen-account, no-tipping-off, lien, re-kyc, sanctions, scripts, frozen-salary |
 
+> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
+
 ## Revision history
 
 | Version | Date | Summary |
@@ -22,8 +24,6 @@
 | 1.4 | 2025-09-15 | Added the frozen-salary-account script and the rule never to confirm or deny a report; agency contact rule from the FIU-IND circular of 2 June 2025. |
 | 1.3 | 2025-03-10 | Re-KYC partial restriction script added. |
 | 1.0 | 2023-08-14 | First issue. |
-
-> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
 
 ## 1 Purpose
 

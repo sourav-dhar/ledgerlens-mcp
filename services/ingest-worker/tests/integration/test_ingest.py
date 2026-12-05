@@ -4,6 +4,7 @@ Each test uses its own document code and a word no other test uses, because the 
 database is shared for the session.
 """
 
+import threading
 from datetime import date
 from typing import Any
 
@@ -14,7 +15,6 @@ from httpx import AsyncClient
 
 from ingest_worker.prepare import prepare
 from ingest_worker.store import Outcome, ingest
-from kosha_domain.vocabulary import DocumentStatus
 
 pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
@@ -125,15 +125,15 @@ async def test_an_older_version_arriving_late_does_not_unseat_the_current_one(
 
     ingest(
         writer,
-        prepare(
-            corpus_file("CMP-SOP-955", "longan", status=DocumentStatus.SUPERSEDED),
-            "CMP-SOP-955@1.0.md",
-        ),
+        # v1's file was rendered while it was in force, so it still says Effective.
+        prepare(corpus_file("CMP-SOP-955", "longan"), "CMP-SOP-955@1.0.md"),
         s3_uri="s3://kosha-corpus/d1.md",
     )
 
     current = await _get(api, "/v1/kb/documents/CMP-SOP-955")
+    old = await _get(api, "/v1/kb/documents/CMP-SOP-955", version="1.0")
     assert (current["version"], current["status"]) == ("2.0", "effective")
+    assert old["status"] == "superseded"
 
 
 def test_the_application_role_still_cannot_write_the_knowledge_base(
@@ -143,3 +143,51 @@ def test_the_application_role_still_cannot_write_the_knowledge_base(
 
     with pytest.raises(psycopg.errors.InsufficientPrivilege):
         writer.execute("DELETE FROM kb.chunks")
+
+
+def _supersedes(writer: psycopg.Connection, doc_code: str) -> dict[str, str | None]:
+    """Each version's predecessor. The link is not served by any route yet, so it is read here."""
+    found = writer.execute(
+        "SELECT d.version, p.version FROM kb.documents d"
+        " LEFT JOIN kb.documents p ON p.doc_id = d.supersedes_doc_id"
+        " WHERE d.doc_code = %s",
+        [doc_code],
+    ).fetchall()
+    writer.rollback()
+    return dict(found)
+
+
+@pytest.mark.parametrize(
+    ("doc_code", "order"),
+    [("CMP-SOP-971", ("1.0", "2.0", "3.0")), ("CMP-SOP-972", ("3.0", "1.0", "2.0"))],
+)
+def test_each_version_links_to_the_one_it_replaced_whatever_the_arrival_order(
+    writer: psycopg.Connection, doc_code: str, order: tuple[str, ...]
+) -> None:
+    dates = {"1.0": date(2025, 1, 6), "2.0": date(2025, 7, 7), "3.0": date(2026, 1, 5)}
+
+    for version in order:
+        data = corpus_file(doc_code, "cherimoya", version=version, effective=dates[version])
+        ingest(writer, prepare(data, f"{doc_code}@{version}.md"), s3_uri=f"s3://k/{version}")
+
+    assert _supersedes(writer, doc_code) == {"1.0": None, "2.0": "1.0", "3.0": "2.0"}
+
+
+def test_two_ingests_of_one_document_code_take_turns(
+    writer: psycopg.Connection, api_database_url: str
+) -> None:
+    prepared = prepare(corpus_file("CMP-SOP-981", "feijoa"), "CMP-SOP-981@1.0.md")
+    done = threading.Event()
+
+    with psycopg.connect(api_database_url) as holder, holder.transaction():
+        holder.execute("SELECT pg_advisory_xact_lock(hashtextextended('CMP-SOP-981', 0))")
+
+        def run() -> None:
+            ingest(writer, prepared, s3_uri="s3://k/981")
+            done.set()
+
+        worker = threading.Thread(target=run)
+        worker.start()
+        assert not done.wait(0.5)  # waits while another ingest of the code holds the lock
+    worker.join(timeout=5)
+    assert done.is_set()

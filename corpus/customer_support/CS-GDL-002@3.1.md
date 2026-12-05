@@ -15,6 +15,8 @@
 | Regulatory references | Reserve Bank – Integrated Ombudsman Scheme, 2026 (in force 1 July 2026), cl.8(3), 10(1)(f)–(g), 10(2), 14(2)–(3), 15(4)–(5), 17, 18, 20; Commercial Banks – Internal Ombudsman Directions, 2026 (RBI/CEPD/2025-26/381, 14 January 2026), cl.14(1), 14(9), 14(11)–(12); Commercial Banks – Managing Risks in Outsourcing Directions, 2025 (28 November 2025), para 52(3); RBI Commercial Banks (Responsible Business Conduct) Third Amendment Directions, 2026 (24 June 2026) (Customer Protection in Fraudulent Electronic Banking Transactions), for transactions on or after 1 January 2027; MHA / I4C, SOP for NCRP-CFCFRMS, Custody, Restoration of money and Grievance Redressal (2 January 2026), para 10 |
 | Tags | escalation, raci, grievance-ladder, ombudsman, regulator-contact, rb-ios-2026 |
 
+> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
+
 ## Revision history
 
 | Version | Date | Summary |
@@ -22,8 +24,6 @@
 | 3.1 | 2026-07-01 | Grievance ladder re-cited to RB-IOS 2026: 90-day limit, ₹30 lakh and ₹3 lakh caps; added the 1 January 2027 fraud clocks; added regulator-call rule. |
 | 3.0 | 2026-02-02 | Added Internal Ombudsman auto-escalation (Directions of 14 January 2026); freeze row aligned to the CFCFRMS grievance steps. |
 | 2.0 | 2025-03-03 | RACI columns added. |
-
-> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
 
 ## 1 Purpose
 

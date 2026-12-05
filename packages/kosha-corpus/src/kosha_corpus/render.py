@@ -32,7 +32,7 @@ from reportlab.platypus import Table as PdfTable
 from kosha_corpus.blocks import MARKDOWN, Code, Heading, Items, Paragraph, Quote, Table, blocks
 from kosha_corpus.catalogue import Entry, Version
 from kosha_corpus.control import DISCLAIMER, control_rows
-from kosha_corpus.sources import Source
+from kosha_corpus.sources import FrontMatter, Source
 
 # Every zip member and the DOCX core properties carry this instead of the build time.
 _EPOCH = datetime(2021, 1, 1, tzinfo=UTC)
@@ -41,13 +41,16 @@ _EPOCH = datetime(2021, 1, 1, tzinfo=UTC)
 def markdown(entry: Entry, version: Version, source: Source) -> str:
     lines = [f"# {entry.title}", "", "| Document control | |", "|---|---|"]
     lines += [f"| {name} | {value} |" for name, value in control_rows(entry, version, source.front)]
+    # The notice sits between the control block and the first section, so it is never part of
+    # a chunk: it would otherwise match every query about Kosha.
+    lines += ["", f"> {DISCLAIMER}"]
     if source.front.revision_history:
         lines += ["", "## Revision history", "", "| Version | Date | Summary |", "|---|---|---|"]
         lines += [
             f"| {r.version} | {r.date.isoformat()} | {r.summary} |"
             for r in source.front.revision_history
         ]
-    lines += ["", f"> {DISCLAIMER}", "", source.body, ""]
+    lines += ["", source.body, ""]
     return "\n".join(lines)
 
 
@@ -151,15 +154,16 @@ def _fixed_zip(data: bytes) -> bytes:
             fixed = zipfile.ZipInfo(info.filename, date_time=stamp)
             fixed.compress_type = zipfile.ZIP_STORED
             fixed.external_attr = 0o600 << 16
+            fixed.create_system = 3  # as on Unix, whichever machine builds it
             target.writestr(fixed, source.read(info.filename))
     return out.getvalue()
 
 
-def openapi(entry: Entry, version: Version, document: dict[str, Any]) -> bytes:
-    """The source OpenAPI document, with the catalogue's document control merged into
-    ``info.x-kosha-document`` and the disclaimer appended to ``info.description``."""
+def openapi(entry: Entry, version: Version, document: dict[str, Any], front: FrontMatter) -> bytes:
+    """The source OpenAPI document, with the catalogue's document control and the source's
+    per-version fields (``front``, already validated) in ``info.x-kosha-document``, and the
+    disclaimer appended to ``info.description``."""
     info: dict[str, Any] = document["info"]
-    front: dict[str, Any] = info.get("x-kosha-document", {})
     info["x-kosha-document"] = {
         "title": entry.title,
         "doc_code": entry.doc_code,
@@ -171,7 +175,7 @@ def openapi(entry: Entry, version: Version, document: dict[str, Any]) -> bytes:
         "owner_role": entry.owner_role,
         "approver": entry.approver,
         "classification": entry.classification.value,
-        **{k: v for k, v in front.items() if k not in ("doc_code", "version")},
+        **front.model_dump(exclude={"doc_code", "version"}, exclude_defaults=True),
     }
     description = str(info.get("description", "")).strip()
     info["description"] = f"{description}\n\n{DISCLAIMER}".strip()

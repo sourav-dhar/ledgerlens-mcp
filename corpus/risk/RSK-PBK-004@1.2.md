@@ -15,6 +15,8 @@
 | Regulatory references | Reserve Bank of India (Commercial Banks – Know Your Customer) Directions, 2025 (RBI/DOR/2025-26/169, 28 November 2025), as amended by the Second Amendment Directions, 2026 (RBI/2026-27/311, DoR.AML.REC.No.263/14-01-001/2026-27, 27 November 2026), para 68 (SOP for bank-initiated debit hold on money mule accounts) and para 50(1A) (hold records); Prevention of Money-laundering Act, 2002 (suspicious transaction reporting through the Partner Bank's Principal Officer); SOP for NCRP-CFCFRMS, Custody, Restoration of money and Grievance Redressal (Ministry of Home Affairs, I4C, 2 January 2026), para 10.1(a) |
 | Tags | mule-account, debit-hold, typology, ncrp, edd, structuring, fraud |
 
+> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
+
 ## Revision history
 
 | Version | Date | Summary |
@@ -22,8 +24,6 @@
 | 1.2 | 2026-11-30 | Added the bank-initiated debit-hold steps for the RBI Second Amendment Directions of 27 November 2026; recorded Kosha's decision on early adoption. |
 | 1.1 | 2025-09-15 | Retuned the mule_account rule thresholds; added device-sharing signal. |
 | 1.0 | 2025-02-10 | First issue: signals, rule and escalation to Financial Crime Operations. |
-
-> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
 
 ## 1 Purpose and triggers
 

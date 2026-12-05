@@ -15,6 +15,8 @@
 | Regulatory references | Reserve Bank – Integrated Ombudsman Scheme, 2021 (notified 12 November 2021); Reserve Bank of India Internal Ombudsman Directions for commercial banks (29 December 2023) |
 | Tags | grievance, complaint, ombudsman, rb-ios-2021, internal-ombudsman, nodal-officer |
 
+> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
+
 ## Revision history
 
 | Version | Date | Summary |
@@ -22,8 +24,6 @@
 | 2.3 | 2024-04-01 | Re-cited to the Integrated Ombudsman Scheme, 2021; clarified the Principal Nodal Officer stage. |
 | 2.2 | 2024-01-15 | Re-cited the Internal Ombudsman review of rejected complaints to the Internal Ombudsman Directions of 29 December 2023. |
 | 2.0 | 2022-02-14 | Replaced references to the Banking Ombudsman Scheme with the Integrated Ombudsman Scheme. |
-
-> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
 
 ## 1 Purpose
 

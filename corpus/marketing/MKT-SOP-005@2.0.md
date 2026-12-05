@@ -15,14 +15,14 @@
 | Regulatory references | Telecom Commercial Communications Customer Preference Regulations, 2018 (TCCCPR), as amended; Telecom Commercial Communications Customer Preference (Second Amendment) Regulations, 2025 (1 of 2025), 12 February 2025, regs 2(au), 2(bt), 2(bw), Schedule-I items 2(1), 3 and 4; Telecom Commercial Communications Customer Preference (Third Amendment) Regulations, 2026 (05 of 2026), 18 September 2026, regs 2(h), 2(bh), 4 and 21A; TRAI Directions of 28 October 2024 and 30 November 2024 on message traceability and URL whitelisting |
 | Tags | trai, dlt, sms, header, template, consent, otp, tcccpr |
 
+> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
+
 ## Revision history
 
 | Version | Date | Summary |
 |---|---|---|
 | 2.0 | 2026-10-19 | Re-based on the Second Amendment of 12 February 2025 (header suffixes, variable limits, 30-minute transactional rule, 90-day deactivation, 90-day re-consent bar, annual self-certification, traffic suspension) and the Third Amendment of 18 September 2026 (OTP and service-message definitions, 7-day explicit consent for service messages, A2P voice declaration). |
 | 1.0 | 2024-03-04 | First issue under TCCCPR 2018. |
-
-> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
 
 ## 1 Purpose
 

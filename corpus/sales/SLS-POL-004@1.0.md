@@ -15,13 +15,13 @@
 | Regulatory references | Reserve Bank of India (Commercial Banks – Responsible Business Conduct) Directions, 2025 (RBI/2025-26/170, 28 November 2025), paras 77–85 (service charges), 159–161 (minimum balance), 446 (Indian Banks' Association code of conduct for direct selling agents as a floor) and 463 (no prizes or chance-based incentives; gifts to borrowers up to ₹250); Reserve Bank of India (Commercial Banks – Undertaking of Financial Services) Directions, 2025: suitability and appropriateness of products sold by or through the bank; Consumer Protection Act, 2019, and the Guidelines for Prevention of Misleading Advertisements and Endorsements for Misleading Advertisements, 2022; Guidelines for Prevention and Regulation of Dark Patterns, 2023 (Central Consumer Protection Authority); Telecom Commercial Communications Customer Preference Regulations, 2018, as amended: do-not-disturb preferences and explicit consent for promotional calls |
 | Tags | mis-selling, suitability, consent, bundling, contact-hours, dsa, dark-patterns, feedback |
 
+> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
+
 ## Revision history
 
 | Version | Date | Summary |
 |---|---|---|
 | 1.0 | 2025-12-01 | First Board-approved Sales Conduct and Mis-selling Policy, aligned to the Responsible Business Conduct Directions, 2025. |
-
-> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
 
 ## 1 Purpose and status
 

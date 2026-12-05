@@ -15,6 +15,8 @@
 | Regulatory references | Reserve Bank of India circular RBI/2025-26/28, Migration to the '.bank.in' domain (22 April 2025; banks to complete by 31 October 2025); Advertising Standards Council of India (ASCI) Guidelines for Disclaimers made in Supporting, Limiting or Explaining Claims in Advertisements; Deposit Insurance and Credit Guarantee Corporation: cover of ₹5,00,000 per depositor per bank, effective 4 February 2020 |
 | Tags | brand, voice, tone, naming, partner-bank-disclosure, accessibility, languages, logo, co-branding |
 
+> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
+
 ## Revision history
 
 | Version | Date | Summary |
@@ -22,8 +24,6 @@
 | 4.0 | 2025-08-04 | Added the regional-language disclaimer rule, the co-branding rules for employers, the '.bank.in' domain note and the accessibility baseline. |
 | 3.1 | 2024-09-16 | Refreshed colour and logo clear-space rules. |
 | 3.0 | 2023-11-06 | Added the partner-bank disclosure line. |
-
-> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
 
 ## 1 Purpose
 

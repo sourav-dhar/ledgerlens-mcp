@@ -15,6 +15,8 @@
 | Regulatory references | RFC 9700 (BCP 240), Best Current Practice for OAuth 2.0 Security, IETF, January 2025; RFC 6749, The OAuth 2.0 Authorization Framework; RFC 6750, Bearer Token Usage; RFC 7636, Proof Key for Code Exchange by OAuth Public Clients (PKCE), September 2015; RFC 9068, JWT Profile for OAuth 2.0 Access Tokens; draft-ietf-oauth-v2-1, The OAuth 2.1 Authorization Framework (IETF Internet-Draft; not an RFC); Reserve Bank of India, Authentication mechanisms for digital payment transactions Directions, 2025 (RBI/2025-26/79, 25 September 2025), in force from 1 April 2026 |
 | Tags | oauth, authentication, pkce, client-credentials, refresh-token, scopes, mtls, token-lifetime |
 
+> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
+
 ## Revision history
 
 | Version | Date | Summary |
@@ -22,8 +24,6 @@
 | 2.0 | 2026-03-02 | Re-based on RFC 9700 and the OAuth 2.1 Internet-Draft; access token lifetime cut from 15 to 10 minutes; tokens for payments:write and kyc:pii bound to the client's mutual TLS certificate; PKCE plain removed. |
 | 1.1 | 2025-07-31 | Removed the password grant; implicit grant no longer offered. |
 | 1.0 | 2024-03-18 | First edition for the Public API. |
-
-> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
 
 ## 1 Purpose and status of the standard
 

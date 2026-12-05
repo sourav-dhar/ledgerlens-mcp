@@ -15,14 +15,14 @@
 | Regulatory references | RFC 9745, The Deprecation HTTP Response Header Field (IETF, Standards Track, March 2025); RFC 8594, The Sunset HTTP Header Field (IETF, Informational, May 2019); OpenAPI Specification v3.1.1 (OpenAPI Initiative, 24 October 2024): the deprecated field of the Operation and Schema Objects |
 | Tags | versioning, deprecation, sunset, breaking-change, notice-period, extended-support, preview |
 
+> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
+
 ## Revision history
 
 | Version | Date | Summary |
 |---|---|---|
 | 1.1 | 2025-09-08 | Added the 90-day notice for field changes, the extended-support rule, the preview category for draft-based behaviour, and the rule that notice runs from the announcement and not from the Deprecation header date. |
 | 1.0 | 2024-03-18 | First edition with the public API. |
-
-> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
 
 ## 1 Purpose
 

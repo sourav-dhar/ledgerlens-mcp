@@ -15,6 +15,8 @@
 | Regulatory references | Reserve Bank of India (Commercial Banks - Cybersecurity, Technology: Risk, Resilience and Assurance Framework) Directions, 2026 (RBI/DoS/2026-27/410, 31 July 2026), paras 95, 180-183, 187 and 188; CERT-In Directions under section 70B(6) of the Information Technology Act, 2000 (No. 20(3)/2022-CERT-In, 28 April 2022), directions (i) to (iv); Digital Personal Data Protection Act, 2023, and the Digital Personal Data Protection Rules, 2025 (personal-data breach intimation, as the timelines in force require) |
 | Tags | incident-management, sev-levels, incident-commander, status-page, cert-in, rbi-daksh, post-incident-review, blameless |
 
+> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
+
 ## Revision history
 
 | Version | Date | Summary |
@@ -22,8 +24,6 @@
 | 3.2 | 2026-08-10 | Re-cited to the RBI Directions of 31 July 2026: RBI report within 6 hours of detection on DAKSH; vendor-incident and upgrade rules added; status-page times added. |
 | 3.1 | 2026-02-02 | Post-incident review set at 5 working days. |
 | 3.0 | 2025-06-23 | SEV matrix rewritten with response and update targets. |
-
-> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
 
 ## 1 Purpose and triggers
 

@@ -15,6 +15,8 @@
 | Regulatory references | Master Direction – Know Your Customer (KYC) Direction, 2016 (DBR.AML.BC.No.81/14.01.001/2015-16, 25 February 2016), para 18 (Video-based Customer Identification Process); Reserve Bank of India, Amendment to the Master Direction on KYC (RBI/2019-20/138, 9 January 2020), which introduced V-CIP and the 3-day limit on offline Aadhaar XML or QR; Master Direction – Know Your Customer (KYC) Direction, 2016, para 3 (definitions) and para 11 (Customer Acceptance Policy) |
 | Tags | v-cip, video-kyc, liveness, aadhaar-xml, e-pan, concurrent-audit, assisted-v-cip |
 
+> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
+
 ## Revision history
 
 | Version | Date | Summary |
@@ -22,8 +24,6 @@
 | 1.2 | 2023-03-01 | Added assisted V-CIP through Business Correspondents and the concurrent-audit gate. |
 | 1.1 | 2022-11-14 | Added India-only IP address control and geo-tagging. |
 | 1.0 | 2022-06-01 | First issue. |
-
-> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
 
 ## 1 Purpose
 

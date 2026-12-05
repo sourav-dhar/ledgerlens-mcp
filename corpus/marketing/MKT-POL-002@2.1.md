@@ -15,6 +15,8 @@
 | Regulatory references | Reserve Bank of India (Commercial Banks – Responsible Business Conduct) Directions, 2025 (28 November 2025), paras 66, 82(2), 168 and 463; Advertising Standards Council of India (ASCI) Code for Self-Regulation of Advertising Content, Chapter I(4); ASCI Guidelines for Disclaimers made in Supporting, Limiting or Explaining Claims in Advertisements; ASCI Guidelines for Influencer Advertising in Digital Media (2021; Addendum 2 of 17 August 2023 on financial advice); Guidelines for Prevention of Misleading Advertisements and Endorsements for Misleading Advertisements, 2022 (Central Consumer Protection Authority); Consumer Protection Act, 2019; Deposit Insurance and Credit Guarantee Corporation: cover of ₹5,00,000 per depositor per bank, effective 4 February 2020 |
 | Tags | advertising, asci, disclaimers, interest-rate-claims, influencer, comparative, fair-practices |
 
+> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
+
 ## Revision history
 
 | Version | Date | Summary |
@@ -22,8 +24,6 @@
 | 2.1 | 2026-01-05 | Re-cited to the Responsible Business Conduct Directions, 2025 (28 November 2025); added the gift cap and chance-based prize rule; tightened comparative-advertising evidence to 90 days. |
 | 2.0 | 2025-01-13 | Added influencer labels and disclaimer rules. |
 | 1.0 | 2023-02-20 | First issue. |
-
-> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
 
 ## 1 Purpose
 

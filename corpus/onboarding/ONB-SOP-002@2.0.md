@@ -15,6 +15,8 @@
 | Regulatory references | Reserve Bank of India (Commercial Banks – Know Your Customer) Directions, 2025 (RBI/DOR/2025-26/169, 28 November 2025), para 26 (uses of V-CIP); Reserve Bank of India (Commercial Banks – Know Your Customer) Directions, 2025, para 27(1) (infrastructure), para 27(2) (procedure), para 27(3) (records); Reserve Bank of India (Commercial Banks – Know Your Customer) Directions, 2025, para 17(9) (screening); Reserve Bank of India, KYC (2nd Amendment) Directions, 2025 (RBI/2025-26/75, 14 August 2025), liveness check not to exclude persons with special needs |
 | Tags | v-cip, video-kyc, liveness, aadhaar-xml, e-pan, concurrent-audit, assisted-v-cip |
 
+> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
+
 ## Revision history
 
 | Version | Date | Summary |
@@ -23,8 +25,6 @@
 | 1.2 | 2023-03-01 | Added assisted V-CIP through Business Correspondents and the concurrent-audit gate. |
 | 1.1 | 2022-11-14 | Added India-only IP address control and geo-tagging. |
 | 1.0 | 2022-06-01 | First issue. |
-
-> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
 
 ## 1 Purpose
 

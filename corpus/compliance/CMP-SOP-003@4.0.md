@@ -15,14 +15,14 @@
 | Regulatory references | Prevention of Money-laundering (Maintenance of Records) Rules, 2005, rr.2(1)(g), 3(1), 7, 8; Prevention of Money-laundering Act, 2002, ss.12, 13, 14; FIU-IND, Reporting Format – Introduction (FINnet 2.0 / FINGate 2.0), v1.14, effective 18 June 2024; FIU-IND, User Manual FINGate 2.0 – Reports, v1.6, 12 June 2023; Reserve Bank of India (Commercial Banks – Know Your Customer) Directions, 2025, paras 17(2), 19, 51, 52-55 |
 | Tags | str, ctr, ntr, ccr, cbwtr, fiu-ind, finnet, tipping-off |
 
+> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
+
 ## Revision history
 
 | Version | Date | Summary |
 |---|---|---|
 | 4.0 | 2025-12-15 | Moved to FINGate 2.0 report formats and the Commercial Banks – KYC Directions, 2025; separated the working-day definition from the statutory clocks; added the corrected-STR steps. |
 | 3.2 | 2024-07-01 | Added the v1.14 FINnet 2.0 reporting format. |
-
-> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
 
 ## 1 Purpose and scope
 

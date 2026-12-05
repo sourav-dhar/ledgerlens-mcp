@@ -47,6 +47,8 @@ def main(argv: Sequence[str] | None = None) -> None:
         "folder", type=Path
     )
     args = parser.parse_args(argv)
+    if not args.folder.is_dir():
+        sys.exit(f"{args.folder}: no such folder")
     url = os.environ.get("DATABASE_URL")
     if not url:
         sys.exit("DATABASE_URL is not set")

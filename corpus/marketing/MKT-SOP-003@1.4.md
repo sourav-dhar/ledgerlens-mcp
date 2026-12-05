@@ -15,6 +15,8 @@
 | Regulatory references | Reserve Bank of India (Commercial Banks – Responsible Business Conduct) Directions, 2025 (28 November 2025), paras 21(15), 82(2) and 463; Advertising Standards Council of India (ASCI) Code, Chapter I(4), and ASCI Guidelines for Disclaimers made in Supporting, Limiting or Explaining Claims in Advertisements; ASCI Guidelines for Influencer Advertising in Digital Media (2021; Addendum 2 of 17 August 2023); Telecom Commercial Communications Customer Preference Regulations, 2018, as amended by the Second Amendment of 12 February 2025 |
 | Tags | campaign, approval, sla, dlt, consent, audit-trail, emergency |
 
+> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
+
 ## Revision history
 
 | Version | Date | Summary |
@@ -22,8 +24,6 @@
 | 1.4 | 2026-03-09 | Added the fee-notice clock gate and the 90-day approval lapse; clarified the emergency track. |
 | 1.3 | 2025-06-02 | Aligned the DLT check with the 2025 TRAI amendment. |
 | 1.0 | 2024-01-15 | First issue. |
-
-> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
 
 ## 1 Purpose
 

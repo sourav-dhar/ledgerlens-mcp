@@ -15,6 +15,8 @@
 | Regulatory references | Reserve Bank of India (Commercial Banks – Know Your Customer) Directions, 2025, paras 39, 40, 41, 54, 55; Prevention of Money-laundering (Maintenance of Records) Rules, 2005, rr.3, 8, 9(12); Prevention of Money-laundering Act, 2002, s.12 |
 | Tags | transaction-monitoring, alerts, typologies, structuring, mule-account, dormant-reactivation, escalation |
 
+> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
+
 ## Revision history
 
 | Version | Date | Summary |
@@ -22,8 +24,6 @@
 | 2.2 | 2026-03-02 | Added the dormant_reactivation rule for standing instructions and the case-merge rule for alerts on several typologies; tightened critical-alert times. |
 | 2.1 | 2025-12-15 | Re-cited to the Commercial Banks – KYC Directions, 2025. |
 | 2.0 | 2025-02-10 | Typology thresholds moved into a single table; severities renamed low, medium, high, critical. |
-
-> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
 
 ## 1 Purpose
 

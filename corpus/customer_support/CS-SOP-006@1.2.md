@@ -15,6 +15,8 @@
 | Regulatory references | Banking Regulation Act, 1949, ss.45ZA–45ZF (nomination and payment to nominees); RBI circulars on settlement of claims in respect of deceased depositors, as issued in 1985, 2005 (simplified procedure for claims without a nominee, with limits fixed by each bank's Board), 2008 (missing persons) and 2013 (claim forms on the bank's website); RBI instructions of 2021 on nomination and access to safe deposit lockers and safe custody articles; Prevention of Money-laundering Act, 2002 and the Prevention of Money-laundering (Maintenance of Records) Rules, 2005 (identification of claimants) |
 | Tags | deceased-claim, nominee, survivor, simplified-procedure, joint-account, minor-nominee, deceased_claim_pending |
 
+> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
+
 ## Revision history
 
 | Version | Date | Summary |
@@ -22,8 +24,6 @@
 | 1.2 | 2023-04-03 | Clarified the status change to deceased_claim_pending, the minor-nominee rule and the forwarding target of 2 working days. |
 | 1.1 | 2022-05-09 | Added the missing-person route. |
 | 1.0 | 2021-09-06 | First issue. |
-
-> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
 
 ## 1 Purpose
 

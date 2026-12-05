@@ -15,6 +15,8 @@
 | Regulatory references | Reserve Bank of India (Commercial Banks – Know Your Customer) Directions, 2025, definitions; Prevention of Money-laundering (Maintenance of Records) Rules, 2005; Digital Personal Data Protection Act, 2023, section 2 (definitions) |
 | Tags | glossary, definitions, terminology, kyc, payments, aml, data-protection |
 
+> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
+
 ## Revision history
 
 | Version | Date | Summary |
@@ -22,8 +24,6 @@
 | 3.0 | 2026-06-01 | Extended to more than 80 terms; added data protection, incident and resilience terms; aligned wording with the Kosha repository glossary. |
 | 2.0 | 2025-03-03 | Added payments and complaint terms. |
 | 1.0 | 2023-08-14 | First issue. |
-
-> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
 
 ## 1 How to use this glossary
 

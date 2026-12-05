@@ -15,14 +15,14 @@
 | Regulatory references | Reserve Bank of India (Commercial Banks – Responsible Business Conduct) Directions, 2025, para 463: no prizes, lotteries or other chance-based incentives with a banking product; only inexpensive gifts to borrowers, costing at most ₹250; Telecom Commercial Communications Customer Preference Regulations, 2018, as amended (Second Amendment Regulations, 2025, 12 February 2025): promotional messages and calls need registered preferences or explicit consent; Digital Personal Data Protection Act, 2023 and Digital Personal Data Protection Rules, 2025 (notified November 2025): notice and consent before personal data such as a contact list is collected; Income-tax Act, 2025, in force from 1 April 2026: tax deducted at source on benefits and perquisites, in the provision that replaced section 194R of the Income-tax Act, 1961; Advertising Standards Council of India, Guidelines for Influencer Advertising in Digital Media (2021; Addendum 2 on financial services, 17 August 2023) |
 | Tags | referral, rewards, eligibility, clawback, consent, tax, no-prizes |
 
+> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
+
 ## Revision history
 
 | Version | Date | Summary |
 |---|---|---|
 | 2.0 | 2026-06-01 | Reward trigger moved to a first credit of ₹1,000 or more; 30-day holding period before payout; annual cap of 40 rewards; relatives of employees excluded; contact upload only with your consent. |
 | 1.0 | 2024-09-16 | First issue of the referral programme. |
-
-> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
 
 ## 1 Purpose and who can take part
 

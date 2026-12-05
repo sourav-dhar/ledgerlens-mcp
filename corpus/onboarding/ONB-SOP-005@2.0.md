@@ -15,6 +15,8 @@
 | Regulatory references | Reserve Bank of India (Commercial Banks – Know Your Customer) Directions, 2025 (RBI/DOR/2025-26/169, 28 November 2025), para 65 (Central KYC Records Registry); Reserve Bank of India, Commercial Banks – KYC Amendment Directions, 2025 (RBI/2025-26/166, 29 December 2025), Explanation to para 65(10) (responsibility for a downloaded record); Reserve Bank of India (Commercial Banks – Know Your Customer) Directions, 2025, para 25 (records of Aadhaar OTP-based e-KYC accounts); Prevention of Money-laundering (Maintenance of Records) Rules, 2005, r.9(1A) to r.9(1H) and r.10(1) |
 | Tags | ckyc, ckycr, cersai, upload, download, kyc-identifier, otp-flag, reliance |
 
+> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
+
 ## Revision history
 
 | Version | Date | Summary |
@@ -22,8 +24,6 @@
 | 2.0 | 2026-01-05 | Reflects the 29 December 2025 amendment: a bank relying on a current, compliant downloaded record need not re-verify identity or address; the last uploader or updater is responsible. Re-cited to para 65 of the 2025 Directions. |
 | 1.1 | 2024-06-03 | Added the 7-day update rule and the OTP-based flag. |
 | 1.0 | 2022-09-12 | First issue. |
-
-> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
 
 ## 1 Purpose
 

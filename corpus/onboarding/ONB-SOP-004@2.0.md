@@ -15,6 +15,8 @@
 | Regulatory references | Reserve Bank of India (Commercial Banks – Know Your Customer) Directions, 2025 (RBI/DOR/2025-26/169, 28 November 2025), para 42 (periodic updation); Reserve Bank of India (Commercial Banks – Know Your Customer) Directions, 2025, para 42(2) (low-risk customers: one year from the due date or 30 June 2026, whichever is later); Reserve Bank of India, KYC (Amendment) Directions, 2025 (RBI/2025-26/51, 12 June 2025); Reserve Bank of India (Commercial Banks – Know Your Customer) Directions, 2025, para 43 (PAN or Form 60 for existing customers) and para 18 (no rejection without application of mind); Prevention of Money-laundering (Maintenance of Records) Rules, 2005, r.9(9B) and r.10(3) |
 | Tags | re-kyc, periodic-updation, risk-category, low-risk-relaxation, notices, restriction, pan, form-60 |
 
+> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
+
 ## Revision history
 
 | Version | Date | Summary |
@@ -23,8 +25,6 @@
 | 1.3 | 2024-04-01 | Added the partial-freezing steps and the 30-day duty to report changes. |
 | 1.2 | 2023-06-05 | Aligned to the April 2023 revision of the Master Direction. |
 | 1.0 | 2022-02-21 | First issue. |
-
-> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
 
 ## 1 Purpose
 

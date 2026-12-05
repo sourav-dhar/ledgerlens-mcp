@@ -15,6 +15,8 @@
 | Regulatory references | Foreign Exchange Management (Deposit) Regulations, 2016 (Notification FEMA 5(R)/2016-RB, 1 April 2016), as amended; RBI FAQ "Accounts in India by non-residents" (NRE, FCNR(B) and NRO comparison); Reserve Bank of India, Master Direction – Remittance of Assets (FED Master Direction No. 13/2015-16), para 3.2 (NRO balances: USD 1 million per financial year); Reserve Bank of India, Master Direction – Miscellaneous (FED Master Direction No. 19/2015-16), change of residential status and joint holding; Reserve Bank of India (Commercial Banks – Know Your Customer) Directions, 2025, para 5(1)(v) (certified copy), para 44 (non-face-to-face EDD), para 45 (PEP), para 48 (foreign students), para 61 (FATF jurisdictions), para 66 (FATCA and CRS); Reserve Bank of India, Commercial Banks – KYC Amendment Directions, 2026 (RBI/2026-27/257, 18 September 2026), certified copy facility extended to FPIs |
 | Tags | nri, nre, nro, fcnr-b, certified-copy, fatca, crs, repatriation, residential-status, v-cip, foreign-student |
 
+> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
+
 ## Revision history
 
 | Version | Date | Summary |
@@ -23,8 +25,6 @@
 | 1.4 | 2026-02-16 | Added the foreign-student section. |
 | 1.3 | 2025-12-20 | Re-cited to the Commercial Banks KYC Directions, 2025. |
 | 1.0 | 2022-04-04 | First issue. |
-
-> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
 
 ## 1 Purpose
 

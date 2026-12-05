@@ -15,14 +15,14 @@
 | Regulatory references | Telecom Commercial Communications Customer Preference Regulations, 2018, as amended by the Second Amendment Regulations, 2025 (12 February 2025): promotional messages and calls, explicit consent, service and transactional categories, Schedule-I item 4(2)(g) (no re-solicitation of consent for 90 days after revocation); Digital Personal Data Protection Act, 2023 and Digital Personal Data Protection Rules, 2025: lead data is personal data; Reserve Bank of India (Commercial Banks – Undertaking of Financial Services) Directions, 2025: suitability of the product to the customer |
 | Tags | leads, consent, dnd, calling-hours, qualification, persona, segment, hand-off |
 
+> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
+
 ## Revision history
 
 | Version | Date | Summary |
 |---|---|---|
 | 1.1 | 2026-02-23 | Consent check moved before every contact and tied to the consent register; 90-day bar after revocation added; qualification table by persona and segment. |
 | 1.0 | 2025-06-02 | First issue. |
-
-> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
 
 ## 1 Purpose and when to use it
 

@@ -15,6 +15,8 @@
 | Regulatory references | Reserve Bank – Integrated Ombudsman Scheme, 2026 (in force 1 July 2026), Annex Part B (complaint categories), cl.10(2), cl.12(2)(a); Commercial Banks – Internal Ombudsman Directions, 2026 (14 January 2026), cl.14(5); RBI Harmonisation of TAT and customer compensation for failed transactions using authorised Payment Systems (20 September 2019); Reserve Bank of India (Commercial Banks – Credit Cards and Debit Cards: Issuance and Conduct) Directions, 2025, paras 19, 25; Framework for compensation to customers for delayed updation/rectification of credit information (RBI/2023-24/72, 26 October 2023); Settlement of Claims in respect of Deceased Customers of Banks Directions, 2025 |
 | Tags | complaints, categories, root-cause, query-vs-complaint, rbi-categories, disclosures |
 
+> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
+
 ## Revision history
 
 | Version | Date | Summary |
@@ -22,8 +24,6 @@
 | 2.0 | 2026-07-01 | Aligned to the RB-IOS 2026 complaint form; added root-cause tags and the law-enforcement freeze rule. |
 | 1.1 | 2025-02-10 | Added the two-issue rule. |
 | 1.0 | 2024-05-06 | First issue. |
-
-> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
 
 ## 1 Purpose
 

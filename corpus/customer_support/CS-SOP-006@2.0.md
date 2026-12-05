@@ -15,6 +15,8 @@
 | Regulatory references | Settlement of Claims in respect of Deceased Customers of Banks Directions, 2025 (RBI/2025-26/82, DoR.MCS.REC.50/01.01.003/2025-26, 26 September 2025), applicable from 1 April 2026; Reserve Bank of India (Commercial Banks – Responsible Business Conduct) Directions, 2025, paras 282–325 (settlement of claims; Annexes V–IX); Banking Regulation Act, 1949, ss.45ZA–45ZF (nomination); Banking Laws (Amendment) Act, 2025 (nomination provisions in force from 1 November 2025); Prevention of Money-laundering Act, 2002 and the Prevention of Money-laundering (Maintenance of Records) Rules, 2005 (identification of claimants) |
 | Tags | deceased-claim, nominee, survivor, simplified-procedure, 15-lakh, joint-account, minor-nominee, locker, deceased_claim_pending |
 
+> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
+
 ## Revision history
 
 | Version | Date | Summary |
@@ -23,8 +25,6 @@
 | 1.2 | 2023-04-03 | Status change to deceased_claim_pending, minor-nominee rule, 2-working-day forwarding target. |
 | 1.1 | 2022-05-09 | Added the missing-person route. |
 | 1.0 | 2021-09-06 | First issue. |
-
-> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
 
 ## 1 Purpose
 

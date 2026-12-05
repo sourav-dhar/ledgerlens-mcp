@@ -15,6 +15,8 @@
 | Regulatory references | RBI Harmonisation of TAT and customer compensation for failed transactions using authorised Payment Systems (RBI/2019-20/67, 20 September 2019); Reserve Bank of India (Commercial Banks – Responsible Business Conduct) Directions, 2025, paras 64–76 (customer liability), 192–212 (inoperative accounts); RBI Third Amendment Directions, 2026 (24 June 2026), fraudulent electronic banking transactions on or after 1 January 2027; Reserve Bank – Integrated Ombudsman Scheme, 2026 (in force 1 July 2026); Settlement of Claims in respect of Deceased Customers of Banks Directions, 2025 (26 September 2025); Banking Laws (Amendment) Act, 2025 (nomination provisions in force from 1 November 2025); Reserve Bank of India (Digital Lending) Directions, 2025, para 10 (cooling-off) |
 | Tags | faq, failed-transaction, unauthorised-transaction, card-block, kyc, nominee, complaint, ombudsman, 1930, liability-window |
 
+> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
+
 ## Revision history
 
 | Version | Date | Summary |
@@ -22,8 +24,6 @@
 | 7.0 | 2026-10-19 | Added the changes that begin on 1 January 2027 (fraud reporting window, SMS alerts, small-value compensation); updated the Ombudsman answers to the 2026 scheme. |
 | 6.0 | 2026-07-01 | Ombudsman scheme of 1 July 2026. |
 | 5.0 | 2026-01-05 | Re-based on the consolidated Directions of 28 November 2025. |
-
-> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
 
 ## 1 About this page
 

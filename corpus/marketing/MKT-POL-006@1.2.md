@@ -15,6 +15,8 @@
 | Regulatory references | ASCI Guidelines for Influencer Advertising in Digital Media (15 July 2021; Addendum 2 on financial advice and health, 17 August 2023; current text 2025), guidelines 1 to 1.5; ASCI Code for Self-Regulation of Advertising Content, Chapter I(4); Guidelines for Prevention of Misleading Advertisements and Endorsements for Misleading Advertisements, 2022 (Central Consumer Protection Authority); Directions under section 70B(6) of the Information Technology Act, 2000, No. 20(3)/2022-CERT-In, 28 April 2022; Digital Personal Data Protection Act, 2023 |
 | Tags | social-media, influencer, disclosure-label, impersonation, fake-handle, crisis, complaints, employees |
 
+> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
+
 ## Revision history
 
 | Version | Date | Summary |
@@ -22,8 +24,6 @@
 | 1.2 | 2025-05-19 | Adopted the current ASCI label list (added Affiliate and the YouTube paid-promotion tag), the video-duration rule for labels and the 60-minute public reply target; added the fake-handle procedure. |
 | 1.1 | 2024-02-12 | Added the crisis-response section. |
 | 1.0 | 2023-02-06 | First issue. |
-
-> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
 
 ## 1 Purpose
 
