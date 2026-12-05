@@ -8,7 +8,7 @@ dlq_url=$(awslocal sqs create-queue --queue-name kosha-ingest-dlq \
 dlq_arn=$(awslocal sqs get-queue-attributes --queue-url "$dlq_url" \
   --attribute-names QueueArn --query Attributes.QueueArn --output text)
 queue_url=$(awslocal sqs create-queue --queue-name kosha-ingest --query QueueUrl --output text \
-  --attributes "{\"VisibilityTimeout\":\"360\",\"ReceiveMessageWaitTimeSeconds\":\"20\",\"RedrivePolicy\":\"{\\\"deadLetterTargetArn\\\":\\\"$dlq_arn\\\",\\\"maxReceiveCount\\\":\\\"3\\\"}\"}")
+  --attributes "{\"VisibilityTimeout\":\"360\",\"ReceiveMessageWaitTimeSeconds\":\"20\",\"RedrivePolicy\":\"{\\\"deadLetterTargetArn\\\":\\\"$dlq_arn\\\",\\\"maxReceiveCount\\\":\\\"8\\\"}\"}")
 queue_arn=$(awslocal sqs get-queue-attributes --queue-url "$queue_url" \
   --attribute-names QueueArn --query Attributes.QueueArn --output text)
 awslocal s3api create-bucket --bucket kosha-corpus \

@@ -12,15 +12,15 @@ import logging
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePath
 from typing import TYPE_CHECKING, Any
 from urllib.parse import unquote_plus
 
 import psycopg
 from botocore.exceptions import BotoCoreError, ClientError
 
-from ingest_worker.prepare import UnreadableDocument, prepare
-from ingest_worker.store import ingest
+from ingest_worker.prepare import MAX_FILE_BYTES, UnreadableDocument, prepare
+from ingest_worker.store import CONSUMER, ingest
 
 if TYPE_CHECKING:
     from mypy_boto3_s3.client import S3Client
@@ -60,12 +60,22 @@ def backoff(receive_count: int, *, base_s: int = 30, cap_s: int = BACKOFF_CAP_S)
 
 def _permanent(exc: Exception) -> bool:
     """A failure no retry can fix: the file, or the notification, is wrong."""
-    if isinstance(exc, UnreadableDocument | json.JSONDecodeError | KeyError | TypeError):
+    malformed = json.JSONDecodeError | KeyError | TypeError | AttributeError
+    if isinstance(exc, UnreadableDocument | malformed):
         return True
-    return isinstance(exc, ClientError) and exc.response.get("Error", {}).get("Code") in (
-        "NoSuchKey",
-        "NoSuchBucket",
-    )
+    return isinstance(exc, ClientError) and _code(exc) == "NoSuchBucket"
+
+
+def _code(exc: ClientError) -> str:
+    return str(exc.response.get("Error", {}).get("Code", ""))
+
+
+INGESTED_SUFFIXES = frozenset({".md", ".pdf", ".docx", ".html", ".yaml"})
+"""What the bucket may hold that ingestion reads. Anything else (a folder marker, a file a
+sync tool left behind) is acknowledged and logged, not parked: it is not a failed document."""
+
+MIN_REMAINING_MS = 15_000
+"""Lambda time a record needs to be worth starting: a large PDF takes seconds to read."""
 
 
 def redrive(sqs: "SQSClient", *, dlq_arn: str, queue_arn: str, wait_s: float = 30) -> int:
@@ -74,9 +84,13 @@ def redrive(sqs: "SQSClient", *, dlq_arn: str, queue_arn: str, wait_s: float = 3
     sqs.start_message_move_task(SourceArn=dlq_arn, DestinationArn=queue_arn)
     deadline = time.monotonic() + wait_s
     while time.monotonic() < deadline:
-        [task, *_] = sqs.list_message_move_tasks(SourceArn=dlq_arn, MaxResults=1)["Results"]
-        if task.get("Status") in ("COMPLETED", "FAILED", "CANCELLED"):
-            return int(task.get("ApproximateNumberOfMessagesMoved", 0))
+        tasks = sqs.list_message_move_tasks(SourceArn=dlq_arn, MaxResults=1)["Results"]
+        status = tasks[0].get("Status") if tasks else None
+        if status == "COMPLETED":
+            return int(tasks[0].get("ApproximateNumberOfMessagesMoved", 0))
+        if status in ("FAILED", "CANCELLED"):
+            msg = f"the message move task {status.lower()}: {tasks[0].get('FailureReason', '')}"
+            raise RuntimeError(msg)
         time.sleep(0.5)
     msg = f"the message move task from {dlq_arn} did not finish in {wait_s} s"
     raise TimeoutError(msg)
@@ -89,6 +103,7 @@ _CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 class _Object:
     bucket: str
     key: str
+    etag: str
     identity: str
     """What tells this upload from another of the same key: S3's sequencer, the object's
     ETag and the event time. The sequencer alone is not enough (LocalStack repeats it)."""
@@ -113,6 +128,7 @@ def _objects(body: str) -> list[_Object]:
             bucket=record["s3"]["bucket"]["name"],
             # S3 URL-encodes keys in notifications ("@" arrives as "%40", a space as "+").
             key=unquote_plus(record["s3"]["object"]["key"]),
+            etag=str(record["s3"]["object"].get("eTag", "")).strip('"'),
             identity="\n".join(
                 str(part)
                 for part in (
@@ -135,39 +151,62 @@ class Consumer:
     connect: Callable[[], psycopg.Connection]
     backoff_base_s: int = 30
 
-    def handle(self, event: dict[str, Any]) -> dict[str, list[dict[str, str]]]:
+    def handle(
+        self, event: dict[str, Any], remaining_ms: Callable[[], int] | None = None
+    ) -> dict[str, list[dict[str, str]]]:
         """Process each message; report the ones that failed so only they return.
 
         A transient failure hides its message for ``backoff(receive count)``; a permanent one
         returns it at once, so it reaches the dead-letter queue after ``maxReceiveCount``
-        receives instead of waiting out the backoff three times."""
+        quick receives instead of waiting out the backoff each time. With ``remaining_ms``
+        (Lambda's clock), a record is not started with less than ``MIN_REMAINING_MS`` left:
+        it returns at once instead of timing out the whole batch."""
         failures: list[dict[str, str]] = []
         for record in event.get("Records", []):
+            if remaining_ms is not None and remaining_ms() < MIN_REMAINING_MS:
+                self._return(record, 0, "not started: the invocation is about to time out")
+                failures.append({"itemIdentifier": record["messageId"]})
+                continue
             try:
                 self._process(record)
             except Exception as exc:  # each failure is classified, logged and reported
                 permanent = _permanent(exc)
                 receives = int(record.get("attributes", {}).get("ApproximateReceiveCount", 1))
                 hide_s = 0 if permanent else backoff(receives, base_s=self.backoff_base_s)
-                logger.warning(
-                    "ingest failed (%s, receive %d, retry in %d s) for message %s: %s",
-                    "permanent" if permanent else "transient",
-                    receives,
-                    hide_s,
-                    record["messageId"],
-                    exc,
-                )
-                self.sqs.change_message_visibility(
-                    QueueUrl=self.queue_url,
-                    ReceiptHandle=record["receiptHandle"],
-                    VisibilityTimeout=hide_s,
-                )
+                kind = "permanent" if permanent else "transient"
+                self._return(record, hide_s, f"{kind} failure on receive {receives}: {exc}")
                 failures.append({"itemIdentifier": record["messageId"]})
         return {"batchItemFailures": failures}
 
+    def _return(self, record: dict[str, Any], hide_s: int, why: str) -> None:
+        """Hide ``record`` for ``hide_s`` before it returns. If SQS refuses, the message
+        still returns when its visibility timeout ends, so the batch carries on."""
+        logger.warning("message %s returns in %d s, %s", record["messageId"], hide_s, why)
+        try:
+            self.sqs.change_message_visibility(
+                QueueUrl=self.queue_url,
+                ReceiptHandle=record["receiptHandle"],
+                VisibilityTimeout=hide_s,
+            )
+        except (BotoCoreError, ClientError) as exc:
+            logger.warning("could not change the visibility of %s: %s", record["messageId"], exc)
+
     def _process(self, record: dict[str, Any]) -> None:
         for found in _objects(record["body"]):
-            data = self.s3.get_object(Bucket=found.bucket, Key=found.key)["Body"].read()
+            if found.key.endswith("/") or PurePath(found.key).suffix not in INGESTED_SUFFIXES:
+                logger.info("ignored %s: not a corpus document", found.key)
+                continue
+            with self.connect() as conn:
+                seen = conn.execute(
+                    "SELECT 1 FROM ops.processed_events WHERE consumer = %s AND event_id = %s",
+                    [CONSUMER, found.event_id],
+                ).fetchone()
+            if seen is not None:  # checked before the download, so a redelivery costs nothing
+                logger.info("duplicate %s (%s)", found.key, found.event_id)
+                continue
+            data = self._download(found)
+            if data is None:
+                continue
             prepared = prepare(data, found.key.rsplit("/", 1)[-1])
             with self.connect() as conn:
                 outcome = ingest(
@@ -175,8 +214,38 @@ class Consumer:
                     prepared,
                     s3_uri=f"s3://{found.bucket}/{found.key}",
                     event_id=found.event_id,
+                    is_current=lambda found=found: self._current(found),
                 )
             logger.info("%s %s (%s)", outcome.value, found.key, found.event_id)
+
+    def _download(self, found: _Object) -> bytes | None:
+        """The object's bytes, read no further than ingestion's size limit; ``None`` if it was
+        deleted before it could be read (nothing to ingest, nothing to park)."""
+        try:
+            response = self.s3.get_object(Bucket=found.bucket, Key=found.key)
+        except ClientError as exc:
+            if _code(exc) == "NoSuchKey":
+                logger.info("ignored %s: deleted before it was read", found.key)
+                return None
+            raise
+        if response.get("ContentLength", 0) > MAX_FILE_BYTES:
+            size = response.get("ContentLength", 0)
+            msg = f"{found.key}: {size:,} bytes, larger than {MAX_FILE_BYTES:,}"
+            raise UnreadableDocument(msg)
+        return response["Body"].read(MAX_FILE_BYTES + 1)
+
+    def _current(self, found: _Object) -> bool:
+        """Whether the object still has the ETag the event announced. An event overtaken by a
+        newer upload of the same key must not write the older bytes over the newer ones."""
+        if not found.etag:
+            return True
+        try:
+            etag = self.s3.head_object(Bucket=found.bucket, Key=found.key)["ETag"].strip('"')
+        except ClientError as exc:
+            if _code(exc) in ("404", "NoSuchKey"):
+                return False
+            raise
+        return etag == found.etag
 
 
 def poll(

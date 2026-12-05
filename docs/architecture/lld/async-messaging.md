@@ -88,7 +88,7 @@ sequenceDiagram
 | Consumer Lambda timeout | 60 s | 10 s | |
 | Batch size | 5 | 10 | |
 | `ReportBatchItemFailures` | on | on | Only failed messages return to the queue |
-| `maxReceiveCount` | 3 | 5 | Then moved to the DLQ |
+| `maxReceiveCount` | 8 | 5 | Then moved to the DLQ. For `ingest-queue`, eight receives with backoffs of 30 s to 15 min ride out about 45 minutes of outage (three would park everything after about 3.5 minutes); a permanent failure still parks in seconds, because it returns at once |
 | DLQ retention | 14 days | 14 days | Time to investigate and redrive |
 | Encryption | SSE-SQS | SSE-SQS | |
 | Long polling | 20 s | 20 s | Fewer empty receives |
@@ -114,10 +114,17 @@ flowchart LR
 | Error class | Example | Handling |
 |---|---|---|
 | Transient | OpenAI `429`, Postgres connection reset | Raise after `ChangeMessageVisibility` to `min(30 s × 2^(receive count − 1), 15 min)`, so a short outage retries with backoff instead of exhausting `maxReceiveCount` (resilience §10) |
-| Permanent | Malformed envelope, unknown `event_type`, document without header block | Log with `event_id`, raise; reaches DLQ after `maxReceiveCount` |
+| Permanent | Malformed envelope, unknown `event_type`, document without header block | Log with `event_id`, return at once (visibility 0); reaches DLQ after `maxReceiveCount` |
 | Duplicate | Same `event_id` delivered twice | Dedupe table; ack without effect |
 
-**As built for the ingest queue (P5).** `ingest_worker.consumer.Consumer.handle` takes Lambda's SQS event and returns `batchItemFailures`. A permanent failure (`UnreadableDocument`, a malformed notification, a missing object) sets the visibility to 0, so the message reaches the DLQ after three quick receives rather than after three backoffs; anything else is transient and hides the message for `min(30 s × 2^(receive count − 1), 15 min)`. An S3 notification has no `event_id`, so the consumer derives one (`evt_` plus 26 Crockford characters from a SHA-256 of bucket, key, sequencer, ETag, version and event time): the same notification delivered twice names the same event, and a new upload of a key never does (LocalStack repeats the sequencer, so it cannot be the only part). The event is inserted into `ops.processed_events` (consumer `ingest-worker`) in the same transaction as the write. S3's `s3:TestEvent`, sent when notifications are configured, is acknowledged and ignored. Locally the `ingest-worker` container runs `python -m ingest_worker poll`, which long-polls, calls the same method, deletes what it handled, touches a heartbeat its health check reads, and retries an unreachable queue instead of exiting.
+**As built for the ingest queue (P5).** `ingest_worker.consumer.Consumer.handle` takes Lambda's SQS event and returns `batchItemFailures`; the Lambda handler (`ingest_worker.handler.handler`) passes Lambda's clock so a record is not started with less than 15 s left. For each object a notification announces:
+
+1. A key that is a folder marker or not a corpus format (`.md`, `.pdf`, `.docx`, `.html`, `.yaml`), or an object deleted before it is read, is acknowledged and logged, not parked.
+2. The event's id is looked up in `ops.processed_events` before the object is read, so a redelivery costs no download or parse.
+3. The object is read no further than 10 MB (its `ContentLength` is checked first) and prepared.
+4. `ingest()` takes the doc code's advisory lock, records the event in `ops.processed_events` in the same transaction as the write, and asks S3 whether the object still has the ETag the event announced: an event overtaken by a newer upload of the key writes nothing (`stale`), because the newer upload's own event will.
+
+A permanent failure (`UnreadableDocument`, a malformed notification) sets the visibility to 0, so the message parks after `maxReceiveCount` quick receives; anything else is transient and hides it for `min(30 s × 2^(receive count − 1), 15 min)`. A refused `ChangeMessageVisibility` is logged and the batch carries on (the message returns when its visibility ends). An S3 notification has no `event_id`, so the consumer derives one (`evt_` plus 26 Crockford characters from a SHA-256 of bucket, key, sequencer, ETag, version and event time): the same notification delivered twice names the same event, and a new upload of a key never does (LocalStack repeats the sequencer, so it cannot be the only part). S3's `s3:TestEvent` is acknowledged and ignored. S3, SQS and database calls carry short timeouts (5 s to connect, 30 s to read or run a statement, three attempts) so a hung dependency takes the backoff path inside a 60 s invocation. Locally the `ingest-worker` container runs `python -m ingest_worker poll`, which waits for the queue to exist, long-polls, calls the same method, deletes what it handled, touches a heartbeat its health check reads, and retries an unreachable queue instead of exiting.
 
 ## 5. Testing
 

@@ -4,10 +4,15 @@ The fixtures are rendered by the corpus generator itself, so these tests pin the
 between the two: what the generator writes, ingestion can read.
 """
 
+import contextlib
 import hashlib
 import io
 import itertools
+import struct
+import tracemalloc
 import zipfile
+import zlib
+from collections.abc import Callable
 from copy import deepcopy
 from datetime import date
 from typing import Any
@@ -448,3 +453,67 @@ def test_a_pdf_with_too_many_pages_is_refused() -> None:
 
     with pytest.raises(UnreadableDocument, match="pages"):
         prepare(out.getvalue(), "CMP-SOP-004@3.1.pdf")
+
+
+BOMB_BYTES = 200 * 1024 * 1024
+
+
+def _peak_bytes(work: Callable[[], object]) -> int:
+    tracemalloc.start()
+    with contextlib.suppress(UnreadableDocument):
+        work()
+    _, peak = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
+    return peak
+
+
+def test_a_docx_that_lies_about_its_size_is_refused_without_inflating_it() -> None:
+    packed = io.BytesIO()
+    with zipfile.ZipFile(packed, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("word/document.xml", b"\0" * BOMB_BYTES)
+    data = bytearray(packed.getvalue())
+    # Declare 4 KB in both the local header and the central directory, as a crafted file can.
+    struct.pack_into("<I", data, 22, 4096)
+    central = data.index(b"PK\x01\x02")
+    struct.pack_into("<I", data, central + 24, 4096)
+
+    peak = _peak_bytes(lambda: prepare(bytes(data), "CMP-SOP-004@3.1.docx"))
+
+    with pytest.raises(UnreadableDocument):
+        prepare(bytes(data), "CMP-SOP-004@3.1.docx")
+    assert peak < 20 * 1024 * 1024
+
+
+def test_a_pdf_whose_streams_inflate_past_the_limit_is_refused_without_inflating_them() -> None:
+    content = zlib.compress(b"\0" * BOMB_BYTES, 9)
+    data = b"".join(
+        [
+            b"%PDF-1.4\n",
+            b"1 0 obj <</Type/Catalog/Pages 2 0 R>> endobj\n",
+            b"2 0 obj <</Type/Pages/Kids[3 0 R]/Count 1>> endobj\n",
+            b"3 0 obj <</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Contents 4 0 R>> endobj\n",
+            f"4 0 obj <</Length {len(content)}/Filter/FlateDecode>> stream\n".encode(),
+            content,
+            b"\nendstream endobj\ntrailer <</Root 1 0 R>>\n%%EOF\n",
+        ]
+    )
+
+    peak = _peak_bytes(lambda: prepare(data, "CMP-SOP-004@3.1.pdf"))
+
+    with pytest.raises(UnreadableDocument, match="inflate"):
+        prepare(data, "CMP-SOP-004@3.1.pdf")
+    assert peak < 20 * 1024 * 1024
+
+
+def test_deeply_nested_yaml_is_refused_as_unreadable() -> None:
+    with pytest.raises(UnreadableDocument):
+        prepare(b"a: " + b"[" * 3000 + b"]" * 3000 + b"\n", "ENG-API-001@2.4.yaml")
+
+
+def test_a_refusal_does_not_quote_the_file() -> None:
+    secret = b"STR filed for CIF 4400012345"
+
+    with pytest.raises(UnreadableDocument) as refused:
+        prepare(b"info: {x-kosha-document: [" + secret + b"\n", "ENG-API-001@2.4.yaml")
+
+    assert "4400012345" not in str(refused.value)

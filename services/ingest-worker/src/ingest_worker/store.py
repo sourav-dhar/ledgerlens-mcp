@@ -6,6 +6,7 @@ ones, never a mix, and a new effective version and its predecessor's demotion to
 commit together, so a document never has two effective versions or none.
 """
 
+from collections.abc import Callable
 from enum import StrEnum
 
 import psycopg
@@ -30,6 +31,9 @@ class Outcome(StrEnum):
     """The same bytes as the stored version: nothing written."""
     DUPLICATE = "duplicate"
     """The event was applied before (SQS delivers at least once): nothing written."""
+    STALE = "stale"
+    """A newer upload of the same object has replaced the one the event announced: nothing
+    written, because the newer upload's own event will write it."""
 
 
 def _version_key(version: str) -> tuple[int, ...]:
@@ -116,12 +120,14 @@ def ingest(
     *,
     s3_uri: str,
     event_id: str | None = None,
+    is_current: Callable[[], bool] | None = None,
 ) -> Outcome:
     """Store ``prepared`` unless the same bytes are already stored for its version.
 
     With ``event_id``, the event is recorded in ``ops.processed_events`` in the same
     transaction, and an event already recorded changes nothing: a redelivery cannot apply a
-    stale object over a newer one."""
+    stale object over a newer one. ``is_current`` is asked while the code's lock is held:
+    an event whose object has since been replaced writes nothing (``STALE``)."""
     record = prepared.document
     params: dict[str, object] = {
         "doc_code": record.doc_code,
@@ -142,7 +148,11 @@ def ingest(
         "tags": list(record.tags),
     }
     with conn.transaction():
-        conn.execute("SELECT set_config('role', %s, true)", [ROLE])
+        conn.execute(
+            "SELECT set_config('role', %s, true), set_config('statement_timeout', '30s', true),"
+            " set_config('lock_timeout', '10s', true)",
+            [ROLE],
+        )
         # Every version of one code takes its turn: two ingests of a code would otherwise
         # lock each other's rows in opposite orders, or both insert an effective version.
         conn.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", [record.doc_code])
@@ -154,6 +164,8 @@ def ingest(
             ).fetchone()
             if first is None:
                 return Outcome.DUPLICATE
+        if is_current is not None and not is_current():
+            return Outcome.STALE
         found = conn.cursor(row_factory=dict_row).execute(_FIND, params).fetchone()
         if found is not None and found["sha256"] == prepared.sha256:
             return Outcome.UNCHANGED

@@ -18,6 +18,7 @@ import yaml
 from ingest_worker.parse import (
     Block,
     Heading,
+    LimitExceeded,
     Table,
     docx_blocks,
     html_blocks,
@@ -340,13 +341,13 @@ def _openapi(data: bytes, filename: str) -> tuple[DocumentRecord, tuple[ChunkRec
             regulatory_refs=tuple(str(r) for r in control.get("regulatory_refs", ())),
             tags=tuple(str(t) for t in control.get("tags", ())),
         )
-    except (yaml.YAMLError, KeyError, TypeError, ValueError) as exc:
-        msg = f"{filename}: not an OpenAPI document with x-kosha-document control ({exc})"
+    except (yaml.YAMLError, KeyError, TypeError, ValueError, RecursionError) as exc:
+        msg = f"{filename}: not an OpenAPI document with x-kosha-document control ({_why(exc)})"
         raise UnreadableDocument(msg) from exc
     try:
         chunks = _operations(document)
-    except (KeyError, TypeError, AttributeError, ValueError) as exc:
-        msg = f"{filename}: an operation cannot be read ({type(exc).__name__}: {exc})"
+    except (KeyError, TypeError, AttributeError, ValueError, RecursionError) as exc:
+        msg = f"{filename}: an operation cannot be read ({_why(exc)})"
         raise UnreadableDocument(msg) from exc
     return record, tuple(chunks)
 
@@ -374,8 +375,15 @@ def _blocks(data: bytes, source_format: SourceFormat, filename: str) -> list[Blo
     except Exception as exc:
         # Each reader fails in its own way on a damaged file (pdfminer, zipfile, lxml,
         # UnicodeDecodeError); all of them mean the same thing here.
-        msg = f"{filename}: cannot be read as {source_format.value} ({type(exc).__name__}: {exc})"
+        msg = f"{filename}: cannot be read as {source_format.value} ({_why(exc)})"
         raise UnreadableDocument(msg) from exc
+
+
+def _why(exc: BaseException) -> str:
+    """What to say about a parser's failure. Parsers quote the offending line of the file,
+    and a restricted document's text must not reach a log, so only the kind of failure is
+    named, unless it is one of ingestion's own limits, which names only sizes."""
+    return str(exc) if isinstance(exc, LimitExceeded) else type(exc).__name__
 
 
 MAX_FILE_BYTES = 10 * 1024 * 1024
@@ -388,7 +396,7 @@ def _yaml(data: bytes) -> Any:
     for event in yaml.parse(data, Loader=yaml.SafeLoader):
         if isinstance(event, yaml.AliasEvent):
             msg = "YAML aliases are not accepted"
-            raise ValueError(msg)  # noqa: TRY004 (a refused document, not a type error)
+            raise LimitExceeded(msg)
     return yaml.safe_load(data)
 
 

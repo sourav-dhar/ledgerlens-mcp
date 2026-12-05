@@ -14,10 +14,10 @@ import psycopg
 import pytest
 from corpus_files import corpus_file
 from httpx import AsyncClient
-from localstack_container import IngestQueue
+from localstack_container import MAX_RECEIVES, IngestQueue
 
 from ingest_worker.consumer import Consumer, lambda_event, poll, redrive
-from ingest_worker.handler import handler
+from ingest_worker.handler import _consumer, handler  # pyright: ignore[reportPrivateUsage]
 
 if TYPE_CHECKING:
     from mypy_boto3_s3.client import S3Client
@@ -47,11 +47,11 @@ class Pipeline:
         a receive of its own; it is deleted here so a test hands the consumer documents only.
         """
         deadline = time.monotonic() + wait_s
-        while time.monotonic() < deadline:
+        while True:  # at least one receive, however short the wait
             received = self.sqs.receive_message(
                 QueueUrl=self.queue.url,
                 MaxNumberOfMessages=5,
-                WaitTimeSeconds=1,
+                WaitTimeSeconds=min(1, wait_s),
                 MessageSystemAttributeNames=["ApproximateReceiveCount"],
             ).get("Messages", [])
             documents: list[MessageTypeDef] = []
@@ -62,9 +62,8 @@ class Pipeline:
                     )
                 else:
                     documents.append(message)
-            if documents:
+            if documents or time.monotonic() >= deadline:
                 return lambda_event(documents, self.queue.arn)
-        return lambda_event([], self.queue.arn)
 
 
 @pytest.fixture
@@ -171,18 +170,18 @@ def _parked(pipeline: Pipeline) -> list[str]:
 
 
 def _until_parked(pipeline: Pipeline) -> None:
-    """Receive and fail until SQS moves the message to the DLQ (three receives)."""
-    for _ in range(4):
+    """Receive and fail until SQS moves the message to the DLQ (``MAX_RECEIVES`` receives)."""
+    for _ in range(MAX_RECEIVES + 1):
         pipeline.consumer.handle(pipeline.receive(wait_s=3))
     assert len(_parked(pipeline)) == 1
 
 
-def test_a_file_that_can_never_be_a_document_is_parked_after_three_receives(
+def test_a_file_that_can_never_be_a_document_is_parked_after_its_receives(
     pipeline: Pipeline,
 ) -> None:
     pipeline.upload("compliance/CMP-SOP-994@1.0.md", b"## 1 No control block\n")
 
-    results = [pipeline.consumer.handle(pipeline.receive(wait_s=3)) for _ in range(3)]
+    results = [pipeline.consumer.handle(pipeline.receive(wait_s=3)) for _ in range(MAX_RECEIVES)]
 
     # No backoff for a permanent failure: each receive comes straight back.
     assert all(len(r["batchItemFailures"]) == 1 for r in results)
@@ -197,7 +196,9 @@ async def test_only_the_failed_message_of_a_batch_returns(
     pipeline.upload("compliance/CMP-SOP-995@1.0.md", b"## 1 No control block\n")
     pipeline.upload("compliance/CMP-SOP-996@1.0.md", corpus_file("CMP-SOP-996", "rollinia"))
     batch = pipeline.receive()
-    while len(batch["Records"]) < 2:  # the two notifications may arrive apart
+    for _ in range(10):  # the two notifications may arrive apart
+        if len(batch["Records"]) >= 2:
+            break
         batch["Records"] += pipeline.receive(wait_s=3)["Records"]
 
     result = pipeline.consumer.handle(batch)
@@ -207,22 +208,23 @@ async def test_only_the_failed_message_of_a_batch_returns(
     assert await _search(api, "rollinia") == ["CMP-SOP-996"]
 
 
-async def test_a_parked_message_is_redriven_and_ingested_once_the_file_is_fixed(
+async def test_a_parked_message_is_redriven_once_the_cause_is_fixed(
     api: AsyncClient, pipeline: Pipeline
 ) -> None:
     key = "compliance/CMP-SOP-997@1.0.md"
     pipeline.upload(key, b"## 1 No control block\n")
     _until_parked(pipeline)
-    pipeline.s3.put_bucket_notification_configuration(
-        Bucket=pipeline.bucket, NotificationConfiguration={}
-    )
-    pipeline.upload(key, corpus_file("CMP-SOP-997", "santol"))  # the cause, fixed
+    # The fix is a new upload, whose own notification ingests it.
+    pipeline.upload(key, corpus_file("CMP-SOP-997", "santol"))
+    fixed = pipeline.consumer.handle(pipeline.receive())
 
     moved = redrive(pipeline.sqs, dlq_arn=pipeline.queue.dlq_arn, queue_arn=pipeline.queue.arn)
-    result = pipeline.consumer.handle(pipeline.receive())
+    redriven = pipeline.consumer.handle(pipeline.receive())
 
+    assert fixed == {"batchItemFailures": []}
     assert moved == 1
-    assert result == {"batchItemFailures": []}
+    # The parked event announced the broken upload: acknowledged as stale, it writes nothing.
+    assert redriven == {"batchItemFailures": []}
     assert await _search(api, "santol") == ["CMP-SOP-997"]
     assert _parked(pipeline) == []
 
@@ -264,8 +266,12 @@ async def test_the_lambda_handler_builds_its_consumer_from_the_environment(
     }.items():
         monkeypatch.setenv(name, value)
     pipeline.upload("compliance/CMP-SOP-999@1.0.md", corpus_file("CMP-SOP-999", "bilimbi"))
+    request = pipeline.receive()
 
-    result = handler(pipeline.receive(), None)
+    try:
+        result = handler(request, None)
+    finally:
+        _consumer.cache_clear()  # it holds this test's queue
 
     assert result == {"batchItemFailures": []}
     assert await _search(api, "bilimbi") == ["CMP-SOP-999"]
@@ -284,3 +290,40 @@ async def test_a_new_upload_of_the_same_key_is_a_new_event(
     assert result == {"batchItemFailures": []}
     assert await _search(api, "kepel") == ["CMP-SOP-988"]
     assert await _search(api, "jambolan") == []
+
+
+async def test_an_event_overtaken_by_a_newer_upload_writes_nothing(
+    api: AsyncClient, pipeline: Pipeline
+) -> None:
+    key = "compliance/CMP-SOP-987@1.0.md"
+    pipeline.upload(key, corpus_file("CMP-SOP-987", "imbe"))
+    older = pipeline.receive()
+    pipeline.upload(key, corpus_file("CMP-SOP-987", "nance"))
+    newer = pipeline.receive()
+
+    pipeline.consumer.handle(newer)
+    result = pipeline.consumer.handle(older)  # delivered late, after the newer upload
+
+    assert result == {"batchItemFailures": []}
+    assert await _search(api, "nance") == ["CMP-SOP-987"]
+    assert await _search(api, "imbe") == []
+
+
+async def test_a_redelivered_event_is_recognised_before_its_object_is_read(
+    api: AsyncClient, pipeline: Pipeline
+) -> None:
+    key = "compliance/CMP-SOP-986@1.0.md"
+    pipeline.upload(key, corpus_file("CMP-SOP-986", "safou"))
+    first = pipeline.receive()
+    pipeline.consumer.handle(first)
+    pipeline.s3.put_bucket_notification_configuration(
+        Bucket=pipeline.bucket, NotificationConfiguration={}
+    )
+    pipeline.upload(key, b"## 1 Now unreadable\n")  # reading it again would fail for good
+    [delivered] = first["Records"]
+    pipeline.sqs.send_message(QueueUrl=pipeline.queue.url, MessageBody=delivered["body"])
+
+    result = pipeline.consumer.handle(pipeline.receive())
+
+    assert result == {"batchItemFailures": []}
+    assert await _search(api, "safou") == ["CMP-SOP-986"]
