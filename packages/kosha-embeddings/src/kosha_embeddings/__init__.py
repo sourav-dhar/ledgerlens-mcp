@@ -16,10 +16,11 @@ from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from email.utils import parsedate_to_datetime
 from http import HTTPStatus
-from typing import Literal, Protocol
+from typing import Any, Literal, Protocol
 
 import httpx
 import psycopg
+from psycopg.rows import tuple_row
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from kosha_resilience import (
@@ -132,15 +133,15 @@ class PostgresSpendLedger:
     """``ops.embedding_spend``, one row per UTC day, written as ``role`` (``kosha_app`` or
     ``kosha_ingest``). ``add`` is a single upsert, so concurrent instances never lose spend."""
 
-    connect: Callable[[], AbstractAsyncContextManager[psycopg.AsyncConnection]]
+    connect: Callable[[], AbstractAsyncContextManager[psycopg.AsyncConnection[Any]]]
     role: str
 
     async def spent(self, day: date) -> int:
         async with self.connect() as conn, conn.transaction():
             await conn.execute("SELECT set_config('role', %s, true)", [self.role])
-            cursor = await conn.execute(
-                "SELECT tokens FROM ops.embedding_spend WHERE day = %s", [day]
-            )
+            # A tuple row whatever the connection's own row factory (core-api's is dicts).
+            cursor = conn.cursor(row_factory=tuple_row)
+            await cursor.execute("SELECT tokens FROM ops.embedding_spend WHERE day = %s", [day])
             row = await cursor.fetchone()
         return 0 if row is None else int(row[0])
 

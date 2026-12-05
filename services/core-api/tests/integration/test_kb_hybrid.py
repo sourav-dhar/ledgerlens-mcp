@@ -1,0 +1,139 @@
+"""Hybrid search: full-text and vector candidates fused by reciprocal rank (RAG LLD §2), and
+full text alone, marked degraded, when no query vector can be had (resilience LLD §8).
+
+The documents here are in the marketing department, which no other test writes, and their
+vectors point along an axis no other test uses, so the ranks below are this test's own.
+"""
+
+from collections.abc import AsyncGenerator, Iterator, Sequence
+from contextlib import asynccontextmanager
+from typing import Any
+
+import db_rows as rows
+import psycopg
+import pytest
+from httpx import ASGITransport, AsyncClient
+from signed import SignedAs
+
+from core_api.app import create_app
+from core_api.settings import Settings
+from kosha_embeddings import EmbeddingsUnavailable
+from kosha_resilience import Deadline
+
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
+
+AXIS = 7
+
+
+def _vector(**weights: float) -> str:
+    values = [0.0] * 1024
+    for axis, weight in weights.items():
+        values[int(axis.removeprefix("a"))] = weight
+    return "[" + ",".join(str(v) for v in values) + "]"
+
+
+class FixedQuery:
+    """A query embedder that answers with one vector, or refuses."""
+
+    def __init__(self, refusal: EmbeddingsUnavailable | None = None) -> None:
+        self.refusal = refusal
+        self.asked: list[str] = []
+
+    async def embed(
+        self, texts: Sequence[str], *, deadline: Deadline | None = None
+    ) -> list[list[float]]:
+        del deadline
+        self.asked += texts
+        if self.refusal is not None:
+            raise self.refusal
+        unit = [0.0] * 1024
+        unit[AXIS] = 1.0
+        return [unit for _ in texts]
+
+
+@asynccontextmanager
+async def _client(settings: Settings, embedder: FixedQuery | None) -> AsyncGenerator[AsyncClient]:
+    app = create_app(settings, query_embedder=embedder)
+    async with (
+        app.router.lifespan_context(app),
+        AsyncClient(
+            transport=ASGITransport(app=app),
+            base_url="http://test",
+            auth=SignedAs("analyst-3", "confidential"),
+        ) as client,
+    ):
+        yield client
+
+
+@pytest.fixture(scope="module")
+def marketing(api_database_url: str) -> Iterator[dict[str, str]]:
+    """Three documents: one both searches find, one only words find, one only meaning finds.
+    Written once for the module and removed after it, so no other test sees them."""
+    codes: dict[str, str] = {}
+    doc_ids: list[str] = []
+    with psycopg.connect(api_database_url, autocommit=True) as db:
+        for name, content, vector in (
+            ("both", "Rambutan rambutan offers need approval.", _vector(a7=1.0)),
+            ("text", "Rambutan offers need a second look.", _vector(a3=1.0)),
+            ("vector", "Seasonal fruit promotions need sign-off.", _vector(a7=1.0, a4=0.2)),
+        ):
+            doc_id = rows.document(db, department="marketing", title=f"Offer {name}")
+            rows.chunk(db, doc_id, "internal", content=content, embedding=vector)
+            [(code,)] = db.execute(
+                "SELECT doc_code FROM kb.documents WHERE doc_id = %s", [doc_id]
+            ).fetchall()
+            codes[name] = str(code)
+            doc_ids.append(doc_id)
+        yield codes
+        db.execute("DELETE FROM kb.chunks WHERE doc_id = ANY(%s)", [doc_ids])
+        db.execute("DELETE FROM kb.documents WHERE doc_id = ANY(%s)", [doc_ids])
+
+
+async def _search(client: AsyncClient, q: str) -> dict[str, Any]:
+    response = await client.get("/v1/kb/search", params={"q": q, "department": "marketing"})
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+async def test_both_lists_are_fused_by_reciprocal_rank(
+    api_settings: Settings, marketing: dict[str, str]
+) -> None:
+    embedder = FixedQuery()
+    async with _client(api_settings, embedder) as client:
+        body = await _search(client, "rambutan")
+
+    assert (body["retrieval"], body["degraded"]) == ("hybrid", False)
+    assert embedder.asked == ["rambutan"]
+    found = [(str(r["doc_code"]), round(float(r["score"]), 5)) for r in body["results"]]
+    # k = 60. "both" is first in both lists; "text" second by words and third by meaning;
+    # "vector" second by meaning and absent from the words.
+    assert found == [
+        (marketing["both"], round(1 / 61 + 1 / 61, 5)),
+        (marketing["text"], round(1 / 62 + 1 / 63, 5)),
+        (marketing["vector"], round(1 / 62, 5)),
+    ]
+
+
+async def test_without_a_query_vector_search_is_full_text_and_says_so(
+    api_settings: Settings, marketing: dict[str, str]
+) -> None:
+    embedder = FixedQuery(EmbeddingsUnavailable("circuit_open"))
+    async with _client(api_settings, embedder) as client:
+        body = await _search(client, "rambutan")
+
+    assert (body["retrieval"], body["degraded"], body["degraded_reason"]) == (
+        "full_text",
+        True,
+        "embeddings_unavailable",
+    )
+    assert [r["doc_code"] for r in body["results"]] == [marketing["both"], marketing["text"]]
+
+
+async def test_with_no_embedder_configured_search_is_full_text_and_not_degraded(
+    api_settings: Settings, marketing: dict[str, str]
+) -> None:
+    async with _client(api_settings, None) as client:
+        body = await _search(client, "rambutan")
+
+    assert (body["retrieval"], body["degraded"]) == ("full_text", False)
+    assert marketing["vector"] not in [r["doc_code"] for r in body["results"]]

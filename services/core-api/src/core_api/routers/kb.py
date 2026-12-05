@@ -1,15 +1,21 @@
 """`/v1/kb`: search the knowledge base and read one document, within the caller's ceiling."""
 
+import logging
 import re
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Request
 
+from core_api.budget import request_deadline
 from core_api.deps import CallerDep, DatabaseDep, require
+from core_api.embeddings import QueryEmbedder
 from core_api.errors import InvalidArgumentError, NotFoundError
 from core_api.repositories.kb import KbRepository
 from core_api.schemas.kb import KbDocument, SearchResults
 from kosha_domain.vocabulary import Department
+from kosha_embeddings import EmbeddingsUnavailable
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/v1/kb", tags=["knowledge base"])
 
@@ -24,16 +30,44 @@ _ERRORS: dict[int | str, dict[str, Any]] = {
 
 @router.get("/search", summary="Search the knowledge base", responses=_ERRORS)
 async def search_knowledge_base(
+    *,
+    request: Request,
     caller: CallerDep,
     database: DatabaseDep,
     q: Annotated[str, Query(min_length=2, max_length=200, description="Words or a quoted phrase.")],
     department: Annotated[list[Department] | None, Query()] = None,
     limit: Annotated[int, Query(ge=1, le=20)] = 8,
 ) -> SearchResults:
-    """Passages from effective documents, best first; nothing above the caller's ceiling."""
+    """Passages from effective documents, best first; nothing above the caller's ceiling.
+
+    Hybrid when a query vector can be had (full-text and vector candidates fused by
+    reciprocal rank); full text, marked degraded, when the embedder is configured but
+    unavailable; full text when none is configured."""
+    embedder: QueryEmbedder | None = request.app.state.query_embedder
+    vector: list[float] | None = None
+    degraded = False
+    if embedder is not None:
+        try:
+            [vector] = await embedder.embed([q], deadline=request_deadline.get())
+        except EmbeddingsUnavailable as exc:
+            logger.warning("search falls back to full text: %s", exc)
+            degraded = True
+    departments = department or ()
     async with require(database).unit_of_work(caller, read_only=True) as conn:
-        hits = await KbRepository(conn).search(q, departments=department or (), limit=limit)
-    return SearchResults(retrieval="full_text", results=hits)
+        repository = KbRepository(conn)
+        if vector is None:
+            hits = await repository.search(q, departments=departments, limit=limit)
+        else:
+            settings = request.app.state.settings
+            hits = await repository.hybrid_search(
+                q, vector, departments=departments, limit=limit, rrf_k=settings.rrf_k
+            )
+    return SearchResults(
+        retrieval="full_text" if vector is None else "hybrid",
+        degraded=degraded,
+        degraded_reason="embeddings_unavailable" if degraded else None,
+        results=hits,
+    )
 
 
 @router.get(

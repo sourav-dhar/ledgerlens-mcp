@@ -35,6 +35,19 @@ class Settings(BaseSettings):
     db_statement_timeout_ms: int = Field(default=3_000, gt=0)
     """Server-side cap on any one statement; exceeding it answers `504`."""
 
+    embeddings_base_url: str | None = None
+    """OpenAI's API (``https://api.openai.com/v1``) when deployed, the local simulator in the
+    stack. Unset, search is full-text only (``retrieval: "full_text"``, not degraded)."""
+    openai_api_key: SecretStr | None = None
+    """From Secrets Manager when deployed; the simulator accepts any value."""
+    embedding_tokens_per_day: int = Field(default=5_000_000, ge=0)
+    """The daily cap on tokens embedded, shared with the ingest worker (ops.embedding_spend)."""
+    embedding_requests_per_minute: int = Field(default=500, ge=1)
+    embedding_tokens_per_minute: int = Field(default=1_000_000, ge=1)
+    """The account's limits, rationed per instance (resilience LLD §6 layer 6)."""
+    rrf_k: int = Field(default=60, ge=1)
+    """Reciprocal rank fusion's constant: each list contributes ``1 / (k + rank)``."""
+
     pan_keyring_passphrase: SecretStr | None = None
     """Local keyring for PAN unmasking (ADR 0014); KMS replaces it in P6. Unset: `503`."""
 

@@ -1,7 +1,7 @@
 """The connection pool and the unit of work: the only place a transaction is opened."""
 
 from collections.abc import AsyncGenerator
-from contextlib import AsyncExitStack, asynccontextmanager
+from contextlib import AbstractAsyncContextManager, AsyncExitStack, asynccontextmanager
 from typing import Self
 
 import psycopg
@@ -72,6 +72,11 @@ class Database:
 
     async def close(self) -> None:
         await self._pool.close()
+
+    def connection(self) -> AbstractAsyncContextManager[Connection]:
+        """A pooled connection with no role or caller set, for the embeddings spend ledger,
+        which sets its own role in each transaction."""
+        return self._pool.connection()
 
     @asynccontextmanager
     async def unit_of_work(

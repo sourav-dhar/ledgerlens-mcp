@@ -2219,6 +2219,23 @@
       },
       "SearchResults": {
         "properties": {
+          "degraded": {
+            "default": false,
+            "title": "Degraded",
+            "type": "boolean"
+          },
+          "degraded_reason": {
+            "anyOf": [
+              {
+                "const": "embeddings_unavailable",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Degraded Reason"
+          },
           "results": {
             "items": {
               "$ref": "#/components/schemas/SearchHit"
@@ -2227,7 +2244,10 @@
             "type": "array"
           },
           "retrieval": {
-            "const": "full_text",
+            "enum": [
+              "full_text",
+              "hybrid"
+            ],
             "title": "Retrieval",
             "type": "string"
           }
@@ -4558,7 +4578,7 @@
     },
     "/v1/kb/search": {
       "get": {
-        "description": "Passages from effective documents, best first; nothing above the caller's ceiling.",
+        "description": "Passages from effective documents, best first; nothing above the caller's ceiling.\n\nHybrid when a query vector can be had (full-text and vector candidates fused by\nreciprocal rank); full text, marked degraded, when the embedder is configured but\nunavailable; full text when none is configured.",
         "operationId": "search_knowledge_base_v1_kb_search_get",
         "parameters": [
           {
