@@ -190,19 +190,20 @@ update(
 Fault injection for demos and resilience tests. It is off by default, and off means absent: unless `CHAOS_ENABLED=true` the gateway builds no chaos stage and its clients carry no chaos wrapper, so production has no code path that reads the header.
 
 ```
-X-Kosha-Chaos: v1;target=screening-sim;fault=latency;ms=2500;p=0.5;exp=1767225600;sig=<base64url>
+X-Kosha-Chaos: v1;client=ops-runner;target=screening-sim;fault=latency;ms=2500;p=0.5;exp=1767225600;sig=<base64url>
 ```
 
 | Field | Meaning |
 |---|---|
+| `client` | The OAuth `client_id` the header was minted for. It must equal the verified caller's, so a header lifted from one operator's request is useless in another's |
 | `target` | `core-api` or `screening-sim`. `openai` and `postgres` are dependencies of core-api, not of the gateway: a header aimed at them is ignored |
 | `fault` | `latency`, `error` (returns 503), `timeout` (hang past attempt cap), `reset` (connection error), `lost` (see below) |
 | `ms` | Added latency for `latency`, 0 to 60000; optional, default 0 |
 | `p` | Probability **per downstream attempt**, 0 to 1; optional, default 1 |
-| `exp` | Unix expiry; in the future and at most 15 minutes ahead |
-| `sig` | HMAC-SHA256 over the header without the final `;sig=...`, base64url without padding, keyed by `CHAOS_KEY` (Secrets Manager), compared in constant time |
+| `exp` | Unix expiry; in the future and at most 15 minutes ahead. There is no allowance for clock skew, so signing tooling should mint at most 14 minutes ahead |
+| `sig` | HMAC-SHA256 over the header without the final `;sig=...`, base64url without padding, keyed by `CHAOS_KEY` (Secrets Manager), compared in constant time. The key is the whole value of the setting, at least 32 bytes: an empty, comma-only or short `CHAOS_KEY` stops the gateway starting (as an empty `INTERNAL_SIGNING_KEY` already fails at its first signature), so leave it unset rather than empty |
 
-**Who may use it.** There is no operator Role (plan §4 and ADR 0016 stay as they are). "Operator" means the verified OAuth `client_id` of the call is listed in `CHAOS_OPERATOR_CLIENTS` (comma-separated, empty by default), so arming a fault needs an operator-held client, the signing key and the switch, none of which a Staff Role grants.
+**Who may use it.** There is no operator Role (plan §4 and ADR 0016 stay as they are). "Operator" means the verified OAuth `client_id` of the call is listed in `CHAOS_OPERATOR_CLIENTS` (comma-separated, empty by default) **and** the caller is that client itself (`sub` equals `client_id`, which is what a client-credentials token carries). Only client-credentials clients belong on the list: any user in the pool can sign in through a human-facing client, so listing one would make every one of its users an operator. A call also needs the signing key and the switch, none of which a Staff Role grants.
 
 **What each fault does**, applied to one downstream attempt by a transport wrapper under that downstream's HTTP client, so the failure travels the same retry policy, breaker and error mapping a real one would:
 
@@ -214,9 +215,15 @@ X-Kosha-Chaos: v1;target=screening-sim;fault=latency;ms=2500;p=0.5;exp=176722560
 | `reset` | fails with a connection error before the request is sent |
 | `lost` | **is delivered and committed by the downstream, then its answer is discarded** and the caller sees a read timeout |
 
+`latency` with `ms` at or above the attempt cap behaves like `timeout`: the cap cancels the attempt before the wait ends.
+
 `lost` makes the hardest write failure reproducible: a response lost after the commit. With it, the retry carries the original `Idempotency-Key`, core-api replays the stored response, and the caller sees one Dispute with `replayed: true`. None of the other faults can show this, because none lets the write commit; the P3 exit run could only argue it.
 
-**What is ignored.** A header is ignored, and the call proceeds exactly as without it, when chaos is disabled, no `CHAOS_KEY` is set, the caller is not an operator client, the signature does not verify, the version is not `v1`, its `exp` is already past or more than 15 minutes ahead, the target or fault is unknown, or a number does not parse. Each refusal is logged at `WARNING` with a reason code (`no_key`, `not_operator`, `malformed`, `bad_signature`, `unsupported_version`, `expired`, `too_far_ahead`, `unknown_target`, `unknown_fault`, `bad_number`) and the client and tool; never the key, the signature or the header. The attempt is not in the audit record, which has a fixed set of fields and no free-form place for it; that schema is core-api's and stays as it is. `screening-sim` additionally exposes its own knobs (`/admin/chaos`) for scenarios that must not depend on the gateway.
+**Blast radius.** A fault is injected under the core-api client, which shares one breaker for reads, writes and the audit write. A persistent fault therefore opens that instance's breaker for everyone it serves, and while it is open other callers' calls are refused and their audit writes fail too, so they go unaudited and are only logged (security LLD §5). That is what a real outage does; the difference is that an operator can now cause one, which is why the switch is off by default and the list is short.
+
+**Traces.** Every honoured header logs one `WARNING` line, `chaos fault armed`, with `client_id`, `sub`, the tool, `target`, `fault`, `ms`, `p` and `exp`; never the key or the signature.
+
+**What is ignored.** When chaos is enabled, a header is ignored, and the call proceeds exactly as without it, when no `CHAOS_KEY` is set, the caller is not on the operator list or is a person behind a listed client, the signature does not verify, the version is not `v1`, the header was minted for another client, its `exp` is already past or more than 15 minutes ahead, the target or fault is unknown, or a number does not parse (or is longer than 20 characters). Each refusal is logged at `WARNING` with a reason code (`no_key`, `not_operator`, `not_machine_client`, `client_mismatch`, `malformed`, `bad_signature`, `unsupported_version`, `expired`, `too_far_ahead`, `unknown_target`, `unknown_fault`, `bad_number`) and the client, subject and tool; never the key, the signature or the header. Any unexpected failure while reading a header is logged as `malformed`: a chaos header can never fail a call. A gateway with chaos disabled is silent by design: it has no chaos stage, so it neither honours nor notes a header. The attempt is not in the audit record, which has a fixed set of fields and no free-form place for it; that schema is core-api's and stays as it is. `screening-sim` additionally exposes its own knobs (`/admin/chaos`) for scenarios that must not depend on the gateway.
 
 ## 10. Self-healing
 
