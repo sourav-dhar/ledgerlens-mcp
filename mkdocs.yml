@@ -127,4 +127,8 @@ nav:
       - v1.0 Architecture: plans/v1.0-architecture.md
       - v0.2 Data model & corpus: plans/v0.2-data-model-and-corpus.md
       - v0.1 Discovery: plans/v0.1-discovery.md
+  - Research:
+      - Corpus sources, compliance and onboarding: research/corpus-compliance-onboarding.md
+      - Corpus sources, legal, risk and support: research/corpus-legal-risk-support.md
+      - Corpus sources, sales, marketing, engineering and company: research/corpus-sales-marketing-engineering-company.md
   - Glossary: glossary.md
