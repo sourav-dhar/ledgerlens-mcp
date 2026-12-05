@@ -16,4 +16,5 @@ A single per-client bucket of 60 requests a minute (plan v1.0 §5) treats a chea
 - During a DynamoDB outage the effective limit is the per-instance limit times the number of warm instances, at most 20 (reserved concurrency): bounded, metered and alarmed, where v1.0 was unlimited.
 - Each tool call costs two conditional DynamoDB writes, issued in parallel over the gateway endpoint (single-digit milliseconds).
 - A rejected call is an HTTP `429` before MCP dispatch, with `Retry-After` and the IETF `RateLimit-Policy` / `RateLimit` fields, so well-behaved agents can pace themselves without trial and error.
+- Locally and in tests DynamoDB is LocalStack, pinned to 4.14 by digest in `compose.yaml` (the integration tests read the same line): releases from 2026 will not start without a paid auth token, so Dependabot ignores the image.
 - The WAF layer costs a few dollars a month and may not be on the account's plan; the design does not depend on it, because API Gateway throttling is the required flood guard.

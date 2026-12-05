@@ -156,6 +156,9 @@ update(
 | Response | HTTP `429` before MCP dispatch, with `Retry-After` and the IETF `RateLimit-Policy` / `RateLimit` fields; the JSON body carries `retry_after_s` for agents that read only the payload |
 | **DynamoDB unavailable** | **Fail soft**, not open: each instance falls back to an in-memory bucket with the same parameters. With reserved concurrency 20, the worst case is 20× the limit for the duration of the outage, bounded and metered, instead of unlimited. A metric and an alarm fire |
 | Clock | Lambda clocks are NTP-synchronised; the bucket tolerates small skew because refill is clamped to capacity |
+| Both buckets | Charged in parallel, each with its own compare-and-set loop. If one refuses (or the store fails) after the other was charged, the charged one is refunded, so a refused call costs the caller nothing; a refund that cannot be written errs on the safe side (the caller keeps fewer tokens) |
+| Pricing the call | The gateway reads the JSON-RPC body: a `tools/call` costs its tool's weight, any other authenticated request 1 token, a batch the sum. Bodies over 1 MiB are refused with `413` before they are buffered |
+| Headers | `RateLimit-Policy: "principal";q=60;w=60, "client";q=300;w=60`, and `RateLimit: "<tighter bucket>";r=<tokens left>;t=<seconds to full>` on every answer, `429` or not |
 
 ## 7. Load shedding
 
