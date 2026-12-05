@@ -14,7 +14,7 @@ import pytest
 from botocore.exceptions import ClientError, EndpointConnectionError
 
 from ingest_worker.consumer import Consumer
-from ingest_worker.prepare import MAX_FILE_BYTES
+from ingest_worker.prepare import MAX_FILE_BYTES, prepare
 
 if TYPE_CHECKING:
     from mypy_boto3_s3.client import S3Client
@@ -60,9 +60,13 @@ class _Sqs:
 class _Body:
     def __init__(self, data: bytes) -> None:
         self._data = io.BytesIO(data)
+        self.closed = False
 
     def read(self, amount: int | None = None) -> bytes:
         return self._data.read(amount)
+
+    def close(self) -> None:
+        self.closed = True
 
 
 class _S3:
@@ -89,6 +93,9 @@ class _NothingProcessed:
     def __exit__(self, *_: object) -> None:
         return None
 
+    def transaction(self) -> "_NothingProcessed":
+        return self
+
     def execute(self, *_: object) -> "_NothingProcessed":
         return self
 
@@ -102,6 +109,7 @@ def _consumer(s3: _S3, sqs: _Sqs) -> Consumer:
         sqs=cast("SQSClient", sqs),
         queue_url="q",
         connect=lambda: cast("psycopg.Connection", _NothingProcessed()),
+        read=prepare,  # the queue logic, without a child process per file
     )
 
 
@@ -139,10 +147,21 @@ def test_a_permanent_failure_returns_the_message_at_once(body: str) -> None:
 
 
 def test_an_object_over_the_size_limit_is_refused_without_reading_it() -> None:
+    class _Unread(_Body):
+        def __init__(self) -> None:
+            super().__init__(b"")
+            self.read_called = False
+
+        def read(self, amount: int | None = None) -> bytes:
+            self.read_called = True
+            return super().read(amount)
+
+    body = _Unread()
+
     class _Huge(_S3):
         def get_object(self, **call: Any) -> dict[str, Any]:
             del call
-            return {"Body": None, "ContentLength": MAX_FILE_BYTES + 1, "ETag": '"e1"'}
+            return {"Body": body, "ContentLength": MAX_FILE_BYTES + 1, "ETag": '"e1"'}
 
     sqs = _Sqs()
 
@@ -152,12 +171,15 @@ def test_an_object_over_the_size_limit_is_refused_without_reading_it() -> None:
 
     assert result == {"batchItemFailures": [{"itemIdentifier": "m1"}]}
     assert sqs.hidden == [("rh-m1", 0)]
+    assert not body.read_called
+    assert body.closed
 
 
 @pytest.mark.parametrize(
     ("key", "found"),
     [
         pytest.param("compliance/", b"", id="a folder marker"),
+        pytest.param("compliance/notes.txt", b"x", id="a text file"),
         pytest.param("compliance/.DS_Store", b"\0", id="a file of another kind"),
         pytest.param(
             "a/X@1.0.md",

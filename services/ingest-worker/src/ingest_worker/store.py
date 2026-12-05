@@ -114,6 +114,27 @@ def _settle_versions(
     return status.value, previous, following
 
 
+def _as_ingest(conn: psycopg.Connection) -> None:
+    """Act as ``kosha_ingest`` for the rest of the transaction, with its time limits."""
+    conn.execute(
+        "SELECT set_config('role', %s, true), set_config('statement_timeout', '30s', true),"
+        " set_config('lock_timeout', '10s', true)",
+        [ROLE],
+    )
+
+
+def seen(conn: psycopg.Connection, event_id: str) -> bool:
+    """Whether this consumer has applied ``event_id`` already (a cheap check before any work;
+    ``ingest`` decides for certain, in its transaction)."""
+    with conn.transaction():
+        _as_ingest(conn)
+        found = conn.execute(
+            "SELECT 1 FROM ops.processed_events WHERE consumer = %s AND event_id = %s",
+            [CONSUMER, event_id],
+        ).fetchone()
+    return found is not None
+
+
 def ingest(
     conn: psycopg.Connection,
     prepared: PreparedDocument,
@@ -148,11 +169,7 @@ def ingest(
         "tags": list(record.tags),
     }
     with conn.transaction():
-        conn.execute(
-            "SELECT set_config('role', %s, true), set_config('statement_timeout', '30s', true),"
-            " set_config('lock_timeout', '10s', true)",
-            [ROLE],
-        )
+        _as_ingest(conn)
         # Every version of one code takes its turn: two ingests of a code would otherwise
         # lock each other's rows in opposite orders, or both insert an effective version.
         conn.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", [record.doc_code])

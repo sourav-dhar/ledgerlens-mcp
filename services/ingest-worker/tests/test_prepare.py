@@ -11,7 +11,6 @@ import itertools
 import struct
 import tracemalloc
 import zipfile
-import zlib
 from collections.abc import Callable
 from copy import deepcopy
 from datetime import date
@@ -467,14 +466,27 @@ def _peak_bytes(work: Callable[[], object]) -> int:
     return peak
 
 
+def _corpus_docx_with(document_xml: bytes, method: int = zipfile.ZIP_DEFLATED) -> bytes:
+    """A real corpus DOCX whose body part is replaced, so python-docx would read it."""
+    real = _rendered(SourceFormat.DOCX)[0]
+    out = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(real)) as source, zipfile.ZipFile(out, "w") as target:
+        for info in source.infolist():
+            if info.filename == "word/document.xml":
+                target.writestr(info.filename, document_xml, compress_type=method)
+            else:
+                target.writestr(info, source.read(info))
+    return out.getvalue()
+
+
 def test_a_docx_that_lies_about_its_size_is_refused_without_inflating_it() -> None:
-    packed = io.BytesIO()
-    with zipfile.ZipFile(packed, "w", zipfile.ZIP_DEFLATED) as archive:
-        archive.writestr("word/document.xml", b"\0" * BOMB_BYTES)
-    data = bytearray(packed.getvalue())
-    # Declare 4 KB in both the local header and the central directory, as a crafted file can.
-    struct.pack_into("<I", data, 22, 4096)
-    central = data.index(b"PK\x01\x02")
+    data = bytearray(_corpus_docx_with(b"\0" * BOMB_BYTES))
+    # Declare 4 KB for the body part in its local header and in the central directory.
+    central = data.index(b"PK\x01\x02word/document.xml"[:4])
+    while not data[central + 46 :].startswith(b"word/document.xml"):
+        central = data.index(b"PK\x01\x02", central + 4)
+    local = struct.unpack_from("<I", data, central + 42)[0]
+    struct.pack_into("<I", data, local + 22, 4096)
     struct.pack_into("<I", data, central + 24, 4096)
 
     peak = _peak_bytes(lambda: prepare(bytes(data), "CMP-SOP-004@3.1.docx"))
@@ -484,25 +496,11 @@ def test_a_docx_that_lies_about_its_size_is_refused_without_inflating_it() -> No
     assert peak < 20 * 1024 * 1024
 
 
-def test_a_pdf_whose_streams_inflate_past_the_limit_is_refused_without_inflating_them() -> None:
-    content = zlib.compress(b"\0" * BOMB_BYTES, 9)
-    data = b"".join(
-        [
-            b"%PDF-1.4\n",
-            b"1 0 obj <</Type/Catalog/Pages 2 0 R>> endobj\n",
-            b"2 0 obj <</Type/Pages/Kids[3 0 R]/Count 1>> endobj\n",
-            b"3 0 obj <</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Contents 4 0 R>> endobj\n",
-            f"4 0 obj <</Length {len(content)}/Filter/FlateDecode>> stream\n".encode(),
-            content,
-            b"\nendstream endobj\ntrailer <</Root 1 0 R>>\n%%EOF\n",
-        ]
-    )
+def test_a_docx_part_compressed_other_than_by_deflate_is_refused() -> None:
+    data = _corpus_docx_with(b"<w:document/>", zipfile.ZIP_BZIP2)
 
-    peak = _peak_bytes(lambda: prepare(data, "CMP-SOP-004@3.1.pdf"))
-
-    with pytest.raises(UnreadableDocument, match="inflate"):
-        prepare(data, "CMP-SOP-004@3.1.pdf")
-    assert peak < 20 * 1024 * 1024
+    with pytest.raises(UnreadableDocument, match="not stored or deflated"):
+        prepare(data, "CMP-SOP-004@3.1.docx")
 
 
 def test_deeply_nested_yaml_is_refused_as_unreadable() -> None:

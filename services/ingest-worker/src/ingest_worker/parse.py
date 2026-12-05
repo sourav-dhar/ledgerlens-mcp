@@ -136,47 +136,26 @@ def _check_unpacked(data: bytes) -> None:
     """Inflate every member of a DOCX a megabyte at a time and count what comes out, before
     python-docx reads any part whole. The sizes a zip declares can lie: a member that claims
     4 KB can inflate to gigabytes, and a bounded read stops at what it was asked for (and at
-    the declared size, which a lying member then fails its CRC against)."""
+    the declared size, which a lying member then fails its CRC against). A cheap first
+    check: the worker also reads untrusted files in a memory-limited child (``sandbox``)."""
     import io  # noqa: PLC0415
     import zipfile  # noqa: PLC0415
 
     total = 0
     with zipfile.ZipFile(io.BytesIO(data)) as archive:
         for info in archive.infolist():
+            # An OPC package (DOCX) stores or deflates its parts. Other methods are refused:
+            # the image's Python does not bound bzip2 or lzma output per read.
+            if info.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
+                method = info.compress_type
+                msg = f"a part is compressed with method {method}, not stored or deflated"
+                raise LimitExceeded(msg)
             with archive.open(info) as member:
                 while chunk := member.read(_CHUNK):
                     total += len(chunk)
                     if total > MAX_UNPACKED_BYTES:
                         msg = f"unpacks to more than {MAX_UNPACKED_BYTES:,} bytes"
                         raise LimitExceeded(msg)
-
-
-_STREAM = re.compile(rb"(?<!end)stream\r?\n")
-
-
-def _check_streams(data: bytes) -> None:
-    """Inflate every compressed stream of a PDF a megabyte at a time and count what comes
-    out, before pdfminer inflates any of them whole: a one-page PDF of a few hundred
-    kilobytes can carry a content stream that inflates to gigabytes. A stream that is not
-    zlib-compressed is not counted; pdfminer reads those as they are."""
-    import zlib  # noqa: PLC0415
-
-    total = 0
-    for found in _STREAM.finditer(data):
-        end = data.find(b"endstream", found.end())
-        if end < 0:
-            break
-        inflater = zlib.decompressobj()
-        pending = data[found.end() : end]
-        try:
-            while pending and total <= MAX_UNPACKED_BYTES:
-                total += len(inflater.decompress(pending, _CHUNK))
-                pending = inflater.unconsumed_tail
-        except zlib.error:
-            continue
-        if total > MAX_UNPACKED_BYTES:
-            msg = f"its streams inflate to more than {MAX_UNPACKED_BYTES:,} bytes"
-            raise LimitExceeded(msg)
 
 
 def docx_blocks(data: bytes) -> list[Block]:
@@ -243,7 +222,6 @@ def pdf_blocks(data: bytes) -> list[Block]:
     import pdfplumber  # noqa: PLC0415 (only PDF needs it)
 
     items: list[tuple[int, float, _Line | Table]] = []
-    _check_streams(data)
     with pdfplumber.open(io.BytesIO(data)) as pdf:
         if len(pdf.pages) > MAX_PDF_PAGES:
             msg = f"{len(pdf.pages)} pages, more than {MAX_PDF_PAGES}"
