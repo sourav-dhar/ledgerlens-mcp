@@ -114,15 +114,24 @@ async def test_one_principal_running_dry_does_not_starve_its_neighbour(
 
 async def test_a_refused_call_costs_the_principal_nothing(caller: CallerFactory) -> None:
     who = caller(Role.ANALYST)
+    key = f"rl#p#{who.client_id}#{who.sub}"
     async with httpx.AsyncClient() as http:
-        for _ in range(20):
-            await call(http, who.token)
-        refused = [await call(http, who.token) for _ in range(5)]
+        # Drain until the first refusal, however fast the machine is: the bucket refills at one
+        # token a second, so a fixed count of calls assumes a speed (it failed on a slow runner).
+        for _ in range(60):
+            if (await call(http, who.token)).status_code == 429:
+                break
+        else:
+            pytest.fail("the principal's bucket never ran dry")
+        before = stored_tokens(key)
+        later = [await call(http, who.token) for _ in range(5)]
+    after = stored_tokens(key)
 
-    assert {r.status_code for r in refused} == {429}
-    held = stored_tokens(f"rl#p#{who.client_id}#{who.sub}")
-    assert held is not None
-    assert held < 3  # five refusals took nothing: it only refilled
+    assert before is not None
+    assert after is not None
+    served = sum(1 for r in later if r.status_code == 200)  # only a refill lets a call through
+    assert after >= before - served, (before, after, served)  # the refusals themselves took nothing
+    assert any(r.status_code == 429 for r in later)
 
 
 async def test_the_probes_are_never_limited() -> None:
