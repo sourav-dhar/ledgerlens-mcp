@@ -22,6 +22,15 @@ from mcp_gateway.settings import Settings, split_keys
 
 RUNTIME = "runtime"
 PRINCIPAL = "principal"
+TRAIL = "audit_trail"
+
+
+@dataclass(slots=True)
+class Trail:
+    """What a tool tells the audit record about its call, beyond what the call shows."""
+
+    pii_unmasked: bool = False
+    """The call returned a value that masking would have hidden."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -98,3 +107,10 @@ async def principal(ctx: Context) -> Principal:
         msg = "no principal was resolved for this call"
         raise InternalError(msg)
     return found
+
+
+async def note_pii_unmasked(ctx: Context) -> None:
+    """Record, in this call's audit entry, that it returned personal data unmasked."""
+    trail = await ctx.get_state(TRAIL)
+    if isinstance(trail, Trail):
+        trail.pii_unmasked = True

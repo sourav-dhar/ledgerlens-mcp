@@ -24,6 +24,9 @@ from pydantic import ValidationError as PydanticValidationError
 
 logger = logging.getLogger(__name__)
 
+TRACE_ID = "trace_id"
+"""Call state: the trace ID the caller is given, so the audit record can quote the same one."""
+
 
 class ErrorCode(StrEnum):
     UNAUTHENTICATED = "unauthenticated"
@@ -129,6 +132,15 @@ class InternalError(GatewayError):
     level = logging.ERROR
 
 
+def code_of(exc: Exception) -> ErrorCode:
+    """The code the caller is given for ``exc``, as `ErrorResults` renders it."""
+    if isinstance(exc, GatewayError):
+        return exc.code
+    if isinstance(exc, ValidationError):
+        return ErrorCode.INVALID_ARGUMENT
+    return ErrorCode.INTERNAL
+
+
 INTERNAL_MESSAGE = "an unexpected error occurred; quote the trace_id when reporting it"
 
 
@@ -164,6 +176,8 @@ class ErrorResults(Middleware):
         call_next: CallNext[mt.CallToolRequestParams, ToolResult],
     ) -> ToolResult:
         trace_id = uuid.uuid4().hex
+        if context.fastmcp_context is not None:
+            await context.fastmcp_context.set_state(TRACE_ID, trace_id, serializable=False)
         try:
             return await call_next(context)
         except GatewayError as exc:

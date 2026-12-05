@@ -1,8 +1,10 @@
-"""KYC tools end to end: masking on real rows, and a PAN reveal that core-api audits.
+"""KYC tools end to end: masking on real rows, and a PAN reveal that is audited twice.
 
 A reveal is the most sensitive path through the gateway: core-api opens a sealed PAN with
-the keyring (ADR 0014) and records the unmasking in the same transaction. These tests prove
-the reveal happens only when asked for, and that each one leaves exactly one record.
+the keyring (ADR 0014) and records the unmasking in the same transaction, so a PAN is never
+returned without a record even if the gateway's own audit write is lost. The gateway also
+records the call itself, flagged `pii_unmasked`. These tests prove the reveal happens only
+when asked for and that each path leaves the records it should.
 """
 
 from typing import Any
@@ -46,9 +48,11 @@ async def _status(app: FastAPI, role: Role, args: dict[str, Any]) -> dict[str, A
     return result.structured_content
 
 
-def _unmaskings(db: psycopg.Connection, customer_id: str) -> list[tuple[object, ...]]:
+def _audit_trail(db: psycopg.Connection, customer_id: str) -> list[tuple[object, ...]]:
+    """Who did what to this Customer, as the audit log records it, in a stable order."""
     return db.execute(
-        "SELECT actor_sub, tool_name, pii_unmasked FROM ops.audit_log WHERE %s = ANY(resource_ids)",
+        "SELECT actor_sub, tool_name, outcome, pii_unmasked FROM ops.audit_log"
+        " WHERE %s = ANY(resource_ids) ORDER BY tool_name",
         [customer_id],
     ).fetchall()
 
@@ -60,10 +64,12 @@ async def test_a_status_check_keeps_the_pan_masked_and_unmasks_nothing(
 
     assert (status["pan"], status["aadhaar"]) == ("******234D", "XXXX XXXX 4821")
     assert status["kyc_status"] == "verified"
-    assert _unmaskings(committed, customer_id) == []
+    assert _audit_trail(committed, customer_id) == [
+        ("staff-0042", "get_kyc_status", "success", False)
+    ]
 
 
-async def test_a_reveal_returns_the_full_pan_and_leaves_one_audit_record(
+async def test_a_reveal_returns_the_full_pan_and_is_audited_by_core_api_and_the_gateway(
     core_api_app: FastAPI, committed: psycopg.Connection, customer_id: str
 ) -> None:
     status = await _status(
@@ -72,4 +78,7 @@ async def test_a_reveal_returns_the_full_pan_and_leaves_one_audit_record(
 
     assert status["pan"] == PAN
     assert status["aadhaar"] == "XXXX XXXX 4821"
-    assert _unmaskings(committed, customer_id) == [("staff-0042", "unmask_pan", True)]
+    assert _audit_trail(committed, customer_id) == [
+        ("staff-0042", "get_kyc_status", "success", True),
+        ("staff-0042", "unmask_pan", "success", True),
+    ]

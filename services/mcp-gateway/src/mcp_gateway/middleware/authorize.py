@@ -37,13 +37,14 @@ class Authorize(Middleware):
             msg = "the call carries no verified identity"
             raise UnauthenticatedError(msg)
         principal = principal_from(token, machine_roles=self._machine_roles)
+        if context.fastmcp_context is None:  # pragma: no cover — FastMCP always sets it
+            msg = "a tool call arrived without a request context"
+            raise InternalError(msg)
+        # Before the scope check, so a call refused for its scope is still audited as theirs.
+        await context.fastmcp_context.set_state(PRINCIPAL, principal, serializable=False)
         scope = TOOL_SCOPES.get(context.message.name)
         if scope is None:
             msg = f"the tool {context.message.name!r} is not available"
             raise ForbiddenError(msg)
         principal.require(scope)
-        if context.fastmcp_context is None:  # pragma: no cover — FastMCP always sets it
-            msg = "a tool call arrived without a request context"
-            raise InternalError(msg)
-        await context.fastmcp_context.set_state(PRINCIPAL, principal, serializable=False)
         return await call_next(context)

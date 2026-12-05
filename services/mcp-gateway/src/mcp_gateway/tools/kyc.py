@@ -24,7 +24,7 @@ from kosha_domain.vocabulary import (
 )
 from mcp_gateway.auth.scopes import Scope
 from mcp_gateway.masking import Aadhaar, Pan, mask
-from mcp_gateway.runtime import core_api, principal
+from mcp_gateway.runtime import core_api, note_pii_unmasked, principal
 from mcp_gateway.tools.common import READ_ONLY, CustomerId, View
 
 
@@ -117,6 +117,7 @@ async def get_kyc_status(
     profile = await api.get(caller.signed_as(), path, KycProfile)
     if reveal_pan and profile.pan is not None:
         unmasked = await api.get(caller.signed_as(), f"{path}/pan", _UnmaskedPan)
+        await note_pii_unmasked(ctx)
         return mask(profile.model_copy(update={"pan": unmasked.pan}), caller.scopes)
     # kyc:pii reveals only what was asked for: a status check keeps the PAN masked.
     return mask(profile, caller.scopes - {Scope.KYC_PII})
