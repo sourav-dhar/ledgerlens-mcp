@@ -7,7 +7,7 @@ from fastmcp.server.dependencies import get_access_token
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
-from mcp_gateway import SERVICE_NAME, __version__, prompts, resources
+from mcp_gateway import SERVICE_NAME, __version__, health, prompts, resources
 from mcp_gateway.auth.provider import build_auth
 from mcp_gateway.errors import ErrorResults
 from mcp_gateway.middleware.audit import Audit
@@ -53,17 +53,19 @@ def create_server(
     would, and the third fetches the identity provider's key set.
     """
     settings = settings or Settings()
+    instance_health = health.InstanceHealth(rate_limits_shared=bool(settings.rate_limit_table))
     mcp = FastMCP(
         name="LedgerLens",
         instructions=INSTRUCTIONS,
         auth=build_auth(settings, jwks_client),
         version=__version__,
-        lifespan=lifespan(settings, core_api_transport),
+        lifespan=lifespan(settings, instance_health, core_api_transport),
         mask_error_details=True,
         strict_input_validation=True,
     )
     # Outermost first: every failure below, authorization included, becomes a result, and the
     # audit sees each one first, before it is turned into one.
+    health.attach(mcp, instance_health)
     mcp.add_middleware(ErrorResults())
     mcp.add_middleware(
         Audit(
