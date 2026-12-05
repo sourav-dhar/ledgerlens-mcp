@@ -86,11 +86,9 @@ Order: latency, then hang, else the error roll. A knob out of range or of the wr
 
 **Never on Lambda.** When `AWS_LAMBDA_FUNCTION_NAME` is set, `/admin/chaos` stays unmounted even if `CHAOS_ADMIN_ENABLED=true`, and the service logs a warning at startup saying why: each Lambda instance would hold its own knobs, so a PUT would reach one instance of many, and nothing authenticates the caller of a switch that breaks the service. Drills against the deployed stack use the gateway's signed chaos header ([resilience §9](resilience.md)); these knobs are for local runs and for scenarios that must not depend on the gateway.
 
-## 4. How the gateway will use it (planned)
+## 4. How the gateway uses it
 
-*Planned: the gateway's `screening` client and the `screen_entity` tool are in review (PR #54) and not yet on `main`; this section is the design they are written against.*
-
-The gateway's `screening` client calls `POST /v1/screen` behind its own bulkhead, breaker and retry (attempt cap 1.5 s, 2 attempts, bulkhead 8, breaker on 10 calls at 50%, open for 30 s: [resilience §1](resilience.md)). `screen_entity` turns the vendor's answer into its tool result; when the breaker is open or the attempts are spent it answers `status: "deferred"` instead of failing ([resilience §8](resilience.md)). A 503 with `Retry-After` is a retryable failure; a 400 is the gateway's own bug and is not retried.
+The gateway's `screening` client calls `POST /v1/screen` behind its own bulkhead, breaker and retry (attempt cap 1.5 s, 2 attempts, bulkhead 8, breaker on 10 calls at 50%, open for 30 s: [resilience §1](resilience.md)). `screen_entity` turns the vendor's answer into its tool result; when the breaker is open or the attempts are spent it answers `status: "deferred"` instead of failing ([resilience §8](resilience.md)). A 503 with `Retry-After` is a retryable failure; a 400 is the name being rejected (`invalid_argument`), never retried and never counted against the breaker.
 
 Typical drills, with `CHAOS_ADMIN_ENABLED=true`:
 

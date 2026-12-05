@@ -16,6 +16,6 @@ Two refinements keep the rule honest. If an earlier attempt of the same call fai
 ## Consequences
 
 - A dependency that hangs while all of its traffic carries budgets below the cap plus margin never opens its breaker on timeouts; each such call ends within its own budget as `deadline_exceeded`. Fast failures still open it, and a caller with a normal budget sees a cap-limited timeout and counts it.
-- A short-budget caller can only prolong a half-open episode (its probe slot comes back), never end one.
+- A short-budget caller can only prolong a half-open episode (its probe slot comes back), never end one by its budget alone.
 - `screen_entity` can return `deadline_exceeded` for a vendor that was asked and did not answer in the caller's short budget, and `deferred` for one that failed; the earlier failure is what decides.
 - The rule is pinned by tests at the retrier, the policy and both clients (including the boundary where the limit equals the cap), by a Hypothesis property on the core-api client (the breaker is open if and only if the last answer that said anything about core-api was a failure), and by a deterministic test that pins "latest failure, not first".

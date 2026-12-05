@@ -6,10 +6,10 @@ So there is no operator Role. "Operator" means a verified OAuth `client_id` list
 
 ## Considered Options
 
-- **A fifth Role, `operator`, with no data scopes**: closest to the LLD's wording, but it changes the Role table (plan v1.4), amends ADR 0016, the role-table test and the prompt guards, for one demo capability, and it would make every Staff member who is granted it a chaos operator through a human-facing sign-in.
-- **A Cognito group or a custom scope for operators**: same reach as a Role through the identity provider, and adds a deployment-time dependency the local stack would have to fake.
+- **A fifth Role, `operator`, with no data scopes**: closest to the LLD's wording, but it changes the Role table (a new plan version), amends ADR 0016, the role-table test and the prompt guards, for one demo capability, and it would make every Staff member who is granted it a chaos operator through a human-facing sign-in.
+- **A Cognito group or a custom scope for operators**: a scope must also be in a Role's set to survive the scope-and-Role rule of ADR 0016, so it changes the Role table just like a fifth Role, and adds a deployment-time dependency the local stack would have to fake.
 - **The signature alone**: whoever holds the key is an operator. Simple, but the key then guards the whole control and an allow-list is a cheap second one.
-- **The allow-list without `sub == client_id`**: any user in the pool can sign in through any app client, so listing a human-facing client would make every Staff member an operator.
+- **The allow-list without `sub == client_id`**: any Staff member in the pool can sign in through any app client, so listing a human-facing client would make every one of them an operator.
 
 ## Consequences
 
