@@ -269,3 +269,18 @@ async def test_the_lambda_handler_builds_its_consumer_from_the_environment(
 
     assert result == {"batchItemFailures": []}
     assert await _search(api, "bilimbi") == ["CMP-SOP-999"]
+
+
+async def test_a_new_upload_of_the_same_key_is_a_new_event(
+    api: AsyncClient, pipeline: Pipeline
+) -> None:
+    key = "compliance/CMP-SOP-988@1.0.md"
+    pipeline.upload(key, corpus_file("CMP-SOP-988", "jambolan"))
+    pipeline.consumer.handle(pipeline.receive())
+
+    pipeline.upload(key, corpus_file("CMP-SOP-988", "kepel"))
+    result = pipeline.consumer.handle(pipeline.receive())
+
+    assert result == {"batchItemFailures": []}
+    assert await _search(api, "kepel") == ["CMP-SOP-988"]
+    assert await _search(api, "jambolan") == []

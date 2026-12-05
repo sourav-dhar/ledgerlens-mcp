@@ -11,6 +11,7 @@
 """
 
 import argparse
+import logging
 import os
 import sys
 from collections import Counter
@@ -100,7 +101,12 @@ def _redrive(settings: WorkerSettings) -> None:
 
 
 def serve() -> None:
-    """The container's ``kosha-serve``: poll until stopped."""
+    """The container's ``kosha-serve``: poll until stopped, logging at ``LOG_LEVEL``."""
+    logging.basicConfig(
+        level=os.environ.get("LOG_LEVEL", "info").upper(),
+        format="%(asctime)s %(levelname)s %(name)s %(message)s",
+    )
+    logging.getLogger("botocore").setLevel(logging.WARNING)
     _poll(WorkerSettings())
 
 

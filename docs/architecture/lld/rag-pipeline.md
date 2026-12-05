@@ -6,7 +6,7 @@ Retrieval over ~85 Kosha Financial documents (SOPs, policies, runbooks, API refe
 
 ```mermaid
 flowchart LR
-    src["corpus/ (md, pdf, docx, html, OpenAPI)"] -->|"poe corpus:upload"| s3[("S3 corpus bucket")]
+    src["corpus/ (md, pdf, docx, html, OpenAPI)"] -->|"poe corpus-upload"| s3[("S3 corpus bucket")]
     s3 -->|"ObjectCreated"| q[["SQS ingest-queue<br/>visibility 6 min"]]
     q --> w["ingest-worker (Lambda)<br/>batch size 5, partial batch failure"]
     w --> parse["Parse by format"]
@@ -20,7 +20,7 @@ flowchart LR
 
 *Notice: the queue absorbs bursts and OpenAI rate limits; a document that keeps failing lands in the DLQ instead of blocking the others.*
 
-**Built so far (P5 slice 1):** the corpus, and parse, chunk and upsert, run by `poe corpus-load` from `corpus/` on disk (85 files in about four seconds). The S3 bucket, the queue and the consumer's recovery rows come in slice 2; the embed step, with the OpenAI client and its quota, in slice 3. Until then chunks are stored with `embedding = NULL`, which full-text search does not need.
+**Built so far (P5 slices 1 and 2):** the corpus; parse, chunk and upsert; and the queue path above, emulated in LocalStack: `poe corpus-upload` puts `corpus/` in the bucket, its notifications feed `kosha-ingest`, and the `ingest-worker` container consumes it with the same `Consumer.handle` the Lambda handler (`ingest_worker.handler.handler`) calls. `poe corpus-load` ingests `corpus/` directly (85 files in about four seconds) and is what `poe seed` and CI use. The embed step, with the OpenAI client and its quota, comes in slice 3; until then chunks are stored with `embedding = NULL`, which full-text search does not need.
 
 | Step | Detail |
 |---|---|
@@ -35,7 +35,9 @@ flowchart LR
 | Versions | A new version with `status = effective` demotes the effective version it replaces to `superseded` before it is written (the index allows one effective version per code) and records `supersedes_doc_id`, in the same transaction. SQS does not keep order, so an older version that arrives after a newer effective one is stored as `superseded`, and the newer one's `supersedes_doc_id` is pointed back at it. A transaction-scoped advisory lock on the doc code makes ingests of one code take turns |
 | Writer | The `kosha_ingest` role (revision 0009), the only one that may write `kb.*` ([data model §7](data-model.md#7-row-level-security-for-the-knowledge-base)) |
 
-DLQ handling: an alarm fires when `ApproximateNumberOfMessagesVisible > 0` on `ingest-dlq`. `poe corpus:redrive` starts an SQS redrive back to the main queue after the cause is fixed.
+DLQ handling: an alarm fires when `ApproximateNumberOfMessagesVisible > 0` on `ingest-dlq` (P6). `poe redrive` starts an SQS message move task back to the main queue after the cause is fixed, and waits for it to finish.
+
+**Untrusted files.** Whatever lands in the bucket is read by the worker, so ingestion refuses, as permanent failures: a file over 10 MB, a DOCX whose parts unpack past 50 MB (python-docx reads each part whole), YAML with aliases (a few hundred bytes of nested aliases expand to gigabytes once turned into text), and a PDF over 300 pages.
 
 ## 2. Hybrid query
 
