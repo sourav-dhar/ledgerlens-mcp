@@ -151,3 +151,35 @@ async def test_the_longest_allowed_name_is_screened_after_trimming(client: Async
 
     assert response.status_code == 200
     assert response.json()["decision"] == "clear"
+
+
+@pytest.mark.parametrize(
+    ("name", "listed", "score", "decision"),
+    [
+        # "uazar peveklaonov" (17) vs "lazar pelikanov" (15) share 12 characters:
+        # 2 * 12 / 32 = 0.75, exactly the potential-match line (inclusive).
+        ("Uazar Peveklaonov", "Lazar Pelikanov", 0.75, "potential_match"),
+        # "lazar petrov" (12) vs "lazar pelikanov" (15) share 10: 2 * 10 / 27 = 0.741, just short.
+        ("Lazar Petrov", None, None, "clear"),
+        # "yashwat bhalchanda andre" (24) vs "yashwant bhalchandra gadre" (26) share 23:
+        # 2 * 23 / 50 = 0.92, exactly the true-match line (inclusive).
+        ("Yashwat Bhalchanda Andre", "Yashwant Bhalchandra Gadre", 0.92, "true_match"),
+        # "halvart kesselringg" (19) vs "halvard kesselring" (18) share 17: 2 * 17 / 37 = 0.919.
+        ("Halvart Kesselringg", "Halvard Kesselring", 0.919, "potential_match"),
+        # As written "razar pelikanov" and "lazar pelikanov" (15 each) share 14: 2 * 14 / 30 =
+        # 0.933. Word-sorted ("pelikanov razar" vs "lazar pelikanov") they share only 9: 0.6.
+        # The better of the two decides, so this is a true match.
+        ("Razar Pelikanov", "Lazar Pelikanov", 0.933, "true_match"),
+    ],
+    ids=["at-0.75", "just-below-0.75", "at-0.92", "just-below-0.92", "as-written-beats-sorted"],
+)
+async def test_the_decision_lines_are_where_the_contract_puts_them(
+    client: AsyncClient, name: str, listed: str | None, score: float | None, decision: str
+) -> None:
+    body = (await client.post("/v1/screen", json={"name": name})).json()
+
+    assert body["decision"] == decision
+    if listed is None:
+        assert body["matches"] == []
+    else:
+        assert [(m["matched_name"], m["match_score"]) for m in body["matches"]] == [(listed, score)]
