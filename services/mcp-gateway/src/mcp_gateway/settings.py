@@ -35,6 +35,10 @@ class Settings(BaseSettings):
     core_api_backoff_s: float = Field(default=0.1, ge=0)
     """Upper bound of the full-jitter pause before a retry."""
 
+    audit_timeout_s: float = Field(default=1.0, gt=0)
+    """The most a tool call waits for its audit record to be written; a miss is logged, never
+    an error for the caller (security LLD §5)."""
+
     internal_signing_key: SecretStr | None = None
     """The key requests to core-api are signed with (ADR 0013): core-api's current key."""
     cursor_keys: SecretStr | None = None

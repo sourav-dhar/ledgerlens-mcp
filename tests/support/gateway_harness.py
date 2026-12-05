@@ -9,7 +9,9 @@ signed by the gateway (ADR 0013), and its answers are built from core-api's own 
 models, so a canned payload cannot drift from the real contract.
 """
 
+import json
 import time
+from datetime import UTC, datetime
 from typing import Any
 
 import httpx
@@ -18,6 +20,7 @@ from fastmcp.server.auth import AccessToken
 from pydantic import BaseModel, SecretStr
 from signed import TEST_KEY
 
+from core_api.schemas.audit import AuditReceipt
 from kosha_domain.signing import SignatureError, verify
 from mcp_gateway.auth.scopes import ROLE_SCOPES, Role, Scope
 from mcp_gateway.server import create_server
@@ -64,18 +67,25 @@ type Answer = BaseModel | httpx.Response
 
 
 class FakeCoreApi(httpx.AsyncBaseTransport):
-    """core-api as a route table: ``"GET /v1/customers"`` -> model or response."""
+    """core-api as a route table: ``"GET /v1/customers"`` -> model or response.
+
+    Like the real thing it accepts every audit write (``POST /v1/audit``) unless a test
+    routes it elsewhere. Those writes are kept in `audit_requests`, apart from `requests`, so
+    a test about a tool's business calls still sees its own call as `last`.
+    """
 
     def __init__(self, routes: dict[str, Answer] | None = None) -> None:
         self.routes: dict[str, Answer] = dict(routes or {})
         self.requests: list[httpx.Request] = []
+        self.audit_requests: list[httpx.Request] = []
 
     def route(self, method_and_path: str, answer: Answer) -> None:
         self.routes[method_and_path] = answer
 
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
         body = await request.aread()
-        self.requests.append(request)
+        is_audit = request.method == "POST" and request.url.path == "/v1/audit"
+        (self.audit_requests if is_audit else self.requests).append(request)
         try:
             verify(
                 [TEST_KEY.encode()],
@@ -88,13 +98,18 @@ class FakeCoreApi(httpx.AsyncBaseTransport):
         except SignatureError as exc:
             return core_api_error(401, "unauthenticated", str(exc))
         answer = self.routes.get(f"{request.method} {request.url.path}")
+        if answer is None and is_audit:
+            answer = AuditReceipt(
+                audit_id=json.loads(body)["audit_id"], occurred_at=datetime.now(UTC)
+            )
         match answer:
             case None:
                 return core_api_error(404, "not_found", f"no route for {request.url.path}")
             case httpx.Response():
                 return answer
             case BaseModel():
-                return httpx.Response(200, content=answer.model_dump_json().encode())
+                status = 201 if is_audit else 200
+                return httpx.Response(status, content=answer.model_dump_json().encode())
 
     @property
     def last(self) -> httpx.Request:

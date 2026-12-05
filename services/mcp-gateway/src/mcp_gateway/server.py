@@ -10,6 +10,7 @@ from starlette.responses import JSONResponse
 from mcp_gateway import SERVICE_NAME, __version__
 from mcp_gateway.auth.provider import build_auth
 from mcp_gateway.errors import ErrorResults
+from mcp_gateway.middleware.audit import Audit
 from mcp_gateway.middleware.authorize import Authorize, TokenSource
 from mcp_gateway.runtime import lifespan
 from mcp_gateway.settings import Settings
@@ -60,8 +61,16 @@ def create_server(
         mask_error_details=True,
         strict_input_validation=True,
     )
-    # Outermost first: every failure below, authorization included, becomes a result.
+    # Outermost first: every failure below, authorization included, becomes a result, and the
+    # audit sees each one first, before it is turned into one.
     mcp.add_middleware(ErrorResults())
+    mcp.add_middleware(
+        Audit(
+            timeout_s=settings.audit_timeout_s,
+            token_source=token_source,
+            machine_roles=settings.machine_client_roles,
+        )
+    )
     mcp.add_middleware(
         Authorize(machine_roles=settings.machine_client_roles, token_source=token_source)
     )
