@@ -8,6 +8,7 @@ members = [
     "kosha-datagen",
     "kosha-domain",
     "kosha-mcp-gateway",
+    "kosha-resilience",
     "kosha-screening-sim",
     "ledgerlens-mcp",
 ]
@@ -894,6 +895,11 @@ requires-dist = [
     { name = "pydantic-settings", specifier = ">=2.16" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.54" },
 ]
+
+[[package]]
+name = "kosha-resilience"
+version = "0.4.0"
+source = { editable = "packages/kosha-resilience" }
 
 [[package]]
 name = "kosha-screening-sim"

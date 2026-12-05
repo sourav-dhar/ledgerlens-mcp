@@ -1,0 +1,13 @@
+[project]
+name = "kosha-resilience"
+version = "0.4.0"
+description = "Resilience primitives for Kosha Financial: deadline, retry with a budget, circuit breaker, bulkhead"
+requires-python = ">=3.13,<3.14"
+dependencies = []
+
+[build-system]
+requires = ["uv_build>=0.13,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "kosha_resilience"
