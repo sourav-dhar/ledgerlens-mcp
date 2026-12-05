@@ -62,7 +62,7 @@ Each gate has a test over the real HTTP transport, and the [end-to-end suite](te
 
 ## What is built
 
-Phases 0 to 4 are complete. P0 to P3 are released as [`v0.4.0`](https://github.com/sourav-dhar/ledgerlens-mcp/releases/tag/v0.4.0); P4 is on `main` and goes out with the next release. The gateway serves 17 live tools, 2 resources and 3 prompts, and a full tool matrix, with the resilience behaviours below, runs against the real containers on every pull request.
+Phases 0 to 4 are complete. P0 to P4 are released as [`v0.5.0`](https://github.com/sourav-dhar/ledgerlens-mcp/releases/tag/v0.5.0). The gateway serves 17 live tools, 2 resources and 3 prompts, and a full tool matrix, with the resilience behaviours below, runs against the real containers on every pull request.
 
 ### The MCP surface
 
