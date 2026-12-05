@@ -44,7 +44,7 @@ It covers Customers of Kosha on `savings_regular`, `savings_salary`, `current` a
 | Head of Fraud Analytics | Owns the signals and rule thresholds |
 | Head of Fraud Operations | Approves a hold at the higher level required; signs the notice and the decision |
 | Nodal Officers | Receive and resolve hold complaints within 30 calendar days |
-| Principal Officer | Receives STR escalations (CMP-SOP-003) |
+| Principal Officer (the Partner Bank's officer on record with FIU-IND) | Receives STR escalations from Kosha's Financial Crime Operations and files every report (CMP-SOP-003) |
 
 ## 5 Signals
 
@@ -78,7 +78,7 @@ The L2 specialist records the facts, the scheduled offence suspected, and why a 
 
 ### 7.3 Notice to the Customer
 
-Send the notice promptly where the Customer has a mobile number or email on record, by app message, SMS or email. If neither is on record, send it by the end of the next working day. The notice gives the reasons for the hold, how it is removed, the contact of the Nodal Officer, and a request for the Customer's explanation within **7 calendar days**. It does not mention any STR.
+Send the notice promptly where the Customer has a mobile number or email on record, by app message, SMS or email. If neither is on record, send it by the end of the next working day (Saturdays count, except the second and fourth, as in CORP-GDL-006). The notice gives the reasons for the hold, how it is removed, the contact of the Nodal Officer, and a request for the Customer's explanation within **7 calendar days**. It does not mention any STR.
 
 ### 7.4 Explanation and decision
 
@@ -110,7 +110,7 @@ Keep dates, reasons and correspondence for **5 years**. Keep MIS of holds by out
 
 ## 9 Worked examples and edge cases
 
-**9.1 A hold placed Friday 17:30.** On Friday 5 February 2027 at 17:30 a hold goes on, and the Customer has no mobile number or email on record. The notice is due by the end of Monday 8 February 2027, the next working day. A Customer with an app on record is told that evening. Kosha counts the 7 days from the notice date: explanation by 15 February 2027.
+**9.1 A hold placed Friday 17:30.** On Friday 5 February 2027 at 17:30 a hold goes on, and the Customer has no mobile number or email on record. Saturday 6 February is a first Saturday, so it is a working day and the notice is due by the end of Saturday 6 February 2027. A Customer with an app on record is told that evening. Kosha counts the 7 days from the notice date: explanation by 13 February 2027. Had the hold gone on Friday 12 February 2027, Saturday 13 February is a second Saturday and not a working day, so the notice would be due by the end of Monday 15 February.
 
 **9.2 A student account with 40 small credits in an hour.** A `student` Customer's account, open for 2 years, receives 40 UPI credits of ₹50 to ₹300 (total ₹7,800) from 40 payers in one hour and pays nothing out. Only S3 fires: score 1, `low`. No hold. L1 checks the payer narrations; a college fest collection is the likely explanation. If instead the account were 5 weeks old and 90% of the money left within 20 minutes, S1, S2 and S3 would fire: score 3, `medium`, L2 review and EDD, but still no hold without a link to a scheduled offence.
 

@@ -1,3 +1,6 @@
+# min_classification is the lowest caller ceiling that can read every expected section: the highest
+# classification among the expected documents (public < internal < confidential < restricted).
+
 - id: rsk-01
   question: "A customer's UPI transfer was debited on Monday 1 December 2025 and the beneficiary never got it. The money went back to the customer on Friday 5 December. What compensation do we owe, and does she need to claim it?"
   kind: edge_case
@@ -21,7 +24,7 @@
   kind: version_trap
   expected:
     - { doc_code: RSK-SOP-003, section: "3" }
-  answer: "Yes. Version 2.0 counts calendar days because the RBI circular defines T as a calendar date; the superseded v1.4 counted working days (Monday to Friday excluding holidays), which under-paid compensation over weekends."
+  answer: "Yes. Version 2.0 counts calendar days because the RBI circular defines T as a calendar date; the superseded v1.4 counted working days as Kosha's own convention (every day except Sundays, second and fourth Saturdays and Partner Bank holidays), which under-paid compensation over Sundays and holidays."
   min_classification: internal
 
 - id: rsk-04
@@ -29,7 +32,7 @@
   kind: version_trap
   expected:
     - { doc_code: RSK-SOP-003, section: "5.4" }
-  answer: "Under v2.0 the T+1 date is Saturday 6 December and the delay is 4 calendar days, so ₹400. The superseded v1.4 counted working days (T+1 = Monday 8 December, delay Tuesday and Wednesday = 2 days), which gave ₹200."
+  answer: "Under v2.0 the T+1 date is Saturday 6 December and the delay is 4 calendar days, so ₹400. The superseded v1.4 counted working days (T+1 = Saturday 6 December, a first Saturday; Sunday 7 December not counted; delay Monday 8 to Wednesday 10 December = 3 days), which gave ₹300."
   min_classification: internal
 
 - id: rsk-05
@@ -53,11 +56,12 @@
   kind: edge_case
   expected:
     - { doc_code: RSK-SOP-002, section: "5.3" }
+    - { doc_code: RSK-SOP-002, section: "7" }
   answer: "Day 1 is Friday 4 December (the date of receipt is excluded), so Wednesday 9 December is working day 4: liability is the lower of ₹18,000 and the ₹10,000 savings cap = ₹10,000. A report by Tuesday 8 December would have meant zero liability."
   min_classification: internal
 
 - id: rsk-08
-  question: "A customer lost ₹20,000 to a fraud on 12 January 2027 and reported it to us and on 1930 two days later. What compensation does she get and who funds it?"
+  question: "A customer was deceived into approving a ₹20,000 payment (she had also shared an OTP) on 12 January 2027 and reported it to us and on 1930 two days later. What compensation does she get and who funds it?"
   kind: edge_case
   expected:
     - { doc_code: RSK-SOP-002, section: "5.4" }
@@ -85,7 +89,8 @@
   kind: edge_case
   expected:
     - { doc_code: RSK-PBK-004, section: "7.3" }
-  answer: "By the end of the next working day, Monday 8 February 2027. A customer with a digital contact on record is told promptly; the 7-day explanation window then runs to 15 February 2027 on Kosha's reading."
+    - { doc_code: RSK-PBK-004, section: "9" }
+  answer: "By the end of the next working day. Saturday 6 February 2027 is a first Saturday, so it is a working day and the notice is due by the end of Saturday 6 February 2027. A customer with a digital contact on record is told promptly; the 7-day explanation window then runs to 13 February 2027 on Kosha's reading."
   min_classification: confidential
 
 - id: rsk-12
@@ -101,6 +106,7 @@
   kind: edge_case
   expected:
     - { doc_code: RSK-SOP-007, section: "5.5" }
+    - { doc_code: RSK-SOP-007, section: "8" }
   answer: "The RBI report is due 6 hours after the vendor's detection, 16:00; the CERT-In report 6 hours after Kosha was brought to notice, 19:00."
   min_classification: confidential
 
@@ -111,7 +117,7 @@
     - { doc_code: RSK-RBK-005, section: "6.3" }
     - { doc_code: RSK-SOP-002, section: "5.3" }
   answer: "Run the Account Takeover Response Runbook (RSK-RBK-005) to contain, then the Head of Disputes decides under RSK-SOP-002: for a customer who shared an OTP, she bears loss until her report and the bank bears loss after it."
-  min_classification: internal
+  min_classification: confidential
 
 - id: rsk-15
   question: "In a 30-day month the app was down for 150 minutes. Which tolerance does that breach?"
@@ -124,7 +130,8 @@
 
 - id: rsk-16
   question: "How many days after a transaction can a Visa or RuPay debit-card chargeback be filed with the network?"
-  kind: out_of_scope
-  expected: []
-  answer: "Not covered: the Disputes SOP defers to the card network's own rules and states no filing window."
+  kind: fact
+  expected:
+    - { doc_code: RSK-SOP-002, section: "5.8" }
+  answer: "The SOP states no filing window: debit-card chargebacks go through the card network (RuPay or Visa) under its own rules, which set the filing and response periods, and the Disputes team uses the Partner Bank's current network manual."
   min_classification: internal

@@ -12,7 +12,7 @@
 | Owner | Head of Growth |
 | Approver | Head of Sales |
 | Classification | Public |
-| Regulatory references | Reserve Bank of India (Commercial Banks – Responsible Business Conduct) Directions, 2025, para 463: no prizes, lotteries or other chance-based incentives with a banking product; only inexpensive gifts to borrowers, costing at most ₹250; Telecom Commercial Communications Customer Preference Regulations, 2018, as amended (Second Amendment Regulations, 2025, 12 February 2025): promotional messages and calls need registered preferences or explicit consent; Digital Personal Data Protection Act, 2023 and Digital Personal Data Protection Rules, 2025 (notified November 2025): notice and consent before personal data such as a contact list is collected; Income-tax Act, 1961, section 194R (tax deducted at source on benefits above ₹20,000 in a financial year) and the corresponding provision of the Income-tax Act, 2025 from 1 April 2026; Advertising Standards Council of India, Guidelines for Influencer Advertising in Digital Media (2021; Addendum 2 on financial services, 17 August 2023) |
+| Regulatory references | Reserve Bank of India (Commercial Banks – Responsible Business Conduct) Directions, 2025, para 463: no prizes, lotteries or other chance-based incentives with a banking product; only inexpensive gifts to borrowers, costing at most ₹250; Telecom Commercial Communications Customer Preference Regulations, 2018, as amended (Second Amendment Regulations, 2025, 12 February 2025): promotional messages and calls need registered preferences or explicit consent; Digital Personal Data Protection Act, 2023 and Digital Personal Data Protection Rules, 2025 (notified November 2025): notice and consent before personal data such as a contact list is collected; Income-tax Act, 2025, in force from 1 April 2026: tax deducted at source on benefits and perquisites, in the provision that replaced section 194R of the Income-tax Act, 1961; Advertising Standards Council of India, Guidelines for Influencer Advertising in Digital Media (2021; Addendum 2 on financial services, 17 August 2023) |
 | Tags | referral, rewards, eligibility, clawback, consent, tax, no-prizes |
 
 ## Revision history
@@ -66,7 +66,7 @@ Both the reward and the welcome credit are paid 30 days after the qualifying dat
 | Persons who bring in customers as a business for a fee | They must register as a Kosha sales agent under our conduct rules |
 | Referrer and referee who use the same device | Looks like self-referral |
 
-A relative of an employee can still **be** a referee and receive the ₹100 welcome credit. A referee whose registered address matches the referrer's is held for manual review for up to 10 business days; a shared household with separate devices is normally approved. The same device, or the same person under two names, is refused with no review.
+A relative of an employee can still **be** a referee and receive the ₹100 welcome credit. A referee whose registered address matches the referrer's is held for manual review for up to 10 working days; a shared household with separate devices is normally approved. The same device, or the same person under two names, is refused with no review.
 
 ## 6 Fair play and clawback
 
@@ -81,7 +81,7 @@ If, within 12 months of the payout, we find that a referral was not genuine, for
 
 ## 8 Tax
 
-Rewards may be taxable in your hands, and you remain responsible for declaring them. Kosha deducts tax at source where the law requires it, and shows the deduction on your payout notice. At present Kosha applies section 194R of the Income-tax Act, 1961: tax at 10% where benefits paid to one person in a financial year **exceed** ₹20,000. From 1 April 2026 the corresponding provision of the Income-tax Act, 2025 applies. Because the annual cap is ₹20,000, rewards under this programme alone do not exceed that level. Please ask your own adviser about your position.
+Rewards may be taxable in your hands, and you remain responsible for declaring them. Kosha deducts tax at source where the Income-tax Act, 2025 requires it (the provision that replaced section 194R of the Income-tax Act, 1961 from 1 April 2026), and shows any deduction on your payout notice. The threshold and the rate are those the Act and the rules under it set from time to time. Please ask your own adviser about your position.
 
 ## 9 No prizes, no pressure
 
@@ -89,13 +89,13 @@ No Kosha product is offered with a lottery, lucky draw, spin-the-wheel or free t
 
 ## 10 Worked examples and edge cases
 
-**Example 1: a normal referral.** Asha shares her code. Her friend opens a `savings_regular` account on 3 March, completes `full_kyc` the same day and receives a ₹1,200 credit on 5 March. The qualifying date is 5 March. The ₹500 reward and ₹100 welcome credit are paid on 4 April. If the friend closes the account on 2 April, neither is paid; if on 10 April, both stay.
+**Example 1: a normal referral.** A referrer shares a code. A friend opens a `savings_regular` account on 3 March, completes `full_kyc` the same day and receives a ₹1,200 credit on 5 March. The qualifying date is 5 March. The ₹500 reward and ₹100 welcome credit are paid on 4 April. If the friend closes the account on 2 April, neither is paid; if on 10 April, both stay.
 
 **Example 2: the ₹1,000 test.** A referee receives ₹600 on 6 March and ₹600 on 9 March. Neither credit is ₹1,000 or more, so there is no qualifying date. A credit of exactly ₹1,000 qualifies. A ₹1,000 transfer sent from the referrer's own Kosha account does not.
 
-**Example 3: the annual cap.** A referrer's 40th qualifying referral in the year to 31 March is paid on 12 January: total rewards are exactly ₹20,000, which does not exceed ₹20,000, so no tax is deducted. A 41st referral that qualifies in the same year earns no reward.
+**Example 3: the annual cap.** A referrer's 40th qualifying referral in the year to 31 March is paid on 12 January: total rewards are exactly ₹20,000, the most one referrer can earn in a year; the payout notice states any tax Kosha deducts under the Income-tax Act, 2025. A 41st referral that qualifies in the same year earns no reward.
 
-**Example 4: an employee's relative.** Ravi's sister refers a colleague. The colleague opens an account and qualifies. The colleague gets the ₹100 welcome credit; Ravi's sister is not paid a referrer reward because she is a relative of an employee.
+**Example 4: an employee's relative.** The sister of an employee refers a colleague. The colleague opens an account and qualifies. The colleague gets the ₹100 welcome credit; the employee's sister is not paid a referrer reward because she is a relative of an employee.
 
 **Example 5: an employee refers a cousin.** An employee shares a code with a cousin who opens an account. No reward is paid to the employee. The cousin receives the ₹100 welcome credit if the account qualifies.
 

@@ -47,7 +47,7 @@ The Policy applies to every advertisement, offer, notification, message, web or 
 
 ### 4.1 Truthful and not misleading
 
-An advertisement shall neither distort facts nor mislead the Customer by implications or omissions (ASCI Code, Chapter I(4)). Every claim shall be supported by a substantiation file before approval. A claim may not rely on a regulator's name. Kosha shall never say or imply that a product is "RBI approved" or "RBI guaranteed": the Reserve Bank of India does not approve advertisements or products in this way, and the words suggest a protection that does not exist. Equally, nothing that Kosha says may suggest "guaranteed returns".
+An advertisement shall neither distort facts nor mislead the Customer by implications or omissions (ASCI Code, Chapter I(4)). Every claim shall be supported by a substantiation file before approval. A claim may not rely on a regulator's name. Kosha shall never say or imply that a product is "RBI approved" or "RBI guaranteed". This is Kosha's own rule under the ASCI Code, Chapter I(4), which bars claims that mislead by implication: the words suggest a regulatory endorsement or guarantee that Kosha cannot show. Equally, nothing that Kosha says may suggest "guaranteed returns".
 
 ### 4.2 Interest-rate and fee claims
 
@@ -109,7 +109,7 @@ An advertisement found non-compliant, by anyone at Kosha, shall be withdrawn wit
 
 1. **Influencer post without a label.** A creator publishes a 45-second reel on 12 February about the Kosha salary account. The contract exists but the post has no label. Marketing contacts the creator on finding it and requires the platform's paid-partnership tool plus an on-screen label for one-third of the video, 15 seconds. If this is not done within 24 hours, Kosha requires the post's deletion. The incident is logged and shown to the Chief Compliance Officer.
 2. **Interest rate quoted without conditions.** A draft says "Earn up to 7% on your savings." The 7.0% applies only on balances of ₹10,00,000 and above (illustrative figures). The ad is rejected; it must read "Earn up to 7.0% a year on balances of ₹10,00,000 and above; lower slabs earn less. Rates as on 1 March", with the slab table in the same ad.
-3. **"Zero-fee" account.** A banner says "Zero fee savings account." ATM transactions beyond the free limit cost up to ₹23 (SLS-POL-001). The claim contradicts that charge. Replace with "No minimum balance" and signpost the ATM charge.
+3. **"Zero-fee" account.** A banner says "Zero fee savings account." ATM transactions beyond the free limit cost ₹21 plus GST (SLS-POL-001). The claim contradicts that charge. Replace with "No minimum balance" and signpost the ATM charge.
 4. **Fee-change campaign on day 20.** The fee notice is sent on 1 September. On 21 September an ad says "New fees apply from today." Only 20 days have passed, and the earliest date a new fee may be stated as effective is 1 October (30 days). The ad is withdrawn and re-issued with 1 October.
 5. **Cash back as a voucher.** An offer promises "₹500 cash back" but pays a shopping voucher. Not allowed as "cash back". Either pay ₹500 into the Account or call it a "₹500 shopping voucher".
 6. **"RBI approved" headline.** A headline reads "India's safest savings account, RBI approved." Both phrases fail section 4.1; the ad is rejected and the writer is pointed to MKT-GDL-001 §5.

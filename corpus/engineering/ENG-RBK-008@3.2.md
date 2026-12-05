@@ -53,7 +53,7 @@ These levels and targets are Kosha's own conventions; they are not set by any re
 |---|---|---|---|---|---|---|---|
 | SEV1 | Critical: payments or login down for most Customers, confirmed data breach, ransomware, loss of funds | UPI payments failing for all Customers; personal data exfiltrated | 5 min | 15 min | 30 min | Every 30 min | File with RBI and CERT-In within 6 hours of detection |
 | SEV2 | Major degradation or partial outage; a security incident that is contained | One payment rail down; webhook deliveries stalled; one Partner Bank integration slow | 15 min | 30 min | 2 hours | Every 60 min | Decide within 1 hour whether it is reportable |
-| SEV3 | Minor; a workaround exists | Higher latency in one service | 1 hour | Next business day | None | Daily | Not normally reportable |
+| SEV3 | Minor; a workaround exists | Higher latency in one service | 1 hour | Next working day | None | Daily | Not normally reportable |
 | SEV4 | Cosmetic; tracked only | A typo in the docs | Next day | Not needed | None | At closure | None |
 
 The status page (`status.kosha.example`) gets its **first post** within 15 minutes of a SEV1 declaration and within 30 minutes of a SEV2 that customers can see; SEV3 and SEV4 are posted only if customers are affected.
@@ -99,7 +99,7 @@ The RBI Directions also require escalation plans to the Board and senior managem
 
 ## 7 Incidents at a vendor
 
-When a supplier tells Kosha that it has been breached, open an incident at once. The Regulatory Liaison asks the vendor **when it detected the incident** and records both that time and the time Kosha was told. Kosha treats the 6-hour limit as running from the earlier of the two, as RSK-SOP-007 sets out, and files without waiting for the vendor's investigation to finish, stating both timestamps. The IC ends the vendor's access, rotates any shared secret, and checks whether Kosha data held by the vendor is affected.
+When a supplier tells Kosha that it has been breached, open an incident at once. The Regulatory Liaison asks the vendor **when it detected the incident** and records both that time and the time Kosha was told. Kosha treats the RBI 6-hour limit as running from the vendor's detection and the CERT-In 6-hour limit as running from the time Kosha was told, as RSK-SOP-007 sets out, and files without waiting for the vendor's investigation to finish, stating both timestamps. The IC ends the vendor's access, rotates any shared secret, and checks whether Kosha data held by the vendor is affected.
 
 ## 8 Resolution and post-incident review
 
@@ -137,11 +137,11 @@ At 03:00 IST a spike of suspicious logins is rated SEV2 and contained. At 04:30 
 
 ### 10.3 A breach at a vendor, reported late
 
-On Friday at 18:40 IST a vendor tells Kosha that its systems were breached; the vendor says it detected the problem on Thursday at 21:00 IST. The 6-hour limit from the vendor's detection ended at 03:00 IST on Friday, so Kosha is already late. The Regulatory Liaison files immediately, states both timestamps and the reason, and does not wait to finish the investigation. The filing is not delayed because it is a Friday evening.
+On Friday at 18:40 IST a vendor tells Kosha that its systems were breached; the vendor says it detected the problem on Thursday at 21:00 IST. The RBI 6-hour limit runs from the vendor's detection and ended at 03:00 IST on Friday, so the RBI report is already late. The CERT-In 6-hour limit runs from the time Kosha was brought to notice, 18:40 IST on Friday, and ends at 00:40 IST on Saturday, so that report is still in time. The Regulatory Liaison files both immediately, states both timestamps and the reason for the late RBI report, and does not wait to finish the investigation. Neither filing is delayed because it is a Friday evening.
 
 ### 10.4 A 3-hour webhook stall
 
-A bug in the delivery service stops Kosha sending webhooks from 11:00 to 14:00 IST. This is a SEV2: no money is lost and the rail is up, but partners miss `payment.succeeded` events. The Operations Lead fixes the bug and replays the events with their original `webhook-id` values. Partners that dedupe on `webhook-id` for at least 80 hours (ENG-GDL-003) are safe. The Regulatory Liaison records the decision that the incident is not a reportable cyber incident, and the changelog gets an entry.
+A bug in the delivery service stops Kosha sending webhooks from 11:00 to 14:00 IST. This is a SEV2: no money is lost and the rail is up, but partners miss `payment.succeeded` events. The Operations Lead fixes the bug and replays the events with their original `webhook-id` values. Partners that keep `webhook-id` values for longer than the whole retry schedule in ENG-GDL-003 (about 75 hours 35 minutes) are safe. The Regulatory Liaison records the decision that the incident is not a reportable cyber incident, and the changelog gets an entry.
 
 ### 10.5 A 20-minute DDoS
 

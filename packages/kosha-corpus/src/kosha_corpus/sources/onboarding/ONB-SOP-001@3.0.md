@@ -4,14 +4,13 @@ version: "3.0"
 review_due: 2026-12-20
 regulatory_refs:
   - "Reserve Bank of India (Commercial Banks – Know Your Customer) Directions, 2025 (RBI/DOR/2025-26/169, 28 November 2025), paras 13, 17, 18, 19, 20, 21, 23, 24, 25, 26-27, 44, 65"
-  - "Reserve Bank of India (Commercial Banks – Know Your Customer) Amendment Directions, 2025 (RBI/2025-26/166, 29 December 2025), para 65(10) Explanation"
   - "Prevention of Money-laundering Act, 2002, s.11A"
   - "Prevention of Money-laundering (Maintenance of Records) Rules, 2005, r.9"
 tags: [onboarding, pan, aadhaar-otp, min-kyc, full-kyc, v-cip, ckyc, risk-categorisation, duplicate-cif]
 revision_history:
   - { version: "3.0", date: 2025-12-20, summary: "Re-cited to the Commercial Banks KYC Directions, 2025 after the 2016 Master Direction was repealed on 28 November 2025; added the ckyc_download path and duplicate-CIF handling." }
   - { version: "2.1", date: 2025-02-03, summary: "Added the not_aadhaar_linked PAN status and the 30-day pause." }
-  - { version: "2.0", date: 2024-03-11, summary: "Split the V-CIP procedure into its own SOP (ONB-SOP-002)." }
+  - { version: "2.0", date: 2024-03-11, summary: "Aligned the video-session steps with the stand-alone V-CIP procedure (ONB-SOP-002)." }
   - { version: "1.0", date: 2022-01-17, summary: "First issue: app and web journeys." }
 ---
 
@@ -50,7 +49,7 @@ The SOP applies to every individual applicant aged 18 or above who is resident i
 | Head of Onboarding Operations | Owns this SOP; approves exceptions listed in section 6. |
 | Head of KYC Compliance | Owns the screening and risk-categorisation rules this SOP applies. |
 
-Decision-making on KYC compliance is not outsourced. Partner channels (for example an employer's salary tie-up) may collect documents, but only a Kosha onboarding reviewer or a V-CIP Official decides to accept or reject (Directions, para 13).
+Decision-making on KYC compliance is not outsourced. Partner channels (for example an employer's salary tie-up) may collect documents, but only an official decides to accept or reject (Directions, para 13). Kosha onboarding reviewers and V-CIP Officials act as officials authorised by the Partner Bank for this purpose.
 
 ## 5 Procedure
 
@@ -88,7 +87,7 @@ The app offers the video session before any other full-KYC path (Directions, par
 
 1. Explicit consent is recorded. The OTP goes only to the mobile number registered with Aadhaar.
 2. The applicant declares that no other Aadhaar OTP-based account exists with any bank. A declaration that proves false is a ground to close the Account (ONB-SOP-003 §7).
-3. Alerts and OTPs for the Account go only to that Aadhaar-registered mobile. Changing it follows the Board-approved process of CORP-POL-003.
+3. Alerts and OTPs for the Account go only to that Aadhaar-registered mobile. Changing it follows the Board-approved process described in CMP-POL-001 §3.1.
 4. The CKYC upload carries the "OTP-based" flag (ONB-SOP-005 §5.5), so another bank cannot rely on the record to open an account.
 5. Kosha starts the conversion reminders of ONB-SOP-003 §6 on day 180.
 
@@ -120,9 +119,9 @@ The Customer receives a risk category of `low`, `medium` or `high`. The reasons 
 |---|---|
 | `high` | `ckyc_download` or other non-face-to-face path without video verification (until a video session is done); `internal_pep` hit that a reviewer confirms; nationality or residence in a jurisdiction flagged by the Financial Action Task Force; cash-intensive business. |
 | `medium` | Self-employed, `gig_worker` or `sme_owner` with variable income; address in a different state from the OVD with self-declaration only. |
-| `low` | Salaried or `student` Customers verified by video, OVD or Digital KYC with a verifiable employer or institution. |
+| `low` | Salaried Customers verified by video, OVD or Digital KYC with a verifiable employer. |
 
-The risk category is reviewed at least every six months and sets the re-KYC cycle (ONB-SOP-004 §5).
+The category for each persona, `student` included, follows CMP-SOP-004 §4.1. The risk category is reviewed at least every six months and sets the re-KYC cycle (ONB-SOP-004 §5).
 
 ### 5.9 Account opening and activation
 

@@ -145,7 +145,7 @@ A developer writes `ABCPE1234F` in `remarks` while testing a payment. The call r
 
 ### 10.5 The weekly reset in the middle of a test
 
-A developer in Bengaluru starts a payout test at 01:45 IST on Monday 7 December 2026, which is 20:15 UTC on Sunday 6 December. At 20:30 UTC the weekly reset deletes the payments and restores the balances, so a later `getPayment` for a payment created before it returns `404 not_found`. The client and its webhook endpoint survive.
+A developer in Bengaluru starts a payout test at 01:45 IST on Monday 4 May 2026, which is 20:15 UTC on Sunday 3 May. At 20:30 UTC the weekly reset deletes the payments and restores the balances, so a later `getPayment` for a payment created before it returns `404 not_found`. The client and its webhook endpoint survive.
 
 ### 10.6 Sandbox retries are not production retries
 

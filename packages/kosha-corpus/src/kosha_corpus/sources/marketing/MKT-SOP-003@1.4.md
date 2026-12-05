@@ -43,8 +43,8 @@ A campaign is **high-risk** if it covers loans, any third-party product, an infl
 
 | Track | Service level, from complete submission | Extra sign-off |
 |---|---|---|
-| Standard | 3 business days to final sign-off | None |
-| High-risk | 7 business days to final sign-off | Chief Compliance Officer |
+| Standard | 3 working days to final sign-off | None |
+| High-risk | 7 working days to final sign-off | Chief Compliance Officer |
 | Emergency | 4 hours to final sign-off | Chief Compliance Officer (verbal, written within the day) |
 
 The clock starts when the brief is complete. A brief with a missing item is returned within 4 working hours and the clock does not start. Waiting for a telecom operator's template approval does not stop the clock but does block launch.
@@ -57,7 +57,7 @@ The campaign owner submits a brief with the objective, audience, channels, dates
 
 ### 5.2 Stage 2: Legal and Compliance review
 
-The reviewer checks, within 2 business days on the standard track:
+The reviewer checks, within 2 working days on the standard track:
 
 1. claims are substantiated and not misleading, and any disclaimer expands rather than contradicts the claim (MKT-POL-002 §4);
 2. the interest rate and fees are stated with their conditions;
@@ -69,19 +69,19 @@ The reviewer checks, within 2 business days on the standard track:
 
 ### 5.3 Stage 3: DLT template check
 
-The Head of CRM confirms that every SMS in the campaign uses a registered header and a registered template with a recorded template ID (MKT-SOP-005). For a promotional message the header must carry the `-P` suffix. CRM submits any new template within 1 business day of the brief; the operator's approval time follows the operator's own service level.
+The Head of CRM confirms that every SMS in the campaign uses a registered header and a registered template with a recorded template ID (MKT-SOP-005). A promotional message goes only on Kosha's promotional header, with a template registered in the promotional category. CRM submits any new template within 1 working day of the brief; the operator's approval time follows the operator's own service level.
 
 ### 5.4 Stage 4: consent list check
 
-CRM confirms that the audience is built only from Customers with valid promotional consent for the channel, excluding those on a preference register, those whose consent was revoked, and Customers whose status is `closed`. A Customer who revoked consent is not asked again for 90 days (LGL-POL-006; MKT-SOP-005 §8.2). Stages 3 and 4 run in parallel with stage 2 and take up to 1 business day each.
+CRM confirms that the audience is built only from Customers with valid promotional consent for the channel, excluding those on a preference register, those whose consent was revoked, and Customers whose status is `closed`. A Customer who revoked consent is not asked again for 90 days (LGL-POL-006; TCCCPR Second Amendment of 12 February 2025, Schedule-I item 4(2)(g)). Stages 3 and 4 run in parallel with stage 2 and take up to 1 working day each.
 
 ### 5.5 Stage 5: launch
 
-The Head of Marketing signs after stages 2 to 4 are complete (1 business day on the standard track). The campaign owner schedules the send using the approved assets only, in the platform that holds the approved file. Launch is by approved date only; a campaign that has not launched within 90 days of sign-off lapses and is resubmitted.
+The Head of Marketing signs after stages 2 to 4 are complete (1 working day on the standard track). The campaign owner schedules the send using the approved assets only, in the platform that holds the approved file. Launch is by approved date only; a campaign that has not launched within 90 days of sign-off lapses and is resubmitted.
 
 ### 5.6 Stage 6: post-campaign review
 
-Within 10 business days after the last send the campaign owner files a review: delivery, complaints, opt-outs, spend against budget, and any non-compliance. Complaints are watched from launch; a complaint about an unsolicited message must be made within 7 days of receipt of the message. A creative found non-compliant is withdrawn within 24 hours of the finding and the Chief Compliance Officer is told.
+Within 10 working days after the last send the campaign owner files a review: delivery, complaints, opt-outs, spend against budget, and any non-compliance. Complaints are watched from launch; a complaint about an unsolicited message must be made within 7 days of receipt of the message. A creative found non-compliant is withdrawn within 24 hours of the finding and the Chief Compliance Officer is told.
 
 ### 5.7 Fee-notice clock
 
@@ -91,12 +91,12 @@ A change of charge needs 30 days' prior notice to Customers (Responsible Busines
 
 | Gate | Owner | Evidence | Time (standard) |
 |---|---|---|---|
-| Claims and disclaimers | Legal and Compliance | Substantiation file | 2 business days |
-| DLT header and template | Head of CRM | Template ID | Within 1 business day of brief; operator time extra |
-| Consent list | Head of CRM | Audience extract with consent flag | 1 business day |
+| Claims and disclaimers | Legal and Compliance | Substantiation file | 2 working days |
+| DLT header and template | Head of CRM | Template ID | Within 1 working day of brief; operator time extra |
+| Consent list | Head of CRM | Audience extract with consent flag | 1 working day |
 | Fee-notice clock | Product Operations | Notice date, 30 days elapsed | Before launch |
-| New URL, domain or data sharing | CISO | Security review note | 2 business days |
-| Final sign-off | Head of Marketing (and the Chief Compliance Officer if high-risk) | Signed approval | 1 business day |
+| New URL, domain or data sharing | CISO | Security review note | 2 working days |
+| Final sign-off | Head of Marketing (and the Chief Compliance Officer if high-risk) | Signed approval | 1 working day |
 
 ## 7 Changes after approval
 
@@ -114,7 +114,7 @@ A partner's change to a landing page after approval is a change by Kosha for thi
 
 ## 8 Emergency track
 
-An emergency campaign is a communication Kosha must send the same day to meet a regulatory or safety need, such as notice of a regulatory announcement or a service outage. It must be a service or transactional message on an already registered template, and never a promotional one. The campaign owner submits a short brief; Legal and Compliance and the Head of CRM review in parallel; the Head of Marketing and the Chief Compliance Officer sign within 4 hours. A full review is filed within 2 business days of the send.
+An emergency campaign is a communication Kosha must send the same day to meet a regulatory or safety need, such as notice of a regulatory announcement or a service outage. It must be a service or transactional message on an already registered template, and never a promotional one. The campaign owner submits a short brief; Legal and Compliance and the Head of CRM review in parallel; the Head of Marketing and the Chief Compliance Officer sign within 4 hours. A full review is filed within 2 working days of the send.
 
 ## 9 Audit trail and records
 

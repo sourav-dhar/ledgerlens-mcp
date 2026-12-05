@@ -1,7 +1,10 @@
+# min_classification is the lowest caller ceiling that can read every expected section, that is the
+# highest classification among the expected documents (public < internal < confidential <
+# restricted). A question with no expected documents (out_of_scope) is `public`.
 # Evaluation questions over the Sales documents. Expected sections are from the EFFECTIVE
 # version of each document as of 2026-12-05 (SLS-POL-001@2026.1, SLS-POL-004@1.0).
 - id: sls-01
-  question: "A customer used a Nilgiri Bank ATM six times this month and wants to know what the sixth withdrawal cost them in total."
+  question: "A non-premium customer used a Nilgiri Bank ATM six times this month and wants to know what the sixth withdrawal cost them in total."
   kind: version_trap
   expected:
     - { doc_code: SLS-POL-001, section: "4.3" }
@@ -103,8 +106,8 @@
   expected:
     - { doc_code: SLS-SOP-002, section: "4.5" }
     - { doc_code: SLS-POL-001, section: "2.2" }
-  answer: "After three consecutive calendar months without salary and 30 days' notice (effective no earlier than the 31st day) the account becomes savings_regular with a ₹2,500 AMB requirement. A penal charge needs a month's notice of the requirement, then a shortfall message and a further month, so the earliest recovery in the SOP's worked example is 1 March 2027 for a conversion on 3 December 2026."
-  min_classification: public
+  answer: "After three consecutive calendar months without salary and 30 days' notice (effective no earlier than the 31st day) the account becomes savings_regular with a ₹2,500 AMB requirement. A penal charge needs a month's notice of the requirement, then a shortfall message and a further month, so the earliest recovery in the SOP's worked example is 1 October 2025 for a conversion on 3 July 2025 (first full AMB month August 2025, shortfall message 1 September 2025)."
+  min_classification: internal
 
 - id: sls-14
   question: "The internet is down at a village Business Correspondent outlet. May the agent record transactions on paper and key them in later?"

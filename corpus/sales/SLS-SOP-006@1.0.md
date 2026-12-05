@@ -5,21 +5,21 @@
 | Document code | SLS-SOP-006 |
 | Version | 1.0 |
 | Status | Effective |
-| Effective date | 2025-11-03 |
-| Review due | 2027-11-03 |
+| Effective date | 2025-12-08 |
+| Review due | 2026-12-08 |
 | Department | Sales |
 | Document type | SOP |
 | Owner | Head of Partnerships |
 | Approver | Chief Risk Officer |
 | Classification | Internal |
-| Regulatory references | Reserve Bank of India (Commercial Banks – Branch Authorisation) Directions, 2025 (RBI/DOR/2025-26/147), chapter on the Business Facilitator and Business Correspondent models, paras 66–87 (commercial-bank text): eligibility para 71, base outlet para 70, remuneration and fees paras 80–81, technology and offline transactions para 83, reviews and prefunding para 84, consumer protection para 85, grievances para 86; Reserve Bank of India (Commercial Banks – Managing Risks in Outsourcing) Directions, 2025: written agreement and the bank's full responsibility for the acts of its agents; Prevention of Money-laundering Act, 2002 and Prevention of Money-laundering (Maintenance of Records) Rules, 2005: KYC and AML responsibility stays with the bank |
+| Regulatory references | Reserve Bank of India (Commercial Banks – Branch Authorisation) Directions, 2025 (RBI/DOR/2025-26/147, 28 November 2025), chapter on the Business Facilitator and Business Correspondent models, paras 66–87 (commercial-bank text, as issued; later governance wording is not applied here): eligibility para 71, base outlet para 70, remuneration and fees paras 80–81, technology and offline transactions para 83, reviews and prefunding para 84, consumer protection para 85, grievances para 86; Reserve Bank of India (Commercial Banks – Managing Risks in Outsourcing) Directions, 2025: written agreement and the bank's full responsibility for the acts of its agents; Prevention of Money-laundering Act, 2002 and Prevention of Money-laundering (Maintenance of Records) Rules, 2005: KYC and AML responsibility stays with the bank |
 | Tags | business-correspondent, bc, agent-id, cash-limits, offline-transactions, monitoring, grievance, termination |
 
 ## Revision history
 
 | Version | Date | Summary |
 |---|---|---|
-| 1.0 | 2025-11-03 | First issue: onboarding, operation, monitoring and termination of Business Correspondents for the Partner Bank. |
+| 1.0 | 2025-12-08 | First issue: onboarding, operation, monitoring and termination of Business Correspondents for the Partner Bank. |
 
 > Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
 
@@ -121,15 +121,15 @@ The outlet displays the name of the grievance officer. A Customer may complain a
 
 ## 9 Suspension and termination
 
-A BC is suspended at once for charging a fee a second time, keeping Customer cards or PINs, a cash shortfall not explained within one business day, a data leak, or a failed reconciliation twice in a month. Ordinary termination needs 30 days' notice. On exit the BC returns devices, cash and materials, removes the signage within 7 days, and gives a certificate of data deletion; Customers are told where to go instead, so service continues.
+A BC is suspended at once for charging a fee a second time, keeping Customer cards or PINs, a cash shortfall not explained within one working day, a data leak, or a failed reconciliation twice in a month. Ordinary termination needs 30 days' notice. On exit the BC returns devices, cash and materials, removes the signage within 7 days, and gives a certificate of data deletion; Customers are told where to go instead, so service continues.
 
 ## 10 Worked examples and edge cases
 
-**Example 1: a fee.** An agent charges a Customer ₹10 for a cash deposit. This is forbidden. Customer Service Operations refunds the ₹10 within 5 business days from the BC's variable commission, the first breach is recorded, and a second breach means suspension.
+**Example 1: a fee.** An agent charges a Customer ₹10 for a cash deposit. This is forbidden. Customer Service Operations refunds the ₹10 within 5 working days from the BC's variable commission, the first breach is recorded, and a second breach means suspension.
 
 **Example 2: offline day.** The internet is down from 11:00 to 15:30 IST. The agent makes 14 transactions totalling ₹86,500 on paper slips. All 14 must be accounted for in the Partner Bank's books by the end of the day; Kosha's target is 18:00 IST.
 
-**Example 3: cash limit.** An outlet closes with ₹2,15,000 in cash. The limit is ₹2,00,000, so ₹15,000 is over. It is deposited at the base banking outlet on the next business day and logged as an incident.
+**Example 3: cash limit.** An outlet closes with ₹2,15,000 in cash. The limit is ₹2,00,000, so ₹15,000 is over. It is deposited at the base banking outlet on the next working day and logged as an incident.
 
 **Example 4: commission.** An agent has 120 active accounts this month. Variable commission is 120 × ₹15 = ₹1,800; 20% is deferred, ₹360, and ₹1,440 is paid now, with the fixed ₹4,000.
 

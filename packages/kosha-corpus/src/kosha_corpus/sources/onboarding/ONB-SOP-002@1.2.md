@@ -1,21 +1,21 @@
 ---
 doc_code: ONB-SOP-002
 version: "1.2"
-review_due: 2025-02-01
+review_due: 2024-03-01
 regulatory_refs:
   - "Master Direction – Know Your Customer (KYC) Direction, 2016 (DBR.AML.BC.No.81/14.01.001/2015-16, 25 February 2016), para 18 (Video-based Customer Identification Process)"
   - "Reserve Bank of India, Amendment to the Master Direction on KYC (RBI/2019-20/138, 9 January 2020), which introduced V-CIP and the 3-day limit on offline Aadhaar XML or QR"
   - "Master Direction – Know Your Customer (KYC) Direction, 2016, para 3 (definitions) and para 11 (Customer Acceptance Policy)"
 tags: [v-cip, video-kyc, liveness, aadhaar-xml, e-pan, concurrent-audit, assisted-v-cip]
 revision_history:
-  - { version: "1.2", date: 2024-02-01, summary: "Added assisted V-CIP through Business Correspondents and the concurrent-audit gate." }
-  - { version: "1.1", date: 2023-05-15, summary: "Added India-only IP address control and geo-tagging." }
+  - { version: "1.2", date: 2023-03-01, summary: "Added assisted V-CIP through Business Correspondents and the concurrent-audit gate." }
+  - { version: "1.1", date: 2022-11-14, summary: "Added India-only IP address control and geo-tagging." }
   - { version: "1.0", date: 2022-06-01, summary: "First issue." }
 ---
 
 ## 1 Purpose
 
-This SOP governs the Video-based Customer Identification Process (V-CIP) at Kosha Financial Services Private Limited ("Kosha"): a live, recorded video session in which a trained Kosha official verifies a Customer's identity. A Customer verified this way is recorded as `v_cip` and is treated as verified face to face. The rules reflect para 18 of the Reserve Bank of India Master Direction – Know Your Customer (KYC) Direction, 2016 ("the Master Direction"), as amended, which binds Nilgiri Bank Limited ("the Partner Bank") and applies to Kosha under the outsourcing agreement.
+This SOP governs the Video-based Customer Identification Process (V-CIP) at Kosha Financial Services Private Limited ("Kosha"): a live, recorded video session in which a trained official verifies a Customer's identity. The official is a Kosha officer authorised by Nilgiri Bank Limited ("the Partner Bank") to act as its official for this purpose, so the decision stays with an official of the bank. A Customer verified this way is recorded as `v_cip` and is treated as verified face to face. The rules reflect para 18 of the Reserve Bank of India Master Direction – Know Your Customer (KYC) Direction, 2016 ("the Master Direction"), as amended, which binds the Partner Bank and applies to Kosha under the outsourcing agreement.
 
 ## 2 Scope
 
@@ -32,7 +32,7 @@ It is not used for applicants who are physically outside India (section 8.2), or
 
 | Term | Meaning |
 |---|---|
-| V-CIP Official | A Kosha KYC Operations officer who has completed V-CIP training and holds the authority to accept or reject. |
+| V-CIP Official | A Kosha KYC Operations officer, authorised by the Partner Bank to act as its official for V-CIP, who has completed V-CIP training and holds the authority to accept or reject. |
 | Concurrent Auditor | A KYC Operations reviewer who did not conduct the session and who audits it before the Account becomes operational. |
 | Offline Aadhaar XML / Secure QR | The Aadhaar record the Customer generates from UIDAI and shares with Kosha, with a digital signature. |
 | e-PAN | PAN issued in electronic form by the issuing authority, digitally signed. |
@@ -50,9 +50,9 @@ It is not used for applicants who are physically outside India (section 8.2), or
 
 ## 5 Platform controls
 
-### 5.1 Hosting, encryption and data ownership
+### 5.1 Hosting and encryption
 
-- The V-CIP application and its servers sit inside Kosha's own secured network domain. If a vendor's cloud is used, Kosha owns the data, and all data including the video is moved to Kosha-owned or Kosha-leased servers immediately after the session. The vendor keeps no copy.
+- The V-CIP application and its servers sit on infrastructure that the outsourcing agreement treats as the Partner Bank's own secured network domain, and every session originates from that domain.
 - The session is end-to-end encrypted.
 - Consent is recorded in an auditable manner that cannot be altered afterwards.
 - The platform meets the baseline cyber-security framework that applies to Kosha through the Partner Bank (CORP-POL-003).
@@ -94,14 +94,14 @@ The Aadhaar number is redacted wherever UIDAI authentication is not being carrie
 
 ### 6.3 Age of Aadhaar XML or Secure QR
 
-The offline Aadhaar XML or QR code must be no older than 3 days from the date of the V-CIP session. If the information was obtained but the process could not be completed in one go, the session must take place within 3 days of obtaining it. An older record is refused and the Customer generates a fresh one (Master Direction, para 18, as amended on 9 January 2020).
+The offline Aadhaar XML or QR code must be no older than 3 days from the date of the V-CIP session. An older record is refused and the Customer generates a fresh one (Master Direction, para 18, as amended on 9 January 2020).
 
 | Record generated | V-CIP on | Age in days | Result |
 |---|---|---|---|
-| Fri 1 Mar 2024 | Mon 4 Mar 2024 | 3 | Accepted |
-| Fri 1 Mar 2024 | Tue 5 Mar 2024 | 4 | Fresh record needed |
-| Mon 4 Mar 2024 | Thu 7 Mar 2024 | 3 | Accepted |
-| Mon 4 Mar 2024 | Fri 8 Mar 2024 | 4 | Fresh record needed |
+| Fri 10 Mar 2023 | Mon 13 Mar 2023 | 3 | Accepted |
+| Fri 10 Mar 2023 | Tue 14 Mar 2023 | 4 | Fresh record needed |
+| Mon 13 Mar 2023 | Thu 16 Mar 2023 | 3 | Accepted |
+| Mon 13 Mar 2023 | Fri 17 Mar 2023 | 4 | Fresh record needed |
 
 ### 6.4 During the session
 
@@ -114,12 +114,12 @@ The offline Aadhaar XML or QR code must be no older than 3 days from the date of
 
 ### 6.5 PAN
 
-The Official captures a clear image of the PAN unless the Customer supplies an e-PAN, and verifies the PAN with the issuing authority, including through DigiLocker. A printed copy of an e-document, including a printed e-PAN, is not valid: the Customer must show the PAN card itself or provide the e-PAN in electronic form (Master Direction, para 18). The Official matches the photograph and details in the Aadhaar or OVD record and the PAN with the person on camera.
+The Official captures a clear image of the PAN unless the Customer supplies an e-PAN, and verifies the PAN with the issuing authority. A printed copy of an e-document, including a printed e-PAN, is not valid: the Customer must show the PAN card itself or provide the e-PAN in electronic form (Master Direction, para 18). The Official matches the photograph and details in the Aadhaar or OVD record and the PAN with the person on camera.
 
 ### 6.6 Closing the session and concurrent audit
 
 1. The Official records audio, video and a photograph, and sets the decision: accept, reject or refer.
-2. The Concurrent Auditor reviews every accepted session on the same working day, within four working hours of the session's end. The auditor approves or returns it.
+2. The Concurrent Auditor reviews every accepted session on the same working day (working day as defined in CORP-GDL-006), within four working hours of the session's end. The auditor approves or returns it.
 3. The Account is not operational until the auditor approves. The Customer remains `prospect` in that interval (Master Direction, para 18).
 4. On approval the KYC type is set to `v_cip`, the Customer status moves to `active`, and the CKYC upload clock of ONB-SOP-005 §5.1 starts.
 
@@ -135,7 +135,7 @@ All data and recordings are stored in systems located in India, time-stamped and
 
 ### 8.1 Worked example: Aadhaar XML across a weekend
 
-A Customer generates an Aadhaar XML on Friday 1 March 2024 and joins the session on Monday 4 March. The record is 3 days old (Saturday, Sunday and Monday), so it is accepted. Had she joined on Tuesday 5 March, the record would be 4 days old and a fresh one would be needed. Weekends and bank holidays count: the limit is calendar days.
+A Customer generates an Aadhaar XML on Friday 10 March 2023 and joins the session on Monday 13 March. The record is 3 days old (Saturday, Sunday and Monday), so it is accepted. Had she joined on Tuesday 14 March, the record would be 4 days old and a fresh one would be needed. Weekends and bank holidays count: the limit is calendar days.
 
 ### 8.2 Worked example: NRI dialling in from abroad
 
@@ -143,7 +143,7 @@ A Customer who is an NRI opens the V-CIP link while in Dubai. The platform sees 
 
 ### 8.3 Worked example: dropped call
 
-A session has run for 11 minutes when the Customer's connection fails. The 11 minutes are not continued: the Customer rejoins, a new session starts, and the Official begins at step 1 with fresh questions. The first recording is kept as an incomplete session. The 3-day limit on the information obtained in section 6.3 continues to run from its original date.
+A session has run for 11 minutes when the Customer's connection fails. The 11 minutes are not continued: the Customer rejoins, a new session starts, and the Official begins at step 1 with fresh questions. The first recording is kept as an incomplete session. The 3-day limit on the XML or QR in section 6.3 continues to run from the date it was generated.
 
 ### 8.4 Worked example: printed e-PAN
 
@@ -153,7 +153,7 @@ A Customer holds an e-PAN as a PDF but offers a colour printout to the camera. T
 
 - Prompting heard at the Customer's end: reject (section 6.4).
 - Account approved by the Official but the audit is pending: no operation until approved (section 6.6).
-- A vendor asks to keep a copy of recordings for model training: refused; the vendor keeps no data (section 5.1).
+- A vendor asks to keep a copy of recordings for model training: refused; recordings are kept only in systems located in India under section 7 and are not shared for model training.
 - Customer who cannot complete the liveness prompt: refer to the Head of Onboarding Operations; do not accept on the Official's own judgement alone (section 5.3).
 
 ## 9 Related documents

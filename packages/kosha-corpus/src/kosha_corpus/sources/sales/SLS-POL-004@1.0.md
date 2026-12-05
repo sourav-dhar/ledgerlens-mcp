@@ -52,7 +52,7 @@ No insurance, credit card, loan or other product shall be made a condition of op
 
 1. Sales contacts, by telephone or visit, are made between **09:00 and 20:00 IST**. A contact outside those hours is made only at the Customer's own request, which the seller records.
 2. Nobody visits a home or workplace for a sale without the Customer's explicit consent.
-3. The seller identifies themselves and Kosha, discloses fees at the start of the conversation, makes no false commitment and respects a do-not-disturb request. A Customer who says they do not want sales calls is added to the suppression list within one business day.
+3. The seller identifies themselves and Kosha, discloses fees at the start of the conversation, makes no false commitment and respects a do-not-disturb request. A Customer who says they do not want sales calls is added to the suppression list within one working day.
 4. Calls for collection of dues follow the collections policy and different windows apply; they are not governed by this paragraph.
 
 ### 4.5 Distribution agents
@@ -72,12 +72,11 @@ Kosha's journeys follow the Guidelines on dark patterns of 2023. In particular t
 ## 5 Feedback and complaints
 
 1. Customer Experience, which is not part of Sales, phones a **10% sample** of Customers who bought a product, **within 60 days** of the sale, and reports half-yearly to the Customer Service Committee.
-2. A Customer who complains of mis-selling within 30 days of receiving the signed agreement and shows the facts is refunded the entire amount paid and compensated for the loss, as the Head of Customer Experience decides under the grievance process in LGL-POL-004.
-3. A complaint made later is still heard under LGL-POL-004.
+2. A complaint of mis-selling is handled under the grievance redressal process in LGL-POL-004, like any other complaint. This policy sets no special window and no special remedy for it.
 
 ## 6 Governance and breach
 
-The Head of Sales owns this policy. Compliance tests it each year under CMP-POL-009. A breach is reported to the Chief Compliance Officer within 2 business days and may lead to withdrawal of incentives, termination of an agent, and disciplinary action. The Board reviews the policy every two years and when the regulations change.
+The Head of Sales owns this policy. Compliance tests it each year under CMP-POL-009. A breach is reported to the Chief Compliance Officer within 2 working days and may lead to withdrawal of incentives, termination of an agent, and disciplinary action. The Board reviews the policy every two years and when the regulations change.
 
 ## 7 Worked examples and edge cases
 

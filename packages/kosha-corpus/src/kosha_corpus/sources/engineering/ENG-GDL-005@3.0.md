@@ -8,7 +8,7 @@ regulatory_refs:
   - "RFC 9110, HTTP Semantics, IETF, June 2022 (Retry-After)"
 tags: [rate-limit, ratelimit-policy, retry-after, backoff, error-codes, problem-details, "429", "503"]
 revision_history:
-  - { version: "3.0", date: 2026-06-15, summary: "RateLimit-Policy and RateLimit structured headers added; X-RateLimit-* deprecated; limit classes restated; error codes duplicate_payment_suspected, abnormal_usage_detected, version_retired and upstream_timeout added; authentication_required documented." }
+  - { version: "3.0", date: 2026-06-15, summary: "RateLimit-Policy and RateLimit structured headers added; X-RateLimit-* deprecated; limit classes restated; error codes abnormal_usage_detected, version_retired and upstream_timeout added; duplicate_payment_suspected and authentication_required documented." }
   - { version: "2.1", date: 2026-04-27, summary: "Payment creation limit restored to 100 per minute." }
   - { version: "2.0", date: 2025-04-14, summary: "Daily quotas introduced; error codes aligned with RFC 9457 problem details." }
   - { version: "1.0", date: 2024-03-18, summary: "First edition." }
@@ -56,19 +56,13 @@ Kosha sends two structured-field headers on successful responses and on `429`.
 RateLimit-Policy: "burst";q=100;w=60, "daily";q=20000;w=86400
 ```
 
-`q` is the quota and `w` the window in seconds. `RateLimit` reports the current state of the most constrained policy:
+`q` is the quota and `w` the window in seconds. `RateLimit` reports the current state of the most constrained policy: the quota still available and `w`, the effective window in seconds. A positive remaining quota is **not a guarantee** that the next request will be served: other calls from the same client, in parallel, draw on the same quota. Treat the header as a hint for pacing.
 
-```http
-RateLimit: "burst";a=37;w=22
-```
-
-`a` is the quota still available and `w` is the seconds until that window resets. A positive `a` is **not a guarantee** that the next request will be served: other calls from the same client, in parallel, draw on the same quota. Treat the header as a hint for pacing.
-
-Both headers follow an IETF Internet-Draft that is still being revised, so Kosha treats them as a *preview* behaviour under ENG-POL-007; the names and the `q`, `w` and `a` parameters are stable for the life of v1 unless Kosha gives notice.
+Both headers follow an IETF Internet-Draft that is still being revised, so Kosha treats them as a *preview* behaviour under ENG-POL-007; the names and parameters are stable for the life of v1 unless Kosha gives notice.
 
 ### 3.2 Retry-After
 
-A `429` and a `503` carry `Retry-After`, either as a number of seconds (`Retry-After: 23`) or as an HTTP-date (`Retry-After: Sat, 05 Dec 2026 04:31:45 GMT`). Clients must accept **both** forms. When Retry-After is present it overrides your own backoff if it is longer.
+A `429` and a `503` carry `Retry-After`, either as a number of seconds (`Retry-After: 23`) or as an HTTP-date (`Retry-After: Sat, 13 Jun 2026 04:31:45 GMT`). Clients must accept **both** forms. When Retry-After is present it overrides your own backoff if it is longer.
 
 ### 3.3 Legacy headers
 
@@ -141,7 +135,7 @@ At 21:10 UTC a client has used its 20,000th payment call of the day. The next `c
 
 ### 7.2 A 429 without Retry-After
 
-A gateway in front of your proxy strips `Retry-After`. Fall back to the backoff table: after the first `429` sleep a random time up to 1 second, after the second up to 2 seconds, and so on, and use the `w` value of the `RateLimit` header as a floor if it is present.
+A gateway in front of your proxy strips `Retry-After`. Fall back to the backoff table: after the first `429` sleep a random time up to 1 second, after the second up to 2 seconds, and so on, and use the window `w` of the `RateLimit` header as a guide to pacing if it is present.
 
 ### 7.3 A 503 during a deployment
 
@@ -149,7 +143,7 @@ A deployment makes `POST /v1/payments` return `503 service_unavailable` with `Re
 
 ### 7.4 One available call and five parallel requests
 
-`RateLimit: "burst";a=1;w=30` arrives, and the client sends five calls at once. One is served and four get `429`. A positive `a` is not a promise for a burst of calls; spread the load or limit concurrency.
+A `RateLimit` header on the `burst` policy reports one request of quota remaining, and the client sends five calls at once. One is served and four get `429`. A positive remaining quota is not a promise for a burst of calls; spread the load or limit concurrency.
 
 ### 7.5 Polling a payment too early
 

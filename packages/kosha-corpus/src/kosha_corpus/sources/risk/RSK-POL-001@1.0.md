@@ -69,7 +69,7 @@ A notice allowing fewer than 21 days, or an order that does not address the repl
 
 (Public-sector banks report to State Police below ₹6 crore and to CBI from ₹6 crore; the Partner Bank is a private-sector bank, so the CBI limb does not apply to Kosha.)
 
-1. Reports to LEA are made immediately on classification or earlier on suspicion of an offence. This version sets no separate amount below which a fraud is not reported to LEA; Fraud Operations decides case by case and records the reason.
+1. Reports to LEA are made immediately on classification or earlier on suspicion of an offence. This Policy sets no separate amount below which a fraud is not reported to LEA; Fraud Operations decides case by case and records the reason.
 2. The Customer's own report on NCRP or 1930 is separate and does not discharge the bank's duty.
 3. The FMR is due within **14 days** of classification, for any amount (cl. 6.3.1). Day 0 is the date of classification.
 4. Theft, burglary, dacoity or robbery is reported to RBI immediately and not later than 7 days; a quarterly return follows within 15 days of the quarter end (cl. 9.1).

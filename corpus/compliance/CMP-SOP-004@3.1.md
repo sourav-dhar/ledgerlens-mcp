@@ -54,6 +54,10 @@ Kosha relies on a third party only if the records are obtained immediately, the 
 
 CDD is also required for an occasional transaction of **₹50,000 or more** (single or apparently connected) and for any international money transfer. Deliberate structuring below ₹50,000 is itself a trigger (para 21(6)).
 
+### 3.5 Sole proprietors
+
+For a sole proprietor, CDD of the proprietor under §3.2 is combined with proof of the business activity: any two of the activity documents the Directions list (for example a Udyam registration, a Shops and Establishment certificate, a GST or VAT registration, an Import Export Code or an income-tax return). Where two cannot be obtained, one is enough if the Partner Bank verifies the business through a contact point (KYC Directions 2025 paras 30-32).
+
 ## 4 Due diligence by risk category
 
 ### 4.1 Standard due diligence and risk categorisation

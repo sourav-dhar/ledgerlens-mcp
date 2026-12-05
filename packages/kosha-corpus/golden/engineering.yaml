@@ -1,3 +1,6 @@
+# min_classification is the lowest caller ceiling that can read every expected section, that is the
+# highest classification among the expected documents (public < internal < confidential <
+# restricted). A question with no expected documents (out_of_scope) is `public`.
 - id: eng-01
   question: "How long does our webhook receiver need to remember webhook-id values so a late retry is never processed twice?"
   kind: version_trap
@@ -35,7 +38,7 @@
   kind: fact
   expected:
     - { doc_code: ENG-GDL-004, section: "2.1" }
-  answer: "No. The value must be a quoted string, such as \"8e03978e-40d5-43e8-bc93-6894a57f9324\". An unquoted value returns 400 invalid_request; Kosha enforced this from 2 March 2026."
+  answer: "No. The value must be a quoted string, such as \"00000000-0000-4000-8000-000000000417\". An unquoted value returns 400 invalid_request; Kosha enforced this from 2 March 2026."
   min_classification: public
 
 - id: eng-06
@@ -99,11 +102,11 @@
   min_classification: internal
 
 - id: eng-13
-  question: "A vendor phoned us on Friday at 18:40 IST to say it was breached; it says it detected the problem on Thursday at 21:00 IST. Are we still within the reporting window?"
+  question: "A vendor phoned us on Friday at 18:40 IST to say it was breached; it says it detected the problem on Thursday at 21:00 IST. Are we still within the RBI and CERT-In reporting windows?"
   kind: edge_case
   expected:
     - { doc_code: ENG-RBK-008, section: "10.3" }
-  answer: "No. Six hours from the vendor's detection ended at 03:00 IST on Friday, so Kosha is already late. The Regulatory Liaison files at once, states both timestamps and the reason, and does not wait for the investigation to finish."
+  answer: "Only for CERT-In. The RBI report runs six hours from the vendor's detection, so it was due at 03:00 IST on Friday and is already late. The CERT-In report runs six hours from the time Kosha was brought to notice (18:40 IST on Friday), so it is due at 00:40 IST on Saturday. The Regulatory Liaison files both at once, states both timestamps and the reason for the late RBI report, and does not wait for the investigation to finish."
   min_classification: internal
 
 - id: eng-14

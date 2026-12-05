@@ -26,7 +26,7 @@ This library holds the approved wording agents send to Customers of Kosha Financ
 1. Quote only the rule in force on the send date. A transaction dated on or after 1 January 2027 follows M11, not M09 or M10.
 2. Fill every `{{placeholder}}`. A message with an unfilled placeholder is never sent.
 3. Take numbers from the macro or from LedgerLens policy search, never from memory.
-4. A restriction on an Account is never explained beyond M19 and M20. No macro, and no reply written from a macro, may mention a suspicious transaction report, screening, a review or an investigation, or hint at one. See CS-GDL-007.
+4. A restriction on an Account is never explained beyond M17 to M19. No macro, and no reply written from a macro, may mention a suspicious transaction report, screening, a review or an investigation, or hint at one. See CS-GDL-007.
 5. Keep the "do not use when" line with the macro in the agent's view.
 
 ### 2.1 Placeholders
@@ -102,8 +102,8 @@ This library holds the approved wording agents send to Customers of Kosha Financ
 
 ### 5.4 M11 Fraudulent transaction on or after 1 January 2027
 
-**Use when:** the transaction date is on or after 1 January 2027. **Do not use when:** the transaction was before that date, and never promise "₹25,000" alone.
-> Dear {{customer_name}}, if you reported within 5 calendar days of the transaction, you have zero liability where the fault was not yours. Separately, a bona fide victim with a loss up to ₹50,000, who reported to us and to the cybercrime portal or 1930 within 5 calendar days, may apply once in a lifetime for compensation of 85% of the net loss or ₹25,000, whichever is less.
+**Use when:** the transaction date is on or after 1 January 2027; mention the compensation scheme only for a fraud occurring within one year from 1 January 2027. **Do not use when:** the transaction was before that date, and never promise "₹25,000" alone.
+> Dear {{customer_name}}, if you reported within 5 calendar days of the transaction, you have zero liability where the fault was not yours. Separately, for a fraud occurring within one year from 1 January 2027, a bona fide victim with a loss up to ₹50,000, who reported to us and to the cybercrime portal or 1930 within 5 calendar days, may apply once in a lifetime for compensation of 85% of the net loss or ₹25,000, whichever is less.
 
 ### 5.5 M12 Cyber fraud: report it
 
@@ -124,12 +124,12 @@ This library holds the approved wording agents send to Customers of Kosha Financ
 
 ### 6.3 M15 Re-KYC due
 
-**Use when:** the re-KYC date is within the notice period. **Do not use when:** the Account is already restricted (use M19).
+**Use when:** the re-KYC date is within the notice period. **Do not use when:** the Account is already restricted (use M17).
 > Dear {{customer_name}}, your KYC details are due for updation by {{due_date}}. You can do it in the app. If nothing has changed, a self-declaration is enough. If it is not done, we may restrict some services only after giving you notice.
 
 ### 6.4 M16 Inoperative Account reactivation
 
-**Use when:** the Account has had no Customer-initiated activity for 24 months. **Do not use when:** the Account is only dormant (12 months; no re-KYC needed).
+**Use when:** the Account has had no Customer-initiated activity for more than 24 months. **Do not use when:** the Account is only dormant (12 months; no re-KYC needed).
 > Dear {{customer_name}}, your Account is inoperative. Complete KYC updation, including by video, and we will reactivate it within 3 working days of a complete application. No minimum-balance penalty is charged on an inoperative Account.
 
 ## 7 Restriction macros

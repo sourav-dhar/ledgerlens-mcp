@@ -48,7 +48,7 @@ Controls, monitoring depth and due-diligence intensity follow the Customer's `ri
 
 ### 3.4 Reporting to FIU-IND
 
-Cash, suspicious, counterfeit-currency, non-profit-organisation and cross-border wire transfer reports are filed with the Financial Intelligence Unit – India ("FIU-IND") by the Principal Officer under CMP-SOP-003. Kosha's Financial Crime Operations prepares each report; it is filed through the Partner Bank's registration on the FIU-IND portal.
+Cash, suspicious, counterfeit-currency, non-profit-organisation and cross-border wire transfer reports are filed with the Financial Intelligence Unit – India ("FIU-IND") by the Principal Officer under CMP-SOP-003. The Principal Officer is the Partner Bank's officer on record with FIU-IND and files every report on the Partner Bank's registration. Kosha's Financial Crime Operations prepares each report and hands it to the Principal Officer; Kosha has no officer of its own who files.
 
 ### 3.5 Tipping-off and confidentiality
 
@@ -74,16 +74,16 @@ Decision-making on KYC compliance cannot be outsourced (para 13). A vendor's too
 |---|---|---|
 | Board of Directors | Approves this policy, the ML/TF risk assessment outcome and the correspondent-banking policy | KYC Directions 2025 paras 6, 10 |
 | Designated Director | Overall compliance with PMLA Chapter IV obligations; appointed by the Board; may not be the Principal Officer | paras 5(1)(vii), 14(3) |
-| Principal Officer | Monitoring and reporting to FIU-IND; copy of each report retained | para 15; PML Rules r.7 |
+| Principal Officer | The Partner Bank's officer on record with FIU-IND; files every report and retains a copy; owns this policy | para 15; PML Rules r.7 |
 | Audit Committee | Receives quarterly audit notes and KYC/AML compliance reports | para 12(5) |
-| Chief Compliance Officer | Owns this policy; independent testing under CMP-POL-009 | para 12 |
+| Chief Compliance Officer | Independent testing of compliance with this policy under CMP-POL-009 | para 12 |
 | Head of Financial Crime Operations | Runs monitoring, screening and report preparation | CMP-SOP-002, CMP-SOP-005 |
 
 The names, designations, addresses and contact details of the Designated Director and the Principal Officer are communicated to FIU-IND and to RBI, and every change is communicated again (paras 14(2), 15(2); PML Rules r.7(1)).
 
-### 4.1 Filings through the Partner Bank's Principal Officer
+### 4.1 Filings by the Partner Bank's Principal Officer
 
-The Partner Bank is the reporting entity, so its Principal Officer is the officer of record with FIU-IND. Kosha's Principal Officer prepares and files reports on the Partner Bank's registration under a written delegation. If Kosha's Principal Officer is unavailable and a statutory clock is running, the Partner Bank's Principal Officer files on the Kosha Principal Officer's preparation, and the delay is recorded as a control event.
+The Partner Bank is the reporting entity, so its Principal Officer is the officer of record with FIU-IND and files every report. Kosha's Financial Crime Operations prepares each report, with its maker and checker, and hands it to the Principal Officer in time for the statutory clock. If the Principal Officer is unavailable while a clock is running, Kosha asks the Partner Bank to have the report filed by the officer the Partner Bank has communicated to FIU-IND as acting in the role (PML Rules r.7(1)), and the delay is recorded as a control event.
 
 ## 5 Reference thresholds
 
@@ -117,7 +117,7 @@ RBI repealed the Master Direction – Know Your Customer (KYC) Direction, 2016 o
 3. **Tool auto-rejects an applicant.** An onboarding vendor's tool returns "fail" for an applicant with a name similar to a listed person. The result is a recommendation only. A named official must apply their mind and record the decision (para 13); a rejection that nobody reviewed is a policy breach.
 4. **Applicant abandons a ₹12,00,000 cash deposit when asked for PAN.** The deposit never happened, but the attempt is an attempted transaction. It goes to alert handling and an STR assessment under CMP-SOP-003 §5.
 5. **New product launched without assessment.** A launch before the para 72 assessment is a breach even if no suspicious activity follows. The launch is paused until Compliance signs off.
-6. **Principal Officer on leave.** The delegate named in the delegation letter files; if none can file, the Partner Bank's Principal Officer does (§4.1).
+6. **Principal Officer on leave.** The Principal Officer is on leave while an STR clock is running. The officer the Partner Bank has communicated to FIU-IND as acting in the role makes the decision and files; Kosha does not file on its own (§4.1), and any delay is recorded as a control event.
 
 ## 8 Breach and penalties
 

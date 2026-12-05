@@ -16,7 +16,7 @@ revision_history:
 
 ## 1 Purpose
 
-This SOP sets out how Kosha Financial Services Private Limited ("Kosha") reports a cyber incident to CERT-In and to the Reserve Bank of India ("RBI"), who does it, and by when. Both reports have a 6-hour clock. Missing either clock is a regulatory breach that the Chief Information Security Officer reports to the Chief Risk Officer.
+This SOP sets out how Kosha Financial Services Private Limited ("Kosha") reports a cyber incident to CERT-In and to the Reserve Bank of India ("RBI"), who does it, and by when. Both reports have a 6-hour clock. CERT-In's runs from the moment Kosha notices the incident or is brought to notice of it; the RBI's runs from detection (from the Directions of 31 July 2026), including a service provider's own detection. Missing either clock is a regulatory breach that the Chief Information Security Officer reports to the Chief Risk Officer.
 
 ## 2 Scope
 

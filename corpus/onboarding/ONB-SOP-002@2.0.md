@@ -19,16 +19,16 @@
 
 | Version | Date | Summary |
 |---|---|---|
-| 2.0 | 2025-12-20 | Re-cited to the Commercial Banks KYC Directions, 2025 (paras 26-27); Aadhaar XML or Secure QR age changed from 3 days to three working days; added the special-needs liveness rule. |
-| 1.2 | 2024-02-01 | Added assisted V-CIP through Business Correspondents and the concurrent-audit gate. |
-| 1.1 | 2023-05-15 | Added India-only IP address control and geo-tagging. |
+| 2.0 | 2025-12-20 | Re-cited to the Commercial Banks KYC Directions, 2025 (paras 26-27); Aadhaar XML or Secure QR age changed from 3 days to the three-working-day rule of the 2023 amendments; added the special-needs liveness rule. |
+| 1.2 | 2023-03-01 | Added assisted V-CIP through Business Correspondents and the concurrent-audit gate. |
+| 1.1 | 2022-11-14 | Added India-only IP address control and geo-tagging. |
 | 1.0 | 2022-06-01 | First issue. |
 
 > Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
 
 ## 1 Purpose
 
-This SOP governs the Video-based Customer Identification Process (V-CIP) at Kosha Financial Services Private Limited ("Kosha"): a live, recorded video session in which a trained Kosha official verifies a Customer's identity. A Customer verified this way is recorded as `v_cip` and is treated as verified face to face. The rules reflect paras 26 and 27 of the Reserve Bank of India (Commercial Banks – Know Your Customer) Directions, 2025, which bind Nilgiri Bank Limited ("the Partner Bank") and apply to Kosha under the outsourcing agreement.
+This SOP governs the Video-based Customer Identification Process (V-CIP) at Kosha Financial Services Private Limited ("Kosha"): a live, recorded video session in which a trained official verifies a Customer's identity. The official is a Kosha officer authorised by Nilgiri Bank Limited ("the Partner Bank") to act as its official for this purpose, so the decision stays with an official of the bank. A Customer verified this way is recorded as `v_cip` and is treated as verified face to face. The rules reflect paras 26 and 27 of the Reserve Bank of India (Commercial Banks – Know Your Customer) Directions, 2025, which bind the Partner Bank and apply to Kosha under the outsourcing agreement.
 
 ## 2 Scope
 
@@ -45,11 +45,11 @@ It is not used for applicants who are physically outside India (section 8.2), or
 
 | Term | Meaning |
 |---|---|
-| V-CIP Official | A Kosha KYC Operations officer who has completed V-CIP training and holds the authority to accept or reject. |
+| V-CIP Official | A Kosha KYC Operations officer, authorised by the Partner Bank to act as its official for V-CIP, who has completed V-CIP training and holds the authority to accept or reject. |
 | Concurrent Auditor | A KYC Operations reviewer who did not conduct the session and who audits it before the Account becomes operational. |
 | Offline Aadhaar XML / Secure QR | The Aadhaar record the Customer generates from UIDAI and shares with Kosha, with a digital signature. |
 | e-PAN | PAN issued in electronic form by the issuing authority, digitally signed. |
-| Working day | A day on which the Partner Bank's Bengaluru branches are open for business. Sundays, second and fourth Saturdays and notified bank holidays are not working days. |
+| Working day | Every day except Sundays, the second and fourth Saturdays, and public holidays on the Partner Bank's list (working day as defined in CORP-GDL-006). A first, third or fifth Saturday counts. |
 | Age of an XML or QR record | The number of working days from the day after it was generated or retrieved up to and including the day of the V-CIP session. |
 
 ## 4 Roles and responsibilities
@@ -66,7 +66,7 @@ It is not used for applicants who are physically outside India (section 8.2), or
 
 ### 5.1 Hosting, encryption and data ownership
 
-- The V-CIP application and its servers sit inside Kosha's own secured network domain. If a vendor's cloud is used, Kosha owns the data, and all data including the video is moved to Kosha-owned or Kosha-leased servers immediately after the session. The vendor keeps no copy.
+- The V-CIP application and its servers sit on infrastructure that the outsourcing agreement treats as the Partner Bank's own secured network domain, and every session originates from that domain. If a vendor's cloud is used, ownership of the data rests with the Partner Bank, and all data including the video is moved to servers exclusively owned or leased by the Partner Bank, operated by Kosha under the outsourcing agreement, immediately after the session. The vendor keeps no copy.
 - The session is end-to-end encrypted.
 - Consent is recorded in an auditable manner that cannot be altered afterwards.
 - The platform meets the baseline cyber-security framework that applies to Kosha through the Partner Bank (CORP-POL-003).
@@ -112,8 +112,8 @@ The Aadhaar XML or Secure QR code must be no older than three working days from 
 
 | Record generated | V-CIP on | Age in working days | Result |
 |---|---|---|---|
-| Fri 2 Jan 2026 | Wed 7 Jan 2026 | 3 (Mon, Tue, Wed) | Accepted |
-| Fri 2 Jan 2026 | Thu 8 Jan 2026 | 4 | Fresh record needed |
+| Fri 2 Jan 2026 | Tue 6 Jan 2026 | 3 (Sat 3, Mon 5, Tue 6) | Accepted |
+| Fri 2 Jan 2026 | Wed 7 Jan 2026 | 4 | Fresh record needed |
 | Mon 5 Jan 2026 | Thu 8 Jan 2026 | 3 | Accepted |
 | Mon 5 Jan 2026 | Fri 9 Jan 2026 | 4 | Fresh record needed |
 
@@ -149,7 +149,7 @@ All data and recordings are stored in systems located in India, time-stamped and
 
 ### 8.1 Worked example: Aadhaar XML across a weekend
 
-A Customer generates an Aadhaar XML on Friday 2 January 2026 and joins the session on Wednesday 7 January. Counted in working days the record is three days old (Monday, Tuesday and Wednesday), so it is accepted, even though five calendar days have passed. If she had joined on Thursday 8 January, the record would be four working days old and a fresh one would be needed.
+A Customer generates an Aadhaar XML on Friday 2 January 2026 and joins the session on Tuesday 6 January. Saturday 3 January 2026 is a first Saturday, so it is a working day; Sunday 4 January is not. Counted in working days the record is three days old (Saturday 3, Monday 5 and Tuesday 6 January), so it is accepted, even though four calendar days have passed. If she had joined on Wednesday 7 January, the record would be four working days old and a fresh one would be needed.
 
 ### 8.2 Worked example: NRI dialling in from abroad
 

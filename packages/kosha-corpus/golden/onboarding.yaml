@@ -1,13 +1,17 @@
+# `min_classification` is the lowest caller ceiling that can read EVERY expected section, that is, the highest
+# classification among the expected documents (public < internal < confidential < restricted). A question with
+# no expected section is `public`.
+#
 # Evaluation questions for the Onboarding department (ONB-*). Sections are those of the
 # EFFECTIVE version of each document. A version_trap question is one where the superseded
 # version would give a different, wrong answer; the old answer is stated in `answer`.
 
 - id: onb-01
-  question: "A customer generated their offline Aadhaar XML on Friday 2 January 2026 and has a video-KYC slot on Wednesday 7 January 2026. Can the XML still be used?"
+  question: "A customer generated their offline Aadhaar XML on Friday 2 January 2026 and has a video-KYC slot on Tuesday 6 January 2026. Can the XML still be used?"
   kind: version_trap
   expected:
     - { doc_code: ONB-SOP-002, section: "6.3" }
-  answer: "Yes. The current rule is that the XML or Secure QR must be no older than three working days from the V-CIP date; Monday, Tuesday and Wednesday make three working days, even though five calendar days have passed. Version 1.2 said 3 days (calendar), under which this record would have been refused."
+  answer: "Yes. The current rule is that the XML or Secure QR must be no older than three working days from the V-CIP date. Saturday 3 January 2026 is a first Saturday and counts, Sunday 4 January does not, so Saturday 3, Monday 5 and Tuesday 6 January make three working days, even though four calendar days have passed. Version 1.2 said 3 days (calendar), under which this record would have been refused."
   min_classification: internal
 
 - id: onb-02
@@ -15,6 +19,7 @@
   kind: fact
   expected:
     - { doc_code: ONB-SOP-005, section: "5.1" }
+    - { doc_code: ONB-SOP-005, section: "8.1" }
   answer: "Within 10 days of the start of the account relationship; for an account opened on 3 March 2026 the last day is 13 March 2026, and day 11 (14 March) is late."
   min_classification: internal
 
@@ -39,6 +44,7 @@
   kind: edge_case
   expected:
     - { doc_code: ONB-SOP-004, section: "8" }
+    - { doc_code: ONB-SOP-004, section: "9.2" }
   answer: "The deadline is 1 March 2027, because one year after the due date is later than 30 June 2026; restriction stages then count from 1 March 2027 (stage 1 on 30 May 2027, stage 2 on 29 July 2027)."
   min_classification: internal
 
@@ -80,6 +86,7 @@
   kind: edge_case
   expected:
     - { doc_code: ONB-SOP-001, section: "5.2" }
+    - { doc_code: ONB-SOP-001, section: "6.1" }
   answer: "No. The application is paused, not rejected: the applicant is told to link the PAN with Aadhaar and the draft is kept for 30 days from the pause (for a pause on 5 January 2026, until 4 February 2026), after which it closes as incomplete."
   min_classification: internal
 
@@ -89,6 +96,7 @@
   expected:
     - { doc_code: ONB-SOP-003, section: "7.1" }
     - { doc_code: ONB-SOP-003, section: "6" }
+    - { doc_code: ONB-SOP-003, section: "10.2" }
   answer: "Day 360 is 4 January 2027 and day 365, the last day, is 9 January 2027. An upgrade counts only if approved by 23:59 IST that day; on day 366 (10 January 2027) deposit accounts are closed immediately and the balance returned, and loan accounts take no further debits."
   min_classification: internal
 
@@ -114,6 +122,8 @@
   expected:
     - { doc_code: ONB-SOP-009, section: "5.2" }
     - { doc_code: ONB-SOP-009, section: "5.3" }
+    - { doc_code: ONB-SOP-009, section: "5.4" }
+    - { doc_code: ONB-SOP-009, section: "9.2" }
   answer: "Yes. Kosha allows independent operation from age 10; combined UPI, card and transfer debits are capped at ₹5,000 a day and ₹25,000 a month, ATM cash at ₹2,000 a day, new beneficiaries need the guardian's approval and the account may never be overdrawn."
   min_classification: internal
 
@@ -130,4 +140,4 @@
   kind: out_of_scope
   expected: []
   answer: "The onboarding documents do not name any vendor for the Aadhaar OTP service, so the knowledge base cannot answer this."
-  min_classification: internal
+  min_classification: public

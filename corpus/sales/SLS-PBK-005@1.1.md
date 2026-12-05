@@ -92,7 +92,7 @@ Segment is a commercial tier, not a persona. Use the lead's stated monthly incom
 
 ## 5 Hand-off to onboarding
 
-Send the lead to Onboarding Operations (ONB-SOP-001) within one business day of qualifying, with: name; mobile number; product of interest; persona; indicative segment; source; the consent artefact reference; and the date and time of the last contact. Onboarding Operations contacts the lead within one business day. A lead that does not respond for 30 days is closed; reopening it needs a fresh consent check.
+Send the lead to Onboarding Operations (ONB-SOP-001) within one working day of qualifying, with: name; mobile number; product of interest; persona; indicative segment; source; the consent artefact reference; and the date and time of the last contact. Onboarding Operations contacts the lead within one working day. A lead that does not respond for 30 days is closed; reopening it needs a fresh consent check.
 
 ## 6 Worked examples and edge cases
 

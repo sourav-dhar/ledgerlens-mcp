@@ -58,7 +58,7 @@ Obtain a bearer token with `POST /oauth/token` using the client-credentials gran
 | `screening_id` | string | Stable identifier of the stored result |
 | `request_id` | string | Echoes the request |
 | `status` | string | `completed` or `partial` (one or more lists could not be read; see `errors`) |
-| `list_versions` | object | `list_code` to `list_version` used, for example `un_sc: 2026-11-02T08:00Z` |
+| `list_versions` | object | `list_code` to `list_version` used, for example `un_sc: 2026-05-11T08:00Z` |
 | `hits[]` | array | Zero or more hits, highest score first |
 | `hits[].hit_id`, `hits[].list_code`, `hits[].entry_id` | string | Identify the list entry |
 | `hits[].matched_name`, `hits[].score`, `hits[].band` | string, integer, string | The matched name variant, a 0 to 100 score and the band in §5 |
@@ -125,7 +125,7 @@ Open a case in the support portal named in your order form. We do not take suppo
 
 ## 7 Worked examples
 
-1. **A score and a band.** You screen "Mohd. Imran Sheikh", year of birth 1994, nationality `IN`. The service returns a hit on `un_sc` with `matched_name` "Mohammed Imran Shaikh", score 88, band `STRONG`, `matched_fields` `["name"]`, and `entry_dob` 1961. Only the name matched, the year differs, and the nationality is not on the entry.
+1. **A score and a band.** You screen "Applicant A", year of birth 1994, nationality `IN`. The service returns a hit on `un_sc` with `matched_name` "Applicant A (variant spelling)", score 88, band `STRONG`, `matched_fields` `["name"]`, and `entry_dob` 1961. Only the name matched, the year differs, and the nationality is not on the entry.
 2. **Rate limit arithmetic.** Rescreening 5,000 names at 5 screenings per second takes at least 1,000 seconds, about 16 minutes 40 seconds. A client that starts a full rescreen at 02:00 IST finishes at about 02:17 IST if it does nothing else with the same API key.
 3. **A retry after `429`.** You send 8 requests in one second. The first 5 are served; the other 3 receive `429` with `Retry-After: 1`. After 1 second they are retried with the same `request_id`s and are served without being counted twice.
 4. **List timing.** The Ministry posts a new `mha_uapa` notice at 14:10 IST. The entry is live in the service by 18:10 IST at the latest, and a `list.updated` webhook announces the new `list_version`. A screening sent at 15:00 IST may not yet see it.

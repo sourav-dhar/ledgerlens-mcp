@@ -8,7 +8,7 @@ regulatory_refs:
   - "Reserve Bank – Integrated Ombudsman Scheme, 2021 (as amended), as referred to in para 6 of the 2019 circular"
 tags: [failed-transaction, tat, compensation, auto-reversal, upi, imps, atm, nach, credit-delayed]
 revision_history:
-  - { version: "2.0", date: 2025-12-20, summary: "Placed the TAT table in the post-consolidation rulebook of 28 November 2025 (status of the 2019 circular stated); made T+n calendar-day counting explicit; added credit_delayed, deemed_success and penalty-direction rules." }
+  - { version: "2.0", date: 2025-12-20, summary: "Placed the TAT table in the post-consolidation rulebook of 28 November 2025 (status of the 2019 circular stated); made T+n calendar-day counting explicit." }
   - { version: "1.4", date: 2023-01-02, summary: "Annual review; T+n counted in working days; compensation per working day of delay." }
 ---
 

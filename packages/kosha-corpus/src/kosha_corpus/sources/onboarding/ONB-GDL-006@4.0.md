@@ -21,7 +21,7 @@ This checklist tells a Kosha onboarding reviewer, V-CIP Official or authorised o
 
 ## 2 Scope
 
-It covers individuals and sole proprietors on every path in ONB-SOP-001 §5.3 and refreshes under ONB-SOP-004. It does not cover documents for the business-activity proofs of a sole proprietor, which are listed in CMP-SOP-004.
+It covers individuals and sole proprietors on every path in ONB-SOP-001 §5.3 and refreshes under ONB-SOP-004. It does not cover the business-activity proofs of a sole proprietor, which are in CMP-SOP-004 §3.5.
 
 ## 3 Officially valid documents
 

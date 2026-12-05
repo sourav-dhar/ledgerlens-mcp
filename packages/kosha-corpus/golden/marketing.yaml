@@ -1,5 +1,8 @@
 # Evaluation questions over the marketing documents (MKT-GDL-001, MKT-POL-002, MKT-SOP-003,
 # MKT-PBK-004, MKT-SOP-005, MKT-POL-006). Sections are from the effective versions.
+# min_classification is the lowest caller ceiling that can read every expected section, that is the
+# highest classification among the expected documents (public < internal < confidential <
+# restricted). A question with no expected documents (out_of_scope) is `public`.
 - id: mkt-01
   question: "What line do we have to put on every account or card promotion about who provides the banking, and what do we use when there is no room, say in an SMS?"
   kind: fact
@@ -46,13 +49,14 @@
   expected:
     - { doc_code: MKT-PBK-004, section: "5" }
     - { doc_code: MKT-SOP-005, section: "9.3" }
-  answer: "No. A message that misses the window is held and never re-sent under a different category, on a -T or -S header or on another sender's header. An 'ends today' message is dropped rather than carried to the next day. The last batch should start at least 60 minutes before the window closes. The documents do not state the window's hours."
+  answer: "No. A message that misses the window is held and never re-sent under a different category, on a transactional or service header or on another sender's header. An 'ends today' message is dropped rather than carried to the next day. The last batch should start at least 60 minutes before the window closes. The documents do not state the window's hours."
   min_classification: internal
 
 - id: mkt-07
   question: "A Customer paid 3,000 rupees in our Diwali cashback offer, got the capped cashback, and then 1,500 was refunded. How much cashback do we take back?"
   kind: edge_case
   expected:
+    - { doc_code: MKT-PBK-004, section: "4.1" }
     - { doc_code: MKT-PBK-004, section: "4.2" }
   answer: "Rs 50. Cashback was 5% = Rs 150 capped at Rs 100; the reversal is proportional to the refund: 100 x 1,500 / 3,000 = Rs 50. If net spend after a refund falls below Rs 500 the whole cashback is reversed."
   min_classification: internal
@@ -70,6 +74,7 @@
   question: "We sent the fee-increase notice on 10 March and the creative says the new charges apply from 5 April. Is that allowed and where is it checked?"
   kind: cross_reference
   expected:
+    - { doc_code: MKT-SOP-003, section: "5.2" }
     - { doc_code: MKT-SOP-003, section: "5.7" }
     - { doc_code: MKT-POL-002, section: "4.7" }
   answer: "No. A charge change needs at least 30 days' notice, so the earliest date the creative may state is 9 April; 5 April is only 26 days after the notice. Legal and Compliance checks the fee-notice clock at stage 2 of the campaign approval workflow before launch."
@@ -96,8 +101,8 @@
   question: "Between which hours can we send promotional SMS?"
   kind: out_of_scope
   expected: []
-  answer: "The marketing documents do not state the promotional hours; they say CRM reads the window configured on the DLT platform and TRAI's notified rules, and that the last batch starts at least 60 minutes before it closes. No figure should be given."
-  min_classification: internal
+  answer: "The marketing documents do not state the promotional hours; they say CRM reads the window configured on the DLT platform and TRAI's notified rules, and that the last batch starts at least 60 minutes before it closes. The contact hours in the sales and company documents cover sales calls and visits, not SMS. No figure should be given."
+  min_classification: public
 
 - id: mkt-13
   question: "Our Pongal header hasn't been used for 100 days. Is it still live?"
