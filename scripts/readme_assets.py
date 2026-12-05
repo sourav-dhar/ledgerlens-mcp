@@ -24,15 +24,15 @@ OUT = ROOT / "docs" / "assets"
 
 # --- Measured by hand when a phase closes (see HANDOFF.md, "Verification status").
 FACTS = {
-    "tests": "1,325",
-    "e2e_tests": "91",
+    "tests": "1,706",
+    "e2e_tests": "99",
     "coverage": "99%",
     "rows": "10.7M",
     "customers": "5,000",
-    "live_tools": 16,
+    "live_tools": 17,
     "resources": 2,
     "prompts": 3,
-    "phases_done": 4,  # P0..P3
+    "phases_done": 5,  # P0..P4
 }
 
 PHASES = [
@@ -326,9 +326,7 @@ def architecture(th: Theme) -> str:
         + arrow(1010, 1090, mid, "SQL", th)
         + vline(510, 412, 452, th)
         + panel(340, 452, 340, 86, "DynamoDB", ["Rate-limit buckets"], th)
-        + panel(
-            780, 420, 230, 96, "screening-sim", ["Vendor simulator"], th, planned=True, note="P4"
-        )
+        + panel(780, 420, 230, 96, "screening-sim", ["Vendor simulator"], th)
         + panel(
             1020, 420, 200, 96, "SQS + ingest", ["Hybrid retrieval"], th, planned=True, note="P5"
         )
@@ -353,8 +351,8 @@ STAGES = [
     ("2", "Authenticate", ["JWT, JWKS", "RS256"], "401", 0),
     ("3", "Rate limit", ["two buckets", "weighted"], "429", 0),
     ("4", "Authorize", ["Role and scope", "per tool"], "forbidden", 0),
-    ("5", "Chaos", ["fault injection"], "P4", 5),
-    ("6", "Deadline", ["request budget"], "P4", 5),
+    ("5", "Chaos", ["fault injection"], "—", 5),
+    ("6", "Deadline", ["request budget"], "timeout", 5),
     ("7", "Tool", ["validate input", "call core-api"], "bad input", 0),
     ("8", "Mask", ["per Role", "PII rules"], "—", 0),
     ("9", "Audit", ["every call", "hash, not args"], "—", 0),

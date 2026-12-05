@@ -22,3 +22,5 @@ Each record captures a decision that is hard to reverse, would surprise a newcom
 | [0016](0016-one-role-per-principal-scopes-capped-by-role.md) | Every principal acts in exactly one Role, and its token's scopes are capped by that Role |
 | [0017](0017-writes-confirmed-by-elicitation-in-either-protocol-era.md) | Writes are confirmed by elicitation in either protocol era; `confirm: true` only where the client cannot ask |
 | [0018](0018-access-tokens-verified-by-fastmcp-jwt-with-a-token-use-check.md) | Access tokens are verified with FastMCP's JWT verifier plus a `token_use` check; the audience is enforced when the issuer provides one |
+| [0019](0019-chaos-operators-are-allow-listed-machine-clients-not-a-role.md) | Chaos operators are allow-listed machine clients acting as themselves, not a Role |
+| [0020](0020-a-failure-the-callers-budget-caused-is-no-outcome-of-the-dependency.md) | A timeout or refusal the caller's budget caused is no outcome of the dependency |

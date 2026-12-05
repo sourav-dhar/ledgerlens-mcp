@@ -44,7 +44,8 @@ AI agents connect to LedgerLens to investigate **customers, payments, KYC and AM
 | `core-api` | All domain logic and persistence: customers, accounts, ledger, KYC, AML, disputes, knowledge search | FastAPI, psycopg 3, Alembic |
 | PostgreSQL 16 + pgvector | The single system of record: a double-entry ledger, row-level security on document classification, an append-only audit log | [ADR 0003](docs/adr/0003-postgres-pgvector-as-single-system-of-record.md) |
 | DynamoDB | Rate-limit buckets shared by every gateway instance (LocalStack locally) | [ADR 0015](docs/adr/0015-layered-rate-limits-weighted-and-fail-soft.md) |
-| *Identity provider, `screening-sim`, ingest pipeline* | Cognito in P6, a vendor simulator with chaos knobs in P4, SQS ingestion in P5 | planned |
+| `screening-sim` | A simulated sanctions and PEP vendor with failure knobs of its own (off by default, never mounted on Lambda), which `screen_entity` calls | FastAPI, [LLD](docs/architecture/lld/screening-sim.md) |
+| *Identity provider, ingest pipeline* | Cognito in P6, SQS ingestion in P5 | planned |
 
 ---
 
@@ -55,13 +56,13 @@ AI agents connect to LedgerLens to investigate **customers, payments, KYC and AM
   <img src="docs/assets/pipeline.svg" alt="One tool call passes nine gates: load shed, authenticate, rate limit, authorize, chaos, deadline, tool, mask and audit. Each gate refuses with its own status, and a refused request never reaches the next gate" width="100%">
 </picture>
 
-Each gate has a test over the real HTTP transport, and the first four are also exercised against the real containers by the [end-to-end suite](tests/e2e/). The design is in [`docs/architecture/lld/mcp-gateway.md`](docs/architecture/lld/mcp-gateway.md).
+Each gate has a test over the real HTTP transport, and the [end-to-end suite](tests/e2e/) exercises them against the real containers, chaos and the deadline included. The design is in [`docs/architecture/lld/mcp-gateway.md`](docs/architecture/lld/mcp-gateway.md).
 
 ---
 
 ## What is built
 
-Phases 0 to 3 are complete and released as [`v0.4.0`](https://github.com/sourav-dhar/ledgerlens-mcp/releases/tag/v0.4.0). The gateway serves 16 live tools, 2 resources and 3 prompts, and a full tool matrix runs against the real containers on every pull request.
+Phases 0 to 4 are complete. P0 to P3 are released as [`v0.4.0`](https://github.com/sourav-dhar/ledgerlens-mcp/releases/tag/v0.4.0); P4 is on `main` and goes out with the next release. The gateway serves 17 live tools, 2 resources and 3 prompts, and a full tool matrix, with the resilience behaviours below, runs against the real containers on every pull request.
 
 ### The MCP surface
 
@@ -77,7 +78,7 @@ Phases 0 to 3 are complete and released as [`v0.4.0`](https://github.com/sourav-
 | | `get_transaction` | `transactions:read` | 1 | Status history; device and location need `aml:read` |
 | | `get_spending_insights` | `transactions:read` | 2 | Monthly aggregates by category |
 | Risk | `list_aml_alerts`, `get_aml_alert` | `aml:read` | 2, 1 | Soonest SLA first; rule thresholds and triggering Transactions |
-| | `screen_entity` | `screening:run` | 3 | *Planned in P4, behind its own circuit breaker* |
+| | `screen_entity` | `screening:run` | 3 | Screens a name against the vendor. When the vendor cannot be asked it answers `deferred` with a reason and when to retry, never an error: its own breaker, bulkhead and a quota of 5 screenings a second |
 | Writes | `raise_dispute`, `flag_transaction_for_review` | `disputes:write`, `reviews:write` | 5 | An idempotency key is required, and the user must agree (elicitation, or `confirm` where a client cannot ask) |
 | Knowledge | `search_knowledge_base`, `get_document` | `kb:read` | 3, 1 | The Role's classification ceiling is enforced by row-level security; results are capped at 12 KB |
 | Operations | `get_service_health` | `customers:read` | 1 | |
@@ -132,13 +133,24 @@ Every call that shows personal data a masked view would hide is flagged `pii_unm
 
 </details>
 
+<details>
+<summary><strong>Resilience</strong> (what happens when a dependency is slow, down, or lied to)</summary>
+
+- **One budget per call.** The tool's budget, shortened by the client's `X-Client-Timeout-Ms` and never lengthened, becomes an absolute deadline. core-api is sent it less a hop margin, keeps a margin of its own, and sets its database statement timeout from what is left. A call with too little left is refused before anyone is asked.
+- **Retries that cannot pile up.** Full jitter, a `Retry-After` as a floor, and a budget of one retry per ten successes, so retries add at most a tenth of the load. A write is retried only with its original idempotency key.
+- **Breakers per dependency**, with a window, three half-open probes and an operator flag in DynamoDB that forces one open across every instance. A timeout the caller's short budget caused says nothing about the dependency, so it never opens one ([ADR 0020](docs/adr/0020-a-failure-the-callers-budget-caused-is-no-outcome-of-the-dependency.md)).
+- **Degrade, don't fail.** `screen_entity` answers `deferred`, not an error, when the vendor cannot be asked; `get_service_health` reports each breaker, its latency, and whether rate limiting is shared or has silently fallen back to per-instance.
+- **Proved by breaking things.** A signed chaos header ([ADR 0019](docs/adr/0019-chaos-operators-are-allow-listed-machine-clients-not-a-role.md)) injects latency, errors, timeouts, resets and a response lost after the commit. The end-to-end suite shows that write committed once and replayed on retry, a vendor failing until its breaker opened and healing until it closed, and an operator forcing one open.
+
+</details>
+
 ---
 
 ## Stack
 
 | | |
 |---|---|
-| **Built** | Python 3.13 · FastMCP · FastAPI · Pydantic v2 · PostgreSQL 16 with pgvector · DynamoDB (LocalStack 4.14 locally) · Docker Compose · GitHub Actions |
+| **Built** | Python 3.13 · FastMCP · FastAPI · Pydantic v2 · PostgreSQL 16 with pgvector · DynamoDB (LocalStack 4.14 locally) · Docker Compose · GitHub Actions · a `kosha-resilience` package (no framework imports) |
 | **Tooling** | uv workspace · Ruff · `pyright --strict` · pytest with Hypothesis and syrupy · Testcontainers · Material for MkDocs |
 | **Planned** | AWS Lambda, CDK and Cognito (P6) · OpenAI embeddings (P5) · LangGraph and Google ADK (P7) · Streamlit (P7) · Locust (P6) |
 
@@ -163,14 +175,14 @@ uv run poe up-e2e                           # gateway :8700 · core API :8701 ·
 uv run poe seed                             # migrate, load 5,000 Customers (~3 min), reconcile the ledger
 
 # 4. Exercise it end to end, against the real containers
-uv run poe test-e2e                         # every tool and Role, limits, shedding, fail-soft
+uv run poe test-e2e                         # every tool and Role, limits, shedding, fail-soft, resilience
 
 # 5. Read the docs site locally, and stop the stack
 uv run poe docs                             # http://127.0.0.1:8000
 uv run poe down
 ```
 
-The end-to-end tests write a few rows (a review, a dispute, audit records) to the local database. To reset it: `docker compose down -v && uv run poe up-e2e && uv run poe seed`.
+The end-to-end tests write a few rows (reviews, a dispute, audit records) to the local database. To reset it: `docker compose down -v && uv run poe up-e2e && uv run poe seed`.
 
 **A first call.** The gateway refuses every call without a verified token, so a bare `curl` is answered `401` with a `WWW-Authenticate` challenge that points at the discovery metadata:
 
@@ -245,8 +257,8 @@ async with Client(
 | P0 | Repository, uv workspace, CI/CD, hardened Docker image, design docs, ADRs | Shipped |
 | P1 | Deterministic synthetic data generator, schema and migrations, `poe seed` | Shipped: 5,000 Customers, 10.7 million rows, the ledger reconciles |
 | P2 | Core Banking API: customers, accounts, ledger, KYC, AML, disputes | Shipped: 17 routes behind signed requests, idempotent writes, PAN envelope encryption |
-| P3 | MCP gateway: tools, resources, prompts, OAuth, masking, limits, audit | Shipped: 16 of 17 tools live, JWT discovery, DynamoDB rate limits, load shedding, audit, an end-to-end suite in CI |
-| **P4** | Resilience toolkit (deadlines, retries with a budget, circuit breakers, bulkheads), chaos mode, the screening vendor simulator, `screen_entity` | **Next** |
+| P3 | MCP gateway: tools, resources, prompts, OAuth, masking, limits, audit | Shipped: 16 tools live, JWT discovery, DynamoDB rate limits, load shedding, audit, an end-to-end suite in CI |
+| P4 | Resilience toolkit (deadlines, retries with a budget, circuit breakers, bulkheads), signed chaos injection, the screening vendor simulator, `screen_entity` | Shipped: all 17 tools live, the breaker lifecycle, a lost response after a commit, an operator force-open and a healing vendor demonstrated on the running stack |
 | P5 | An 85-document SOP corpus, SQS ingestion, hybrid retrieval, RAG evaluations | Planned |
 | P6 | AWS CDK, OIDC deploys, CodeDeploy canaries, Cognito, load and SLO tests | Planned |
 | P7 | LangGraph and Google ADK agents, a Streamlit console, a demo | Planned |
