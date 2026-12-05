@@ -42,6 +42,7 @@ class ChaosStage(Middleware):
         who = principal if isinstance(principal, Principal) else None
         tool = context.message.name
         outcome: chaos.ArmedFault | chaos.Refusal
+        failure = ""
         if self._key is None:
             outcome = chaos.Refusal.NO_KEY
         elif who is None or who.client_id not in self._operators:
@@ -51,16 +52,18 @@ class ChaosStage(Middleware):
         else:
             try:
                 outcome = chaos.parse(value, self._key, now=self._clock(), client_id=who.client_id)
-            except Exception:  # a chaos header must never be able to fail a call
+            except Exception as exc:  # a chaos header must never be able to fail a call
                 outcome = chaos.Refusal.MALFORMED
+                failure = f" error={type(exc).__name__}"  # never the message: it may echo fields
         client_id, sub = (None, None) if who is None else (who.client_id, who.sub)
         if isinstance(outcome, chaos.Refusal):
             logger.warning(
-                "chaos header ignored: reason=%s client_id=%s sub=%s tool=%s",
+                "chaos header ignored: reason=%s client_id=%s sub=%s tool=%s%s",
                 outcome.value,
                 client_id,
                 sub,
                 tool,
+                failure,
             )
             return None
         logger.warning(

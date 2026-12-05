@@ -19,9 +19,11 @@ from gateway_harness import FakeCoreApi
 from gateway_http import call, serve
 from httpx import AsyncClient
 from identity_provider import FakeIdentityProvider
+from pydantic import ValidationError
 
 from core_api.schemas.customers import CustomerSearchResult
 from mcp_gateway import chaos
+from mcp_gateway.auth.scopes import ROLE_SCOPES, Role
 from mcp_gateway.middleware.chaos import ChaosStage
 from mcp_gateway.settings import Settings
 
@@ -128,7 +130,7 @@ NOT_HONOURED = [
     _case(chaos_header, "no_key", "no-key", settings={"chaos_key": None}),
     _case(chaos_header, "not_operator", "client-not-listed", client_id="console"),
     _case(
-        partial(chaos_header, client="console"),
+        chaos_header,  # minted for the operator client itself: only the machine check stops it
         "not_machine_client",
         "operator-client-with-a-person-behind-it",
         sub="staff-0042",
@@ -200,6 +202,26 @@ async def test_an_operator_may_use_a_header_minted_for_it_among_several_listed(
     assert result["isError"]
 
 
+async def test_a_real_client_credentials_token_arms_the_fault(
+    idp: FakeIdentityProvider, core: FakeCoreApi
+) -> None:
+    """Cognito's shape: no group, the client is its own subject, its Role is configured."""
+    token = idp.token(None, scopes=ROLE_SCOPES[Role.ANALYST], sub=OPERATOR, client_id=OPERATOR)
+    configured: dict[str, Any] = {**ENABLED, "machine_client_roles": {OPERATOR: Role.ANALYST}}
+
+    async with serve(idp, core_api=core, **configured) as http:
+        response = await call(
+            http,
+            "search_customers",
+            {"name": "Ravi"},
+            token,
+            headers={HEADER: chaos_header("error")},
+        )
+
+    assert response.json()["result"]["isError"]
+    assert core.requests == []
+
+
 async def test_an_honoured_fault_is_traced_with_who_armed_what(
     idp: FakeIdentityProvider, core: FakeCoreApi, caplog: pytest.LogCaptureFixture
 ) -> None:
@@ -226,7 +248,8 @@ async def test_a_chaos_header_can_never_fail_the_call_whatever_goes_wrong_with_i
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     def broken(*_: object, **__: object) -> chaos.ArmedFault:
-        raise RuntimeError
+        msg = "echoes a field value"
+        raise RuntimeError(msg)
 
     monkeypatch.setattr(chaos, "parse", broken)
     caplog.set_level(logging.WARNING)
@@ -236,6 +259,8 @@ async def test_a_chaos_header_can_never_fail_the_call_whatever_goes_wrong_with_i
 
     assert not result["isError"]
     assert "reason=malformed" in caplog.text
+    assert "error=RuntimeError" in caplog.text  # a bug in the parser is told from a bad header
+    assert "echoes a field value" not in caplog.text  # but its message may echo the header
 
 
 async def test_the_signature_is_compared_with_compare_digest(
@@ -277,3 +302,21 @@ def test_a_header_signed_with_no_key_is_not_honoured_by_a_verifier_given_no_key(
 
     with pytest.raises(ValueError, match="at least 32 bytes"):
         chaos.parse(header, b"", now=time.time(), client_id=OPERATOR)
+
+
+@pytest.mark.parametrize(
+    ("setting", "value"),
+    [
+        ("chaos_key", "SECRETSECRETSECRETSECRET"),
+        ("internal_signing_key", "SECRETSECRETSECRETSECRET"),
+        ("cursor_keys", "SECRETSECRETSECRETSECRET"),
+    ],
+)
+def test_a_rejected_secret_is_not_printed_in_the_startup_error(setting: str, value: str) -> None:
+    with pytest.raises(ValidationError) as failed:
+        Settings.model_validate({setting: value})
+
+    text = str(failed.value)
+    assert value not in text
+    assert setting in text
+    assert "at least 32 bytes" in text
