@@ -22,6 +22,7 @@ from pydantic import BaseModel, ValidationError
 
 from kosha_domain.signing import Principal, SignedRequest, sign
 from kosha_resilience import AttemptTimeout, BulkheadFull, CircuitOpen, Policy, Retry
+from mcp_gateway.deadline import CURRENT, DEADLINE_HEADER, HOP_MARGIN_S
 from mcp_gateway.errors import (
     ConflictError,
     DeadlineExceededError,
@@ -266,6 +267,12 @@ class CoreApi:
     ) -> httpx.Response:
         auth = _SignedFor(self._key, principal, self._clock)
         policy = self._reads if method == "GET" else self._writes
+        deadline = CURRENT.get()
+        if deadline is not None:
+            headers = {
+                **(headers or {}),
+                DEADLINE_HEADER: deadline.header_value(margin_s=HOP_MARGIN_S),
+            }
 
         async def attempt() -> httpx.Response:
             try:
@@ -286,7 +293,7 @@ class CoreApi:
             raise error  # the caller's mistake, or a key mismatch: not core-api's failure
 
         try:
-            return await policy.execute(attempt, classify=_classify)
+            return await policy.execute(attempt, classify=_classify, deadline=deadline)
         except _Failure as failure:
             raise failure.error from failure
         except AttemptTimeout as exc:

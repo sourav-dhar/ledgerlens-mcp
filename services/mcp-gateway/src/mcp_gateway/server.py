@@ -12,6 +12,7 @@ from mcp_gateway.auth.provider import build_auth
 from mcp_gateway.errors import ErrorResults
 from mcp_gateway.middleware.audit import Audit
 from mcp_gateway.middleware.authorize import Authorize, TokenSource
+from mcp_gateway.middleware.deadline import DeadlineStage
 from mcp_gateway.runtime import lifespan
 from mcp_gateway.settings import Settings
 from mcp_gateway.tools import customers, knowledge, kyc, ops, payments, risk, writes
@@ -74,6 +75,7 @@ def create_server(
     mcp.add_middleware(
         Authorize(machine_roles=settings.machine_client_roles, token_source=token_source)
     )
+    mcp.add_middleware(DeadlineStage())
     ops.register(mcp)
     customers.register(mcp)
     resources.register(mcp)

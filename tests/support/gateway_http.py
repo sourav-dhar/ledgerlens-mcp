@@ -55,15 +55,24 @@ async def serve(
         yield http
 
 
-async def rpc(http: AsyncClient, body: dict[str, Any], token: str | None) -> Response:
-    headers = dict(ACCEPT_BOTH)
+async def rpc(
+    http: AsyncClient,
+    body: dict[str, Any],
+    token: str | None,
+    headers: dict[str, str] | None = None,
+) -> Response:
+    headers = {**ACCEPT_BOTH, **(headers or {})}
     if token is not None:
         headers["Authorization"] = f"Bearer {token}"
     return await http.post("/mcp", headers=headers, json=body)
 
 
 async def call(
-    http: AsyncClient, tool: str, arguments: dict[str, Any], token: str | None
+    http: AsyncClient,
+    tool: str,
+    arguments: dict[str, Any],
+    token: str | None,
+    headers: dict[str, str] | None = None,
 ) -> Response:
     body = {
         "jsonrpc": "2.0",
@@ -71,7 +80,7 @@ async def call(
         "method": "tools/call",
         "params": {"name": tool, "arguments": arguments},
     }
-    return await rpc(http, body, token)
+    return await rpc(http, body, token, headers)
 
 
 async def health(http: AsyncClient, token: str | None) -> Response:
