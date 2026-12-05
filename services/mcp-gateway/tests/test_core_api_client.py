@@ -12,6 +12,7 @@ from uuid import uuid4
 
 import httpx
 import pytest
+from fake_time import FakeClock
 from fastapi import FastAPI
 from pydantic import BaseModel, SecretStr, ValidationError
 from signed import TEST_KEY
@@ -21,7 +22,9 @@ from core_api.settings import Settings as CoreApiSettings
 from kosha_domain.ids import IdPrefix, new_id
 from kosha_domain.signing import ACTOR, KB_CEILING, SIGNATURE, Principal
 from kosha_domain.vocabulary import Classification
+from kosha_resilience import Deadline
 from mcp_gateway.clients.core_api import CORE_API, CoreApi
+from mcp_gateway.deadline import CURRENT
 from mcp_gateway.errors import (
     ConflictError,
     DeadlineExceededError,
@@ -518,3 +521,64 @@ async def test_an_attempt_that_failed_says_nothing_about_how_fast_core_api_is() 
         await api.get(STAFF, "/v1/things/t1", Thing)
 
     assert api.latency_ms() is None
+
+
+# --------------------------------------------------------------- the budget left for the next hop
+
+
+async def _get_with(api: CoreApi, deadline: Deadline) -> Thing:
+    token = CURRENT.set(deadline)
+    try:
+        return await api.get(STAFF, "/v1/things/t1", Thing)
+    finally:
+        CURRENT.reset(token)
+
+
+@pytest.mark.parametrize("remaining_s", [0.0, 0.1, 0.2, 0.249])
+async def test_no_request_is_sent_without_room_for_both_hops_margins(remaining_s: float) -> None:
+    # The gateway takes 150 ms off what it tells core-api and core-api keeps 100 ms more, so a
+    # request sent with under 250 ms left is one core-api is bound to refuse.
+    script = Script(httpx.Response(200, json={"thing_id": "t1"}))
+    api = _api(script, core_api_breaker_window=1, core_api_breaker_failure_threshold=0.5)
+
+    with pytest.raises(DeadlineExceededError):
+        await _get_with(api, Deadline.after(remaining_s, clock=FakeClock()))
+
+    assert script.requests == []
+    # It was never an outcome of core-api: a window of one would be open if it had counted.
+    assert await api.get(STAFF, "/v1/things/t1", Thing) == Thing(thing_id="t1")
+
+
+async def test_a_request_with_room_for_both_margins_goes_out_with_what_core_api_can_use() -> None:
+    clock = FakeClock()
+    script = Script(httpx.Response(200, json={"thing_id": "t1"}))
+
+    await _get_with(_api(script), Deadline.after(0.3, clock=clock))
+
+    [request] = script.requests
+    told = Deadline.from_header(request.headers["X-Request-Deadline"], clock=clock)
+    assert told is not None
+    assert told.remaining() == pytest.approx(0.15)  # core-api then keeps its own 100 ms
+
+
+async def test_a_budget_that_runs_out_between_attempts_is_deadline_exceeded_not_internal() -> None:
+    clock = FakeClock()
+    ate_the_budget = 0
+
+    def slow_then_unavailable(_: httpx.Request) -> httpx.Response:
+        nonlocal ate_the_budget
+        ate_the_budget += 1
+        clock.advance(0.55)  # the attempt takes almost everything that was left
+        return _error(503, "unavailable")
+
+    api = _api(
+        slow_then_unavailable,
+        attempts=3,
+        core_api_retry_base_s=0,
+        core_api_read_attempt_cap_s=0.04,
+    )
+
+    with pytest.raises(DeadlineExceededError):  # the retry finds 50 ms left: nothing to start
+        await _get_with(api, Deadline.after(0.6, clock=clock))
+
+    assert ate_the_budget == 1

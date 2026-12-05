@@ -9,8 +9,10 @@ from gateway_harness import FakeCoreApi, access_token, gateway
 from gateway_http import call, serve
 from identity_provider import FakeIdentityProvider
 
+from core_api.budget import MARGIN_S
 from kosha_domain.ids import IdPrefix, new_id
 from kosha_resilience import Deadline
+from mcp_gateway.deadline import DOWNSTREAM_MARGIN_S
 
 pytestmark = pytest.mark.anyio
 
@@ -83,3 +85,29 @@ async def test_a_budget_too_small_to_do_anything_with_is_refused_before_core_api
     assert result["isError"]
     assert result["structuredContent"]["error"]["code"] == "deadline_exceeded"
     assert core.requests == []
+
+
+@pytest.mark.parametrize(("client_timeout_ms", "refused"), [("400", True), ("450", False)])
+async def test_the_minimum_budget_is_the_two_hop_floor_plus_room_to_work(
+    client_timeout_ms: str, refused: bool
+) -> None:
+    idp, core = FakeIdentityProvider(), FakeCoreApi()
+    async with serve(idp, core_api=core) as http:
+        response = await call(
+            http,
+            "get_customer_profile",
+            {"customer_id": CUSTOMER_ID},
+            idp.token(),
+            headers={CLIENT_TIMEOUT: client_timeout_ms},
+        )
+
+    code = response.json()["result"]["structuredContent"]["error"]["code"]
+    assert (code == "deadline_exceeded") is refused
+    assert (core.requests == []) is refused
+
+
+def test_the_gateways_view_of_core_apis_margin_is_core_apis_own() -> None:
+    # The gateway cannot import core-api at run time; a test can. If core-api changes its
+    # margin and the gateway keeps sending requests with less than that left, core-api refuses
+    # them as 504s and the gateway's breaker counts those against it.
+    assert DOWNSTREAM_MARGIN_S == MARGIN_S

@@ -23,8 +23,15 @@ import httpx
 from pydantic import BaseModel, ValidationError
 
 from kosha_domain.signing import Principal, SignedRequest, sign
-from kosha_resilience import AttemptTimeout, BulkheadFull, CircuitOpen, Policy, Retry
-from mcp_gateway.deadline import CURRENT, DEADLINE_HEADER, HOP_MARGIN_S
+from kosha_resilience import (
+    AttemptTimeout,
+    BulkheadFull,
+    CircuitOpen,
+    DeadlineExceeded,
+    Policy,
+    Retry,
+)
+from mcp_gateway.deadline import CURRENT, DEADLINE_HEADER, HOP_MARGIN_S, START_FLOOR_S
 from mcp_gateway.errors import (
     ConflictError,
     DeadlineExceededError,
@@ -282,6 +289,11 @@ class CoreApi:
         policy = self._reads if method == "GET" else self._writes
         deadline = CURRENT.get()
         if deadline is not None:
+            if deadline.remaining() <= START_FLOOR_S:
+                # Decided here, outside the policy: core-api would refuse this, and a refusal we
+                # caused must never count against it in the breaker.
+                msg = "too little of the time allowed for this call is left to ask core-api"
+                raise DeadlineExceededError(msg)
             headers = {
                 **(headers or {}),
                 DEADLINE_HEADER: deadline.header_value(margin_s=HOP_MARGIN_S),
@@ -313,6 +325,9 @@ class CoreApi:
             raise failure.error from failure
         except AttemptTimeout as exc:
             msg = "core-api did not answer in time"
+            raise DeadlineExceededError(msg) from exc
+        except DeadlineExceeded as exc:
+            msg = "the time allowed for this call ran out"
             raise DeadlineExceededError(msg) from exc
         except CircuitOpen as exc:
             msg = "core-api is unavailable; retry shortly"
