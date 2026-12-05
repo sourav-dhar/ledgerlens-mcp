@@ -19,8 +19,10 @@ from urllib.parse import unquote_plus
 import psycopg
 from botocore.exceptions import BotoCoreError, ClientError
 
-from ingest_worker.prepare import MAX_FILE_BYTES, UnreadableDocument, prepare
-from ingest_worker.store import CONSUMER, ingest
+from ingest_worker.prepare import MAX_FILE_BYTES, PreparedDocument, UnreadableDocument
+from ingest_worker.sandbox import prepare_isolated
+from ingest_worker.settings import POLL_WAIT_S
+from ingest_worker.store import ingest, seen
 
 if TYPE_CHECKING:
     from mypy_boto3_s3.client import S3Client
@@ -150,6 +152,9 @@ class Consumer:
     queue_url: str
     connect: Callable[[], psycopg.Connection]
     backoff_base_s: int = 30
+    read: Callable[[bytes, str], PreparedDocument] = prepare_isolated
+    """How a downloaded file is read: in a memory- and time-limited child process, because the
+    bucket's files are untrusted. Tests of the queue logic may read in-process."""
 
     def handle(
         self, event: dict[str, Any], remaining_ms: Callable[[], int] | None = None
@@ -193,22 +198,19 @@ class Consumer:
 
     def _process(self, record: dict[str, Any]) -> None:
         for found in _objects(record["body"]):
-            if found.key.endswith("/") or PurePath(found.key).suffix not in INGESTED_SUFFIXES:
+            suffix = PurePath(found.key).suffix.lower()
+            if found.key.endswith("/") or suffix not in INGESTED_SUFFIXES:
                 logger.info("ignored %s: not a corpus document", found.key)
                 continue
             with self.connect() as conn:
-                seen = conn.execute(
-                    "SELECT 1 FROM ops.processed_events WHERE consumer = %s AND event_id = %s",
-                    [CONSUMER, found.event_id],
-                ).fetchone()
-            if seen is not None:  # checked before the download, so a redelivery costs nothing
-                logger.info("duplicate %s (%s)", found.key, found.event_id)
-                continue
-            data = self._download(found)
-            if data is None:
-                continue
-            prepared = prepare(data, found.key.rsplit("/", 1)[-1])
-            with self.connect() as conn:
+                # Before the download, so a redelivery costs no transfer or parse.
+                if seen(conn, found.event_id):
+                    logger.info("duplicate %s (%s)", found.key, found.event_id)
+                    continue
+                data = self._download(found)
+                if data is None:
+                    continue
+                prepared = self.read(data, found.key.rsplit("/", 1)[-1])
                 outcome = ingest(
                     conn,
                     prepared,
@@ -228,11 +230,15 @@ class Consumer:
                 logger.info("ignored %s: deleted before it was read", found.key)
                 return None
             raise
-        if response.get("ContentLength", 0) > MAX_FILE_BYTES:
+        body = response["Body"]
+        try:
             size = response.get("ContentLength", 0)
-            msg = f"{found.key}: {size:,} bytes, larger than {MAX_FILE_BYTES:,}"
-            raise UnreadableDocument(msg)
-        return response["Body"].read(MAX_FILE_BYTES + 1)
+            if size > MAX_FILE_BYTES:
+                msg = f"{found.key}: {size:,} bytes, larger than {MAX_FILE_BYTES:,}"
+                raise UnreadableDocument(msg)
+            return body.read(MAX_FILE_BYTES + 1)  # a length that lies is caught by prepare
+        finally:
+            body.close()
 
     def _current(self, found: _Object) -> bool:
         """Whether the object still has the ETag the event announced. An event overtaken by a
@@ -253,7 +259,7 @@ def poll(
     *,
     queue_arn: str,
     rounds: int | None = None,
-    wait_s: int = 20,
+    wait_s: int = POLL_WAIT_S,
     heartbeat: Path | None = None,
     retry_s: float = 5,
 ) -> None:

@@ -17,18 +17,35 @@ if TYPE_CHECKING:
     from mypy_boto3_sqs.client import SQSClient
 
 
+POLL_WAIT_S = 20
+"""The poller's long poll, as the queue's ReceiveMessageWaitTimeSeconds."""
+
+
 class MissingSettings(ValueError):  # noqa: N818 (names what is missing)
     """A setting the worker cannot run without is not set."""
 
 
 def clients() -> tuple["S3Client", "SQSClient"]:
     """S3 and SQS clients that give up quickly: within a Lambda invocation of 60 s, a call
-    that hangs must fail soon enough to take the backoff path."""
-    config = Config(
-        connect_timeout=5, read_timeout=30, retries={"max_attempts": 3, "mode": "standard"}
+    that hangs must fail soon enough to take the backoff path. S3 gets two attempts of at most
+    5 s to connect and 10 s per read; SQS the same, except that a read may outlast the
+    poller's long poll, which is a read that waits ``POLL_WAIT_S`` on purpose."""
+    s3: S3Client = boto3.client(  # pyright: ignore[reportUnknownMemberType]
+        "s3",
+        config=Config(
+            connect_timeout=5,
+            read_timeout=10,
+            retries={"max_attempts": 2, "mode": "standard"},
+        ),
     )
-    s3: S3Client = boto3.client("s3", config=config)  # pyright: ignore[reportUnknownMemberType]
-    sqs: SQSClient = boto3.client("sqs", config=config)  # pyright: ignore[reportUnknownMemberType]
+    sqs: SQSClient = boto3.client(  # pyright: ignore[reportUnknownMemberType]
+        "sqs",
+        config=Config(
+            connect_timeout=5,
+            read_timeout=POLL_WAIT_S + 5,
+            retries={"max_attempts": 2, "mode": "standard"},
+        ),
+    )
     return s3, sqs
 
 

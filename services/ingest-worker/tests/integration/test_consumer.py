@@ -4,11 +4,12 @@ Objects are uploaded to a bucket whose notifications feed the queue, as in AWS; 
 receives the messages and hands them to the consumer in the shape Lambda would.
 """
 
+import io
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 import psycopg
 import pytest
@@ -292,17 +293,34 @@ async def test_a_new_upload_of_the_same_key_is_a_new_event(
     assert await _search(api, "jambolan") == []
 
 
+class _DownloadedJustBefore:
+    """S3 as a consumer saw it when it downloaded an object just before a newer upload of the
+    key landed: ``get_object`` returns the older bytes, everything else is the real bucket."""
+
+    def __init__(self, s3: "S3Client", older: bytes) -> None:
+        self._s3 = s3
+        self._older = older
+
+    def get_object(self, **call: Any) -> dict[str, Any]:
+        del call
+        return {"Body": io.BytesIO(self._older), "ContentLength": len(self._older)}
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._s3, name)
+
+
 async def test_an_event_overtaken_by_a_newer_upload_writes_nothing(
     api: AsyncClient, pipeline: Pipeline
 ) -> None:
     key = "compliance/CMP-SOP-987@1.0.md"
-    pipeline.upload(key, corpus_file("CMP-SOP-987", "imbe"))
-    older = pipeline.receive()
+    older = corpus_file("CMP-SOP-987", "imbe")
+    pipeline.upload(key, older)
+    first = pipeline.receive()
     pipeline.upload(key, corpus_file("CMP-SOP-987", "nance"))
-    newer = pipeline.receive()
+    pipeline.consumer.handle(pipeline.receive())  # the newer upload is ingested
+    pipeline.consumer.s3 = cast("S3Client", _DownloadedJustBefore(pipeline.s3, older))
 
-    pipeline.consumer.handle(newer)
-    result = pipeline.consumer.handle(older)  # delivered late, after the newer upload
+    result = pipeline.consumer.handle(first)  # the first event, read before the newer upload
 
     assert result == {"batchItemFailures": []}
     assert await _search(api, "nance") == ["CMP-SOP-987"]
