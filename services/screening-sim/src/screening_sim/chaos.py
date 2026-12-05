@@ -3,14 +3,19 @@
 They act on `POST /v1/screen` only, never on the probes or on the admin routes themselves.
 """
 
+from typing import Final
+
 from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field
 
+# A minute is longer than any caller waits; `hang` is the knob for forever.
+MAX_LATENCY_MS: Final = 60_000
+
 
 class ChaosKnobs(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
+    model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
 
-    latency_ms: int = Field(default=0, ge=0)
+    latency_ms: int = Field(default=0, ge=0, le=MAX_LATENCY_MS)
     error_rate: float = Field(default=0.0, ge=0.0, le=1.0)
     hang: bool = False
 

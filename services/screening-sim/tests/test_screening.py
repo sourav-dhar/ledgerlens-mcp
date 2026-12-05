@@ -87,14 +87,6 @@ async def test_the_same_name_always_gets_the_same_answer(client: AsyncClient) ->
     assert first.json() == second.json()
 
 
-async def test_a_name_only_punctuation_is_clear(client: AsyncClient) -> None:
-    response = await client.post("/v1/screen", json={"name": "!!!"})
-
-    assert response.status_code == 200
-    assert response.json()["decision"] == "clear"
-    assert response.json()["matches"] == []
-
-
 async def test_the_five_best_matches_are_returned_best_first(client: AsyncClient) -> None:
     # INTERNAL_PEP holds six near-identical "Ramesh Gaikwad Patil" entries, the exact one last
     # in the list. Worked ratios (2 * shared / total length) against "ramesh gaikwad patil" (20):
@@ -183,3 +175,57 @@ async def test_the_decision_lines_are_where_the_contract_puts_them(
         assert body["matches"] == []
     else:
         assert [(m["matched_name"], m["match_score"]) for m in body["matches"]] == [(listed, score)]
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "Borislav Grundm\u00e4nn",  # precomposed a-diaeresis (NFC)
+        "Borislav Grundma\u0308nn",  # a + combining diaeresis (NFD)
+        # full-width Latin
+        "\uff22\uff4f\uff52\uff49\uff53\uff4c\uff41\uff56 "
+        "\uff27\uff52\uff55\uff4e\uff44\uff4d\uff41\uff4e\uff4e",
+    ],
+    ids=["precomposed", "decomposed", "full-width"],
+)
+async def test_the_same_name_in_another_unicode_form_gets_the_same_answer(
+    client: AsyncClient, name: str
+) -> None:
+    body = (await client.post("/v1/screen", json={"name": name})).json()
+
+    # Accents and width are not part of the identity: all three are "borislav grundmann".
+    assert body["vendor_ref"] == "VND-7a0a19f81b"
+    assert body["decision"] == "true_match"
+    assert body["matches"] == [
+        {"list_source": "UN_SC", "matched_name": "Borislav Grundmann", "match_score": 1.0}
+    ]
+
+
+async def test_case_folding_not_lowering_decides_identity(client: AsyncClient) -> None:
+    # casefold turns the German sharp s into "ss"; lower() would keep it, and the references differ.
+    sharp = await client.post("/v1/screen", json={"name": "Strau\u00df"})
+    double = await client.post("/v1/screen", json={"name": "STRAUSS"})
+
+    assert sharp.json()["vendor_ref"] == double.json()["vendor_ref"]
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["!!!", "\u200b", "\u0301", "- . ,"],
+    ids=["punctuation", "zero-width-space", "lone-combining-mark", "separators"],
+)
+async def test_a_name_with_no_letters_or_digits_is_a_400(client: AsyncClient, name: str) -> None:
+    response = await client.post("/v1/screen", json={"name": name})
+
+    assert response.status_code == 400
+    assert response.json() == {
+        "error": {"code": "invalid_argument", "message": "name has no letters or digits"}
+    }
+
+
+async def test_a_body_that_is_not_json_says_so_plainly(client: AsyncClient) -> None:
+    response = await client.post(
+        "/v1/screen", content=b"not json", headers={"Content-Type": "application/json"}
+    )
+
+    assert response.json()["error"]["message"] == "the request body is not valid JSON"
