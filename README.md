@@ -148,6 +148,21 @@ Every call that shows personal data a masked view would hide is flagged `pii_unm
 
 ## Stack
 
+<p>
+![Python](https://img.shields.io/badge/Python-3.13-3776AB?style=flat-square&logo=python&logoColor=white&labelColor=2b2d33)
+![FastMCP](https://img.shields.io/badge/FastMCP-MCP%20server-7C3AED?style=flat-square&logo=modelcontextprotocol&logoColor=white&labelColor=2b2d33)
+![FastAPI](https://img.shields.io/badge/FastAPI-core%20API-009688?style=flat-square&logo=fastapi&logoColor=white&labelColor=2b2d33)
+![Pydantic](https://img.shields.io/badge/Pydantic-v2-E92063?style=flat-square&logo=pydantic&logoColor=white&labelColor=2b2d33)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?style=flat-square&logo=postgresql&logoColor=white&labelColor=2b2d33)
+![pgvector](https://img.shields.io/badge/pgvector-hybrid%20search-336791?style=flat-square&logo=postgresql&logoColor=white&labelColor=2b2d33)
+![DynamoDB](https://img.shields.io/badge/DynamoDB-rate%20limits-4053D6?style=flat-square&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCAyNCAyNCcgZmlsbD0nbm9uZScgc3Ryb2tlPSd3aGl0ZScgc3Ryb2tlLXdpZHRoPScyJz48ZWxsaXBzZSBjeD0nMTInIGN5PSc1JyByeD0nOCcgcnk9JzMnLz48cGF0aCBkPSdNNCA1djE0YzAgMS43IDMuNiAzIDggM3M4LTEuMyA4LTNWNU00IDEyYzAgMS43IDMuNiAzIDggM3M4LTEuMyA4LTMnLz48L3N2Zz4%3D&labelColor=2b2d33)
+![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?style=flat-square&logo=docker&logoColor=white&labelColor=2b2d33)
+![GitHub Actions](https://img.shields.io/badge/GitHub%20Actions-CI-2088FF?style=flat-square&logo=githubactions&logoColor=white&labelColor=2b2d33)
+![uv](https://img.shields.io/badge/uv-workspace-DE5FE9?style=flat-square&logo=uv&logoColor=white&labelColor=2b2d33)
+![Ruff](https://img.shields.io/badge/Ruff-lint%20%2B%20format-D7FF64?style=flat-square&logo=ruff&logoColor=white&labelColor=2b2d33)
+![pytest](https://img.shields.io/badge/pytest-Hypothesis-0A9EDC?style=flat-square&logo=pytest&logoColor=white&labelColor=2b2d33)
+</p>
+
 | | |
 |---|---|
 | **Built** | Python 3.13 · FastMCP · FastAPI · Pydantic v2 · PostgreSQL 16 with pgvector · DynamoDB (LocalStack 4.14 locally) · Docker Compose · GitHub Actions · a `kosha-resilience` package (no framework imports) |
