@@ -220,3 +220,22 @@ class TestConfiguration:
     def test_the_jwks_must_be_fetched_over_https(self) -> None:
         with pytest.raises(ValidationError, match="https"):
             Settings.model_validate({**AUTH, "jwt_jwks_uri": "http://idp.test/jwks.json"})
+
+    def test_plain_http_for_the_jwks_needs_an_explicit_local_only_switch(self) -> None:
+        local = {**AUTH, "jwt_jwks_uri": "http://idp.test/jwks.json"}
+
+        settings = Settings.model_validate({**local, "jwt_allow_insecure_jwks": True})
+
+        assert settings.jwt_allow_insecure_jwks
+        assert not Settings.model_validate(AUTH).jwt_allow_insecure_jwks
+
+    async def test_the_switch_is_announced_at_start_up(
+        self, caplog: pytest.LogCaptureFixture, idp: FakeIdentityProvider
+    ) -> None:
+        with caplog.at_level("WARNING", logger="mcp_gateway"):
+            async with serve(
+                idp, jwt_jwks_uri="http://idp.test/jwks.json", jwt_allow_insecure_jwks=True
+            ):
+                pass
+
+        assert any("insecure" in r.getMessage().lower() for r in caplog.records)

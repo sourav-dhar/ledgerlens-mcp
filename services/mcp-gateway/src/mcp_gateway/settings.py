@@ -48,6 +48,10 @@ class Settings(BaseSettings):
     """The identity provider's issuer URL (Cognito: the user pool's), checked against ``iss``."""
     jwt_jwks_uri: str | None = None
     """Where the issuer publishes its signing keys; fetched over HTTPS and cached."""
+    jwt_allow_insecure_jwks: bool = False
+    """LOCAL USE ONLY: accept a plain-http ``JWT_JWKS_URI``. The compose end-to-end stack
+    fetches its keys from the test process over http; a deployment never sets this, because
+    keys fetched over http can be swapped by anyone on the path."""
     jwt_audience: str | None = None
     """Required ``aud`` of access tokens. Unset for Cognito access tokens, which carry none
     unless resource binding is enabled (ADR 0018)."""
@@ -80,7 +84,8 @@ class Settings(BaseSettings):
         if any(item is not None for item in given) and not all(item is not None for item in given):
             msg = "jwt_issuer, jwt_jwks_uri and public_url must be set together or not at all"
             raise ValueError(msg)
-        if self.jwt_jwks_uri is not None and not self.jwt_jwks_uri.startswith("https://"):
+        insecure = self.jwt_jwks_uri is not None and not self.jwt_jwks_uri.startswith("https://")
+        if insecure and not self.jwt_allow_insecure_jwks:
             msg = "jwt_jwks_uri must use https"
             raise ValueError(msg)
         return self
