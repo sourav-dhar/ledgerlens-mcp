@@ -1,5 +1,46 @@
 # Changelog
 
+## [0.4.0](https://github.com/sourav-dhar/ledgerlens-mcp/compare/v0.3.0...v0.4.0) (2026-12-05)
+
+
+### Features
+
+* **core-api:** list a Customer's Accounts ([e39f806](https://github.com/sourav-dhar/ledgerlens-mcp/commit/e39f8060f2053cae9b8a977ffd26c54c6c77f541))
+* **mcp-gateway:** accept a plain-http JWKS only behind an explicit local-only switch ([701b71b](https://github.com/sourav-dhar/ledgerlens-mcp/commit/701b71b69004e60accd148820350b539f2779970))
+* **mcp-gateway:** flag a call as pii_unmasked whenever it shows personal data masking would hide ([f9d4746](https://github.com/sourav-dhar/ledgerlens-mcp/commit/f9d4746407db63b33f2c6188ff447c949c021d61))
+* **mcp-gateway:** list a Customer's Accounts, and say the flag means what it says ([ff26bcb](https://github.com/sourav-dhar/ledgerlens-mcp/commit/ff26bcbd811fb93e852d2af9cd96c4f01108e561))
+* **mcp-gateway:** offer three investigation prompts, held to the data-free, real-tools rule ([fd0f9e6](https://github.com/sourav-dhar/ledgerlens-mcp/commit/fd0f9e6d20acfe2465508ff8e38a054ff85b8e1b))
+* **mcp-gateway:** record every tool call in the audit log ([fb9e67e](https://github.com/sourav-dhar/ledgerlens-mcp/commit/fb9e67e7691a04f7e85dd4b4cf91e47162ba0ded))
+* **mcp-gateway:** serve a Customer as a resource behind the same gates as the tool ([6a94038](https://github.com/sourav-dhar/ledgerlens-mcp/commit/6a94038bc9541a1dd4d1baa27f34255b623312a6))
+* **mcp-gateway:** serve a knowledge-base Document as a resource under the Role's ceiling ([6034a46](https://github.com/sourav-dhar/ledgerlens-mcp/commit/6034a462ed9e310db0ece5b26db53e9aa2e5e0e2))
+* **mcp-gateway:** shed requests an instance has no room for before authenticating them ([f86e558](https://github.com/sourav-dhar/ledgerlens-mcp/commit/f86e55831a8acd6da3c539028be38115512412fd))
+
+
+### Bug Fixes
+
+* **compose:** create the rate-limit table in the region the gateway uses ([a8ba389](https://github.com/sourav-dhar/ledgerlens-mcp/commit/a8ba389c3846c81405d709e4c215aff0a42f4bbb))
+
+
+### Documentation
+
+* close P3 and hand over to the resilience toolkit ([879d3f1](https://github.com/sourav-dhar/ledgerlens-mcp/commit/879d3f1960402c6846321e0631c23956a2487b6d))
+* describe load shedding as built and hand over to resources and prompts ([89496ec](https://github.com/sourav-dhar/ledgerlens-mcp/commit/89496ec9eeaa8b934a7c8415e2b84d53e06312a7))
+* describe resources and prompts as built and hand over to the exit run ([199a6b2](https://github.com/sourav-dhar/ledgerlens-mcp/commit/199a6b2c7252d4a5bfef0ee102efeeefca4fb732))
+* describe the audit as built and hand over to load shedding ([48fddd4](https://github.com/sourav-dhar/ledgerlens-mcp/commit/48fddd4fb2841d505ee216ad0b38ac0b1a7505fe))
+* **plans:** record the list_accounts tool as plan v1.2 and close the two open questions ([2604411](https://github.com/sourav-dhar/ledgerlens-mcp/commit/2604411d2b3548526e012fcb8ae86c015f979f95))
+* record three lessons from listing accounts and widening the PII flag ([76afc32](https://github.com/sourav-dhar/ledgerlens-mcp/commit/76afc32007ae9a2f268347ba98b35881927878b0))
+
+
+### Build System
+
+* **deps:** bump the python-minor-and-patch group across 1 directory with 8 updates ([5193457](https://github.com/sourav-dhar/ledgerlens-mcp/commit/519345715e38e8ec2dd7842e1ea72af9919f5483))
+
+
+### Continuous Integration
+
+* **deps:** bump github/codeql-action/upload-sarif ([f5ee64b](https://github.com/sourav-dhar/ledgerlens-mcp/commit/f5ee64bfd6540f9cf94539145600c8736772d3fd))
+* run the end-to-end suite against the compose stack on every change ([f76153a](https://github.com/sourav-dhar/ledgerlens-mcp/commit/f76153a6e8e6cda91f2b804835f192cd453f3c88))
+
 ## [0.3.0](https://github.com/sourav-dhar/ledgerlens-mcp/compare/v0.2.0...v0.3.0) (2026-12-05)
 
 
