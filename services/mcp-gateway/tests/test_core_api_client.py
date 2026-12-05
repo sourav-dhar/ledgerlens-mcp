@@ -5,8 +5,9 @@ a correctly signed request with `503`, and anything it cannot verify with `401`.
 the app cannot produce without a database are scripted with `httpx.MockTransport`.
 """
 
+import asyncio
 import json
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
 from uuid import uuid4
 
 import httpx
@@ -29,6 +30,7 @@ from mcp_gateway.errors import (
     InternalError,
     InvalidArgumentError,
     NotFoundError,
+    OverloadedError,
 )
 from mcp_gateway.resilience import CoreApiPolicies, core_api_policies
 from mcp_gateway.settings import Settings
@@ -54,21 +56,41 @@ async def _no_sleep(_: float) -> None:
     """Retries do not wait in these tests."""
 
 
-def _policies(attempts: int = 2) -> CoreApiPolicies:
-    settings = Settings.model_validate(
-        {"core_api_read_attempts": attempts, "core_api_write_attempts": attempts}
-    )
-    return core_api_policies(settings, sleep=_no_sleep)
+class Sleeps:
+    """Records the pauses retries ask for, without waiting for them."""
+
+    def __init__(self) -> None:
+        self.seconds: list[float] = []
+
+    async def __call__(self, seconds: float) -> None:
+        self.seconds.append(seconds)
 
 
-def _client(http: httpx.AsyncClient, *, key: bytes, attempts: int = 2) -> CoreApi:
-    policies = _policies(attempts)
+def _policies(
+    attempts: int | None = 2,
+    sleep: Callable[[float], Awaitable[None]] = _no_sleep,
+    **settings: float,
+) -> CoreApiPolicies:
+    configured: dict[str, float] = dict(settings)
+    if attempts is not None:
+        configured |= {"core_api_read_attempts": attempts, "core_api_write_attempts": attempts}
+    return core_api_policies(Settings.model_validate(configured), sleep=sleep)
+
+
+def _client(http: httpx.AsyncClient, policies: CoreApiPolicies, *, key: bytes = KEY) -> CoreApi:
     return CoreApi(http, signing_key=key, reads=policies.reads, writes=policies.writes)
 
 
-def _api(handler: Handler, *, key: bytes = KEY, attempts: int = 2) -> CoreApi:
+def _api(
+    handler: Handler,
+    *,
+    key: bytes = KEY,
+    attempts: int | None = 2,
+    sleep: Callable[[float], Awaitable[None]] = _no_sleep,
+    **settings: float,
+) -> CoreApi:
     http = httpx.AsyncClient(transport=httpx.MockTransport(handler), base_url="http://core-api")
-    return _client(http, key=key, attempts=attempts)
+    return _client(http, _policies(attempts, sleep, **settings), key=key)
 
 
 def _error(status: int, code: str, message: str = "said core-api") -> httpx.Response:
@@ -106,7 +128,7 @@ async def core_app() -> AsyncIterator[FastAPI]:
 
 def _real(app: FastAPI, *, key: bytes = KEY) -> CoreApi:
     http = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://core-api")
-    return _client(http, key=key)
+    return _client(http, _policies(), key=key)
 
 
 async def test_core_api_verifies_the_signature(core_app: FastAPI) -> None:
@@ -354,3 +376,103 @@ async def test_an_unusable_retry_after_is_left_out(retry_after: str | None) -> N
 def test_at_least_one_attempt_is_required() -> None:
     with pytest.raises(ValidationError):
         Settings.model_validate({"core_api_read_attempts": 0})
+
+
+# --------------------------------------------------------------- the policy around the calls
+
+
+async def test_reads_try_three_times_and_writes_twice_by_default() -> None:
+    reads = Script(_error(503, "unavailable"))
+    writes = Script(_error(503, "unavailable"))
+
+    with pytest.raises(DependencyUnavailableError):
+        await _api(reads, attempts=None).get(STAFF, "/v1/things/t1", Thing)
+    with pytest.raises(DependencyUnavailableError):
+        await _api(writes, attempts=None).post(
+            STAFF, "/v1/things", NewThing(name="lamp"), Thing, idempotency_key="key-1"
+        )
+
+    assert (len(reads.requests), len(writes.requests)) == (3, 2)
+
+
+async def test_an_open_breaker_stops_requests_for_reads_and_writes_alike() -> None:
+    script = Script(_error(503, "unavailable"))
+    api = _api(
+        script, attempts=1, core_api_breaker_window=4, core_api_breaker_failure_threshold=0.5
+    )
+    for _ in range(4):
+        with pytest.raises(DependencyUnavailableError):
+            await api.get(STAFF, "/v1/things/t1", Thing)
+    assert len(script.requests) == 4
+
+    with pytest.raises(DependencyUnavailableError) as read:
+        await api.get(STAFF, "/v1/things/t1", Thing)
+    with pytest.raises(DependencyUnavailableError) as write:
+        await api.post(STAFF, "/v1/things", NewThing(name="lamp"), Thing, idempotency_key="k")
+
+    assert len(script.requests) == 4  # neither reached core-api
+    assert read.value.dependency == write.value.dependency == CORE_API
+
+
+async def test_a_callers_mistake_never_opens_the_breaker() -> None:
+    script = Script(_error(404, "not_found"))
+    api = _api(
+        script, attempts=1, core_api_breaker_window=4, core_api_breaker_failure_threshold=0.5
+    )
+
+    for _ in range(8):
+        with pytest.raises(NotFoundError):
+            await api.get(STAFF, "/v1/things/t1", Thing)
+
+    assert len(script.requests) == 8
+
+
+async def test_a_full_bulkhead_is_overloaded_and_never_reaches_core_api() -> None:
+    gate = asyncio.Event()
+    seen = 0
+
+    async def slow(request: httpx.Request) -> httpx.Response:
+        nonlocal seen
+        seen += 1
+        await gate.wait()
+        return httpx.Response(200, json={"thing_id": "t1"})
+
+    http = httpx.AsyncClient(transport=httpx.MockTransport(slow), base_url="http://core-api")
+    api = _client(http, _policies(core_api_read_bulkhead=1))
+    first = asyncio.create_task(api.get(STAFF, "/v1/things/t1", Thing))
+    await asyncio.sleep(0)
+    await asyncio.sleep(0)
+
+    with pytest.raises(OverloadedError) as raised:
+        await api.get(STAFF, "/v1/things/t1", Thing)
+    assert raised.value.dependency == CORE_API
+    assert seen == 1
+
+    gate.set()
+    assert await first == Thing(thing_id="t1")
+
+
+async def test_a_429_is_retried_after_the_pause_core_api_asked_for() -> None:
+    sleeps = Sleeps()
+    limited = httpx.Response(
+        429,
+        json={"error": {"code": "rate_limited", "message": "slow down"}},
+        headers={"Retry-After": "2"},
+    )
+    script = Script(limited, httpx.Response(200, json={"thing_id": "t1"}))
+
+    thing = await _api(script, sleep=sleeps).get(STAFF, "/v1/things/t1", Thing)
+
+    assert thing == Thing(thing_id="t1")
+    assert sleeps.seconds == [2.0]  # the jitter would have drawn at most 0.2 s
+
+
+async def test_a_429_that_persists_reaches_the_caller_as_unavailable_with_the_wait() -> None:
+    limited = httpx.Response(
+        429, json={"error": {"code": "rate_limited"}}, headers={"Retry-After": "3"}
+    )
+
+    with pytest.raises(DependencyUnavailableError) as raised:
+        await _api(Script(limited), attempts=1).get(STAFF, "/v1/things/t1", Thing)
+
+    assert (raised.value.dependency, raised.value.retry_after_s) == (CORE_API, 3.0)

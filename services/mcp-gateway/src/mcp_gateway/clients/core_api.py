@@ -126,6 +126,12 @@ def _from_response(response: httpx.Response) -> GatewayError:
     if status in _CALLER_ERRORS:
         error, fallback = _CALLER_ERRORS[status]
         return error(_upstream_message(response) or fallback)
+    if status == HTTPStatus.TOO_MANY_REQUESTS:
+        return DependencyUnavailableError(
+            "core-api is limiting the gateway's requests; retry shortly",
+            dependency=CORE_API,
+            retry_after_s=_retry_after(response),
+        )
     if status == HTTPStatus.SERVICE_UNAVAILABLE:
         return DependencyUnavailableError(
             "core-api is unavailable; retry shortly",
@@ -165,16 +171,24 @@ class _Failure(Exception):  # noqa: N818 (carries a mapped error through the pol
     only: a ``503``'s ``Retry-After`` is a hint for the caller, and the retry stays jittered).
     """
 
-    def __init__(self, error: GatewayError, *, retry: bool, wait_s: float | None = None) -> None:
+    def __init__(
+        self,
+        error: GatewayError,
+        *,
+        retry: bool,
+        wait_s: float | None = None,
+        counts: bool = True,
+    ) -> None:
         super().__init__(error.message)
         self.error = error
         self.retry = retry
         self.wait_s = wait_s
+        self.counts = counts  # a 429 is retried but is a 4xx, so the breaker does not count it
 
 
 def counts_as_failure(exc: Exception) -> bool:
     """What the breaker counts: timeouts, connection errors and ``5xx``; never a ``4xx``."""
-    return isinstance(exc, _Failure | AttemptTimeout)
+    return isinstance(exc, AttemptTimeout) or (isinstance(exc, _Failure) and exc.counts)
 
 
 def _classify(exc: Exception) -> Retry | None:
@@ -263,6 +277,8 @@ class CoreApi:
             if response.is_success:
                 return response
             error = _from_response(response)
+            if response.status_code == HTTPStatus.TOO_MANY_REQUESTS:
+                raise _Failure(error, retry=True, wait_s=error.retry_after_s, counts=False)
             if response.status_code in _TRANSIENT_STATUSES:
                 raise _Failure(error, retry=True)
             if response.status_code >= HTTPStatus.INTERNAL_SERVER_ERROR:
