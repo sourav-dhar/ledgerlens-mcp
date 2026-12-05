@@ -35,7 +35,7 @@ async def test_core_api_is_ready_on_the_seeded_database(stack: None) -> None:
         ready = (await http.get(f"{CORE_API}/readyz")).json()
 
     assert ready["status"] == "ok"
-    assert ready["schema_revision"] == "0008"
+    assert ready["schema_revision"] == "0009"
 
 
 async def test_a_call_without_a_token_is_challenged_and_the_metadata_names_the_issuer(
