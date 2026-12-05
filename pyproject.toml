@@ -116,7 +116,9 @@ migrate = { cmd = "python -m core_api.migrations", help = "Upgrade $DATABASE_URL
 seed-data = { cmd = "python -m kosha_datagen", help = "Generate, load and reconcile synthetic data into a migrated, empty $DATABASE_URL (--seed, --scale, --as-of)", env = { DATABASE_URL.default = "postgresql://kosha:kosha-local-only@127.0.0.1:55432/kosha" } }
 seed = { sequence = ["migrate", "seed-data"], help = "Migrate, then load the full synthetic dataset and prove the ledger reconciles" }
 up = { cmd = "docker compose up --build -d", help = "Start the local stack" }
-down = { cmd = "docker compose down", help = "Stop the local stack" }
+up-e2e = { cmd = "docker compose -f compose.yaml -f compose.e2e.yaml up --build -d", help = "Start the local stack with an identity provider configured, for the end-to-end tests" }
+test-e2e = { cmd = "pytest tests/e2e -m e2e", help = "End-to-end tests against the running stack (poe up-e2e first)" }
+down = { cmd = "docker compose -f compose.yaml -f compose.e2e.yaml down", help = "Stop the local stack, either flavour" }
 docs = { cmd = "mkdocs serve", help = "Preview the docs site" }
 docs-check = { cmd = "python scripts/check_mermaid.py", help = "Parse every Mermaid diagram with Mermaid's CLI (needs Node.js 20+)" }
 tunnel = { cmd = "ngrok http 8700", help = "Expose the local MCP gateway (dev only)" }

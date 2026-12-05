@@ -1,0 +1,20 @@
+# The end-to-end stack: `uv run poe up-e2e`, then `uv run poe test-e2e`.
+#
+# The base stack has no identity provider, so every tool call is refused (unauthenticated).
+# This override gives the gateway one: the end-to-end tests serve a JWKS from the test
+# process (port 8710) and sign tokens with it, so the real verification path runs in the real
+# container. The JWKS is plain http, which only works because of JWT_ALLOW_INSECURE_JWKS,
+# a local-only switch a deployment never sets. MAX_IN_FLIGHT is small so load shedding can be
+# seen without a load generator.
+
+services:
+  mcp-gateway:
+    environment:
+      JWT_ISSUER: https://idp.test/eu-north-1_TESTPOOL
+      JWT_JWKS_URI: http://host.docker.internal:8710/jwks.json
+      JWT_ALLOW_INSECURE_JWKS: "true"
+      # A fresh test session signs with a fresh key; do not wait to learn about it.
+      JWKS_REFRESH_INTERVAL_S: "0"
+      PUBLIC_URL: http://localhost:8700
+      MAX_IN_FLIGHT: "3"
+    extra_hosts: ["host.docker.internal:host-gateway"]

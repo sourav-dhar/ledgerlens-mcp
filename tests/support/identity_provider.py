@@ -30,9 +30,12 @@ def _segment(value: dict[str, Any]) -> str:
 
 
 class FakeIdentityProvider:
-    def __init__(self) -> None:
-        self.keys: dict[str, RSAKeyPair] = {"key-1": RSAKeyPair.generate()}
-        self.published: set[str] = {"key-1"}
+    def __init__(self, kid: str = "key-1") -> None:
+        """``kid`` names the signing key: a long-lived gateway caches keys by ``kid``, so a
+        session that talks to one must not reuse another session's."""
+        self.kid = kid
+        self.keys: dict[str, RSAKeyPair] = {kid: RSAKeyPair.generate()}
+        self.published: set[str] = {kid}
         self.jwks_fetches = 0
         self.jwks_down = False
 
@@ -74,7 +77,7 @@ class FakeIdentityProvider:
         audience: str | None = AUDIENCE,
         expires_in_s: int = 3600,
         use: str | None = "access",
-        kid: str = "key-1",
+        kid: str | None = None,
         extra: dict[str, Any] | None = None,
     ) -> str:
         """An access token for a Staff member in ``role``, with that Role's scopes by default."""
@@ -85,6 +88,7 @@ class FakeIdentityProvider:
         if use is not None:
             claims["token_use"] = use
         claims.update(extra or {})
+        kid = kid or self.kid
         return self.keys[kid].create_token(
             subject=sub,
             issuer=issuer,
@@ -107,9 +111,9 @@ class FakeIdentityProvider:
             "cognito:groups": [Role.COMPLIANCE_OFFICER.value],
         }
         signing_input = (
-            f"{_segment({'alg': 'HS256', 'typ': 'JWT', 'kid': 'key-1'})}.{_segment(claims)}"
+            f"{_segment({'alg': 'HS256', 'typ': 'JWT', 'kid': self.kid})}.{_segment(claims)}"
         )
-        secret = self.keys["key-1"].public_key.encode()
+        secret = self.keys[self.kid].public_key.encode()
         digest = hmac.new(secret, signing_input.encode(), hashlib.sha256).digest()
         return f"{signing_input}.{base64.urlsafe_b64encode(digest).rstrip(b'=').decode()}"
 
