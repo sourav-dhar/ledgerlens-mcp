@@ -21,7 +21,7 @@ services/mcp-gateway/src/mcp_gateway/
 │   ├── deadline.py      # request budget, X-Request-Deadline propagation
 │   ├── load_shed.py     # in-flight limit, minimum remaining budget
 │   ├── chaos.py         # HMAC-verified fault injection (non-prod + operator scope)
-│   └── audit.py         # one audit record per tool call, success or failure
+│   └── audit.py         # stage 9: wraps Authorize, one record per tool call, bounded write that never fails the call
 ├── tools/
 │   ├── common.py        # READ_ONLY annotations, ID types, View base (ignores fields it does not declare)
 │   ├── customers.py     # search_customers, get_customer_profile
@@ -39,6 +39,7 @@ services/mcp-gateway/src/mcp_gateway/
 │   ├── dynamodb.py      # DynamoDbStore: conditional writes, TTL, short timeouts (boto3 on worker threads)
 │   ├── weights.py       # TOOL_WEIGHTS (resilience LLD §6)
 │   └── factory.py       # build_limiter(settings)
+├── audit.py             # the record: args_hash, resource_ids, outcome mapping (arguments are hashed, never stored)
 ├── masking.py           # role-aware field masking (pure functions)
 ├── cursors.py           # HMAC-signed opaque pagination cursors
 ├── confirmation.py      # has the user agreed to this write? elicitation in either era, else confirm (ADR 0017)
@@ -78,7 +79,7 @@ flowchart LR
 | 6 | Deadline | — | Budget = `min(client hint, TOOL_BUDGET[tool])` |
 | 7 | Tool | per taxonomy | Pydantic validation errors map to `invalid_argument` |
 | 8 | Mask | — | Pure function of (payload, principal) |
-| 9 | Audit | — | Write failure is logged and metered, never fails the call |
+| 9 | Audit | — | Wraps `Authorize` and sits inside `ErrorResults`, so denied and failed calls are recorded with the trace ID the caller was given. The write follows the tool and is bounded by `AUDIT_TIMEOUT_S` (1 s); a failure is logged, never raised. A refusal before a tool call exists (`401`, `429`, `413`) is not a tool call and not audited here |
 
 ## 3. Tool contract template
 
