@@ -17,9 +17,10 @@ services:
       JWKS_REFRESH_INTERVAL_S: "0"
       PUBLIC_URL: http://localhost:8700
       MAX_IN_FLIGHT: "3"
-      # Signed fault injection for the resilience tests. The key is a throwaway that the test
-      # signer (tests/support/chaos_header.py) shares; the operator is a machine client that acts
-      # as itself, with the Role the gateway would otherwise have no groups to give it.
+      # Signed fault injection for the resilience tests. Local only: the key is public (a
+      # throwaway the test signer, tests/support/chaos_header.py, shares) and a deployment never
+      # sets any of these. The operator is a machine client that acts as itself, with the Role
+      # the gateway would otherwise have no groups to give it.
       CHAOS_ENABLED: "true"
       CHAOS_KEY: chaos-key-for-tests-kkkkkkkkkkkkkkkk
       CHAOS_OPERATOR_CLIENTS: ops-console
