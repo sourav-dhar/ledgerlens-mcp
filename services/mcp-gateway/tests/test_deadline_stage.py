@@ -12,7 +12,7 @@ from identity_provider import FakeIdentityProvider
 from core_api.budget import MARGIN_S
 from kosha_domain.ids import IdPrefix, new_id
 from kosha_resilience import Deadline
-from mcp_gateway.deadline import DOWNSTREAM_MARGIN_S
+from mcp_gateway.deadline import DOWNSTREAM_MARGIN_S, MIN_BUDGET_S, START_FLOOR_S
 
 pytestmark = pytest.mark.anyio
 
@@ -111,3 +111,7 @@ def test_the_gateways_view_of_core_apis_margin_is_core_apis_own() -> None:
     # margin and the gateway keeps sending requests with less than that left, core-api refuses
     # them as 504s and the gateway's breaker counts those against it.
     assert DOWNSTREAM_MARGIN_S == MARGIN_S
+
+
+def test_the_minimum_budget_is_the_floor_plus_two_hundred_milliseconds_to_work_in() -> None:
+    assert pytest.approx(START_FLOOR_S + 0.2) == MIN_BUDGET_S
