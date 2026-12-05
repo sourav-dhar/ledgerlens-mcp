@@ -67,7 +67,7 @@ UPI limits are set by NPCI and by the Partner Bank, and they change from time to
 
 ### 3.1 How long do I have to report an unauthorised transaction?
 
-For transactions up to 31 December 2026: tell us within 3 working days of receiving our alert for zero liability where the fault is not yours; 4 to 7 working days for limited liability; later reports follow the Board-approved policy. The day you receive the alert is not counted.
+For transactions up to 31 December 2026: tell us within 3 working days of receiving our alert for zero liability where the fault is not yours; 4 to 7 working days for limited liability; later reports follow the Board-approved policy. The day you receive the alert is not counted, and working days follow your home branch's schedule, as the RBI's rules require.
 
 For transactions on or after 1 January 2027: report within 5 calendar days of the transaction for zero liability where the fault is not yours.
 
@@ -77,7 +77,7 @@ If you report in 4 to 7 working days (transactions up to 31 December 2026), you 
 
 ### 3.3 How soon do I get my money back?
 
-For transactions up to 31 December 2026 we credit the amount within 10 working days of your report, dated as of the transaction date, while we investigate. We aim to resolve within 90 days. From 1 January 2027 the target to resolve is 45 calendar days (60 for cross-border transactions).
+For transactions up to 31 December 2026 we credit the amount within 10 working days of your report, dated as of the transaction date, while we investigate. The limit for resolving your complaint is the time our Board sets, and it is never more than 90 days. From 1 January 2027 the limit is 45 calendar days (60 for cross-border transactions).
 
 ### 3.4 What changes on 1 January 2027?
 
@@ -88,7 +88,7 @@ For transactions up to 31 December 2026 we credit the amount within 10 working d
 
 ### 3.5 What is the small-value compensation scheme?
 
-For a loss on or after 1 January 2027, up to ₹50,000, you may receive 85% of your net loss or ₹25,000, whichever is less. You must be an individual and a genuine victim. You must report the loss to us and to the National Cybercrime Reporting Portal or 1930 within 5 calendar days. You can claim once in a lifetime. Example: a ₹20,000 loss gives ₹17,000. A loss of ₹40,000 gives ₹25,000. A loss of ₹50,001 is outside the scheme.
+For a fraud that occurs within one year from 1 January 2027, and a loss of up to ₹50,000, you may receive 85% of your net loss or ₹25,000, whichever is less. You must be an individual and a genuine victim. You must report the loss to us and to the National Cybercrime Reporting Portal or 1930 within 5 calendar days. You can claim once in a lifetime. Example: a ₹20,000 loss gives ₹17,000. A loss of ₹40,000 gives ₹25,000. A loss of ₹50,001 is outside the scheme.
 
 ### 3.6 I shared my OTP. Am I covered?
 
@@ -142,11 +142,11 @@ The minimum balance and the charge are disclosed when you open the account. A ch
 
 ### 6.2 What is the difference between dormant and inoperative?
 
-Dormant: no activity started by you for 12 months. We reach out to you. Inoperative: no such activity for 24 months. You then need to update KYC to use the account again; we reactivate within 3 working days of a complete application. Interest continues on an inoperative account.
+Dormant: no activity started by you for 12 months. We reach out to you. Inoperative: no such activity for more than 24 months. You then need to update KYC to use the account again; we reactivate within 3 working days of a complete application. Interest continues on an inoperative account.
 
 ### 6.3 How many nominees can I have?
 
-The Banking Laws (Amendment) Act, 2025 allows up to four nominees on a deposit account from 1 November 2025. For lockers, ask the Partner Bank.
+The Banking Laws (Amendment) Act, 2025 allows more than one nominee on a deposit account from 1 November 2025. The app shows how many nominees you may name and the share of each. For lockers, ask the Partner Bank.
 
 ### 6.4 What is a Basic Savings Bank Deposit account?
 
@@ -176,7 +176,7 @@ If we reject your complaint wholly or partly, it is reviewed by the Internal Omb
 
 ### 7.3 When can I go to the RBI Ombudsman, and by when?
 
-After 30 days with no reply, or at any time you are not satisfied with a reply. You must file within 90 days of the end of the 30-day wait or of our last reply, whichever is later. Under the earlier scheme the limit was one year; that applies only to complaints the Ombudsman received before 1 July 2026. Example: if our reply is dated 4 August 2026, counting 90 days from that reply gives 2 November 2026.
+After 30 days with no reply, or at any time you are not satisfied with a reply. You must file within 90 days of the end of the 30-day wait or of our last reply, whichever is later. Under the earlier scheme the limit was one year; that applies only to complaints the Ombudsman received before 1 July 2026. Example: you complained on 1 June 2026, so the 30-day wait ended on 1 July; our reply is dated 4 August 2026, which is the later date, and counting 90 days from that reply gives 2 November 2026.
 
 ### 7.4 How much can the Ombudsman award?
 
@@ -194,7 +194,7 @@ The bank settles within 15 calendar days of receiving all documents. A nominee d
 
 ### 8.2 There is no nominee. What then?
 
-Up to ₹15 lakh, a simplified procedure is used without a succession certificate (a claim of exactly ₹15,00,000 is treated under the simplified procedure). Above ₹15 lakh, a succession certificate or equivalent is needed.
+Up to ₹15 lakh, a simplified procedure is used without a succession certificate (a claim of exactly ₹15,00,000 is treated under the simplified procedure; the RBI's Directions use both "less than" and "up to" for this limit, so we confirm with the Partner Bank before you send documents). Above ₹15 lakh, a succession certificate or equivalent is needed.
 
 ### 8.3 What if the bank delays?
 

@@ -49,7 +49,7 @@ Kosha is registered as a Principal Entity with each access provider it uses. The
 
 ### 5.2 Headers and naming
 
-Under this version Kosha registers headers as six-letter alphabetic strings. The category of a message is carried by the registered template, not by a suffix on the header. As a house rule Kosha keeps one header per category so that a recipient can tell an alert from an offer at a glance:
+Under this SOP Kosha registers headers as six-letter alphabetic strings. The category of a message is carried by the registered template, not by a suffix on the header. As a house rule Kosha keeps one header per category so that a recipient can tell an alert from an offer at a glance:
 
 | Header | Category | Used for |
 |---|---|---|
@@ -99,7 +99,7 @@ A bank alert is transactional only when a Customer-initiated transaction trigger
 
 ### 7.2 OTPs
 
-Kosha registers one OTP template on the transactional header (KOSHAT) for payments and one for logins. This version sets no time limit between the Customer's action and the delivery of the OTP: an OTP that is delivered late because of an operator delay is still sent under the transactional template.
+Kosha registers one OTP template on the transactional header (KOSHAT) for payments and one for logins. This SOP sets no time limit between the Customer's action and the delivery of the OTP: an OTP that is delivered late because of an operator delay is still sent under the transactional template.
 
 ### 7.3 Mixed content
 
@@ -113,11 +113,11 @@ Promotional consent is acquired digitally through a registered Consent Template 
 
 ### 8.2 Revocation
 
-On revocation Kosha stops promotional sends at once. This version fixes no waiting period before Kosha may ask the Customer again; CRM's house practice is to ask once only, through the app preference screen, and never by SMS.
+On revocation Kosha stops promotional sends at once. This SOP fixes no waiting period before Kosha may ask the Customer again; CRM's house practice is to ask once only, through the app preference screen, and never by SMS.
 
 ### 8.3 Closed Customers
 
-Consent ends with the contract. A Customer whose status is `closed` is excluded from all promotional sends.
+As a Kosha house rule, a Customer whose status is `closed` is excluded from all promotional sends, and CRM treats that Customer's consent as ended with the account.
 
 ## 9 URLs, traceability and send controls
 
@@ -145,15 +145,15 @@ If an access provider suspends or blacklists a Kosha header, the Head of CRM con
 
 ### 10.3 Complaints
 
-Complaints about unsolicited messages reach Kosha through the access providers or through Customer support. CRM investigates each within 2 business days and records the root cause; repeated complaints about one template lead to its suspension pending review.
+Complaints about unsolicited messages reach Kosha through the access providers or through Customer support. CRM investigates each within 2 working days and records the root cause; repeated complaints about one template lead to its suspension pending review.
 
 ## 11 Worked examples and edge cases
 
-1. **OTP delivered 35 minutes after the payment.** A Customer starts a payment at 14:00 IST; because of a delivery retry the OTP leaves Kosha at 14:35 IST. Under this version it is still sent on the KOSHAT payment OTP template; no time limit applies.
+1. **OTP delivered 35 minutes after the payment.** A Customer starts a payment at 14:00 IST; because of a delivery retry the OTP leaves Kosha at 14:35 IST. Under this SOP it is still sent on the KOSHAT payment OTP template; no time limit applies.
 2. **Four-variable template.** A loan offer template has the variables name, amount, rate and link. Four variables are within the house limit of five, so the checker approves it if the fixed-text share is at least 40%. With 50 fixed characters and four variables of 30 characters each, the share is 50 / 170 = 29.4%: returned. With 90 fixed characters it is 90 / 210 = 42.9%: accepted.
 3. **Seasonal header idle for 100 days.** KOSHAP last carried traffic on 3 March; by 11 June it has been idle 100 days. It stays active and can be used for the next campaign without a request; it is withdrawn only after 12 months of non-use.
 4. **One template, two headers.** Marketing asks for identical wording on KOSHAP and KOSHAS. Refused: a template links to one header. Register two templates.
-5. **Opt-out and opt-in.** A Customer revokes promotional consent on 10 November. No waiting period is fixed in this version, but the CRM house practice is not to send any consent-seeking SMS; the Customer may switch the preference on in the app on 20 November, and promotional sends may then resume.
+5. **Opt-out and opt-in.** A Customer revokes promotional consent on 10 November. No waiting period is fixed in this SOP, but the CRM house practice is not to send any consent-seeking SMS; the Customer may switch the preference on in the app on 20 November, and promotional sends may then resume.
 6. **Blacklisted header in Diwali week.** KOSHAP is blacklisted. The Head of CRM contacts the provider the same day and holds the campaign. Using a partner's header is not allowed.
 7. **Six variables.** A cashback template needs six variables. It exceeds five; the Head of CRM may grant a written exception, recording the reason on the campaign brief.
 8. **Mixed content.** A debit alert with a cashback line is promotional; it is held until the promotional window opens and checked for consent.

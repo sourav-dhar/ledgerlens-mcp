@@ -95,7 +95,7 @@ source_format = "md"
 owner_role = "Chief Compliance Officer"
 approver = "Chief Compliance Officer"
 versions = [{ version = "2026.2", status = "effective", effective_date = 2026-07-01 }]
-notes = "A calendar table: report, regulator, frequency, due date, owner, source rule. FIU-IND CTR/CCR/NTR monthly by the 15th, STR event-driven, CERT-In and RBI 6-hour incident reports, ombudsman and complaint disclosures, re-KYC MIS, board reporting. Edge cases: a due date falling on a holiday; event-driven versus periodic."
+notes = "A calendar table: report, regulator, frequency, due date, owner, source rule. FIU-IND CTR/CCR/NTR monthly by the 15th, STR event-driven, the CERT-In 6-hour incident report and the RBI report as it stood on 1 July 2026 (promptly, no hour count), ombudsman and complaint disclosures, re-KYC MIS, board reporting. Edge cases: a due date falling on a holiday; event-driven versus periodic."
 
 [[documents]]
 doc_code = "CMP-POL-008"
@@ -169,10 +169,10 @@ source_format = "md"
 owner_role = "Head of Onboarding Operations"
 approver = "Chief Compliance Officer"
 versions = [
-  { version = "1.2", status = "superseded", effective_date = 2024-02-01 },
+  { version = "1.2", status = "superseded", effective_date = 2023-03-01 },
   { version = "2.0", status = "effective", effective_date = 2025-12-20 },
 ]
-notes = "v1.2 cites the Master Direction – KYC Direction, 2016 and its paragraph numbers and says offline Aadhaar XML or QR must be no older than 3 days. v2.0 cites the Commercial Banks – KYC Directions, 2025 with the new numbering and says three working days. Both: live official, geo-tagging, India-only IP addresses, liveness, random questions, recording retention, concurrent audit. Edge cases: an NRI dialling in from abroad is blocked; a dropped call means a fresh session; a printed e-PAN is not accepted."
+notes = "v1.2 (before the April and October 2023 amendments) cites the Master Direction – KYC Direction, 2016 and its paragraph numbers and says offline Aadhaar XML or QR must be no older than 3 days. v2.0 cites the Commercial Banks – KYC Directions, 2025 with the new numbering and says three working days. Both: live official, geo-tagging, India-only IP addresses, liveness, random questions, recording retention, concurrent audit. Edge cases: an NRI dialling in from abroad is blocked; a dropped call means a fresh session; a printed e-PAN is not accepted."
 
 [[documents]]
 doc_code = "ONB-SOP-003"
@@ -627,7 +627,7 @@ versions = [
   { version = "1.0", status = "effective", effective_date = 2025-12-01 },
   { version = "2.0", status = "draft", effective_date = 2027-01-01 },
 ]
-notes = "v1.0 (effective) follows the Responsible Business Conduct Directions, 2025: suitability, disclosures, no compulsory bundling, call hours for sales. v2.0 is a DRAFT for the Second Amendment Directions effective 1 Jan 2027: the definition of mis-selling, the agents' Code of Conduct, a public DSA list updated within 7 days, consent default 'No', sales contact 09:00–19:00, the eleven dark patterns with examples, a 30-day feedback call and a 30-day mis-selling complaint window. Retrieval must answer from v1.0 until then."
+notes = "v1.0 (effective) follows the Responsible Business Conduct Directions, 2025: suitability, disclosures, no compulsory bundling, sales contact 09:00–20:00 IST (Kosha's rule), mis-selling complaints handled under LGL-POL-004 with no special window. v2.0 is a DRAFT for the Second Amendment Directions effective 1 Jan 2027: the definition of mis-selling, the agents' Code of Conduct, a public DSA list updated within 7 days, consent default 'No', sales contact 09:00–19:00, the eleven dark patterns with examples, a 30-day feedback call and a 30-day mis-selling complaint window. Retrieval must answer from v1.0 until then."
 
 [[documents]]
 doc_code = "SLS-PBK-005"
@@ -650,7 +650,7 @@ classification = "internal"
 source_format = "md"
 owner_role = "Head of Partnerships"
 approver = "Chief Risk Officer"
-versions = [{ version = "1.0", status = "effective", effective_date = 2025-11-03 }]
+versions = [{ version = "1.0", status = "effective", effective_date = 2025-12-08 }]
 notes = "BC model: who can be a BC, due diligence, agent IDs, permitted activities, cash limits, the commercial-bank text on offline transactions as the research found, training and certification, monitoring, customer grievance at BC points, termination. Edge cases: a BC agent who is also a customer; a BC point that keeps customer cards."
 
 # ── Marketing ───────────────────────────────────────────────────────────────────────────
@@ -700,7 +700,7 @@ classification = "internal"
 source_format = "md"
 owner_role = "Head of Marketing"
 approver = "Head of Marketing"
-versions = [{ version = "2026.1", status = "effective", effective_date = 2026-09-14 }]
+versions = [{ version = "2026.1", status = "effective", effective_date = 2026-09-21 }]
 notes = "Diwali, Durga Puja, Onam, Pongal, Eid, Christmas campaigns: offers, cashback rules and caps, fraud spikes in festive season, capacity planning with engineering, messaging limits, no lottery-style incentives. Edge cases: cashback reversal on a refunded purchase; a festive SMS outside permitted hours."
 
 [[documents]]
@@ -769,7 +769,7 @@ versions = [
   { version = "1.0", status = "superseded", effective_date = 2025-06-02 },
   { version = "2.0", status = "effective", effective_date = 2026-11-23 },
 ]
-notes = "Standard Webhooks style: webhook-id, webhook-timestamp, webhook-signature headers, the signed content, a 5-minute timestamp tolerance, the retry schedule (state it precisely; the research has the 75 h 35 min total). v1.0 signs with the scheme the research says was current before 18 Nov 2026; v2.0 moves to its replacement and gives a migration window. Edge cases: an event redelivered at hour 20 after being processed at hour 0 (dedupe by webhook-id for longer than the retry schedule); a receiver whose clock is 6 minutes off."
+notes = "Standard Webhooks style: webhook-id, webhook-timestamp, webhook-signature headers, the signed content, a 5-minute timestamp tolerance, the retry schedule (state it precisely; the research has the 75 h 35 min total). v1.0 keeps webhook-ids for 72 hours, too short for the schedule, and v2.0 corrects it to 80 hours. v1.0 signs with the scheme the research says was current before 18 Nov 2026; v2.0 moves to its replacement and gives a migration window. Edge cases: an event redelivered at hour 20 after being processed at hour 0 (dedupe by webhook-id for longer than the retry schedule); a receiver whose clock is 6 minutes off."
 
 [[documents]]
 doc_code = "ENG-GDL-004"

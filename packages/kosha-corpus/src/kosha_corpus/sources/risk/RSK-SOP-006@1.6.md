@@ -112,9 +112,9 @@ Entering an event in this register never delays or replaces an external report.
 
 **7.1 Severity boundary.** A duplicate settlement file pays ₹10,00,000 twice. The loss is exactly ₹10,00,000, which meets "₹10,00,000 or more": Level 1. If the duplicate were ₹9,99,999 it would be Level 2.
 
-**7.2 Reporting deadline.** On Thursday 4 September 2025 an analyst finds a Level 2 loss of ₹4,20,000. The report to Operational Risk is due by end of Friday 5 September 2025. Root-cause review is due within 10 working days: Thursday 18 September 2025 (the day of noticing is not counted).
+**7.2 Reporting deadline.** On Thursday 4 September 2025 an analyst finds a Level 2 loss of ₹4,20,000. The report to Operational Risk is due by end of Friday 5 September 2025. Root-cause review is due within 10 working days: Wednesday 17 September 2025. The day of noticing is not counted; Saturday 6 September is a first Saturday and counts, Saturday 13 September is a second Saturday and does not (assuming no Partner Bank holiday).
 
-**7.3 Near miss.** On Wednesday 3 September 2025 reconciliation stops a payout file carrying ₹12,00,000 of duplicate credits before posting. No money moves. It is a near miss: potential exposure ₹12,00,000, net loss ₹0. The report is due within 5 working days: Wednesday 10 September 2025.
+**7.3 Near miss.** On Wednesday 3 September 2025 reconciliation stops a payout file carrying ₹12,00,000 of duplicate credits before posting. No money moves. It is a near miss: potential exposure ₹12,00,000, net loss ₹0. The report is due within 5 working days: Tuesday 9 September 2025 (Thursday 4, Friday 5, Saturday 6, Monday 8 and Tuesday 9 September; Saturday 6 is a first Saturday and counts).
 
 **7.4 Several categories and a recovery.** A UPI switch outage on Tuesday 2 September 2025 caused debits without credit. Compensation paid under RSK-SOP-003 is 864 days of delay at ₹100 = ₹86,400, and the vendor later credits ₹50,000 under its service agreement. The event is entered once: primary category System or vendor outage, secondary Payment processing failure. Gross loss ₹86,400; recoveries ₹50,000; net loss ₹36,400. The level is set on the gross figure, so it stays Level 3.
 

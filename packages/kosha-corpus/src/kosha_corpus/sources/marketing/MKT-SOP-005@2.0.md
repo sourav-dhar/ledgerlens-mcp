@@ -70,7 +70,7 @@ The approver of a header request reviews the justification against the number of
 
 ### 5.3 Header lifecycle
 
-A header or template that has not carried traffic for 90 days (or the period the Authority sets) is deactivated automatically by the access provider. It can be reactivated on request. Seasonal headers are therefore reactivated deliberately: CRM files the reactivation request at least 10 business days before the campaign's first send and records the date on the campaign brief.
+A header or template that has not carried traffic for 90 days (or the period the Authority sets) is deactivated automatically by the access provider. It can be reactivated on request. Seasonal headers are therefore reactivated deliberately: CRM files the reactivation request at least 10 working days before the campaign's first send and records the date on the campaign brief.
 
 ## 6 Content template registration
 
@@ -161,13 +161,13 @@ When a header is blacklisted, the sender's traffic is suspended until a review o
 
 ### 10.3 Complaints
 
-A recipient must complain about a UCC within 7 days of receiving the message. The access provider tells the sender immediately on a complaint. Kosha's CRM team investigates within 2 business days and records the root cause; repeated complaints about one template lead to its suspension pending review.
+A recipient must complain about a UCC within 7 days of receiving the message. The access provider tells the sender immediately on a complaint. Kosha's CRM team investigates within 2 working days and records the root cause; repeated complaints about one template lead to its suspension pending review.
 
 ## 11 Worked examples and edge cases
 
 1. **OTP at minute 35.** A Customer starts a payment at 14:00 IST; because of a delivery retry the OTP leaves Kosha at 14:35 IST. Thirty minutes have passed, so it is a service message and goes on the `-S` template. The same OTP at 14:25 IST would be transactional on the `-T` header.
 2. **Four-variable template.** A loan offer template has the variables name, amount, rate and link. Four variables exceed the default of three. The Chief Compliance Officer's delegate records the justification, each variable is tagged, and the fixed-text share is checked. With 50 fixed characters and four variables of 30 characters each, the share is 50 / (50 + 120) = 29.4%: rejected. With 60 fixed characters it is 60 / 180 = 33.3%: accepted.
-3. **Seasonal header unused for 100 days.** KOSHAF-P last carried traffic on 3 March 2027; by 11 June 2027 it has been idle 100 days and is deactivated. For a campaign starting 1 September, CRM files reactivation at least 10 business days earlier.
+3. **Seasonal header unused for 100 days.** KOSHAF-P last carried traffic on 3 March 2027; by 11 June 2027 it has been idle 100 days and is deactivated. For a campaign starting 1 September, CRM files reactivation at least 10 working days earlier.
 4. **One template, two headers.** Marketing asks for the identical wording on KOSHAF-P and KOSHAF-S. Refused: a template links to one header. Register two templates, and check that the wording is genuinely suitable for each category.
 5. **Opt-out and opt-in.** A Customer revokes promotional consent on 10 November. A campaign proposes asking again on 8 January (59 days later): barred. The earliest date to ask is 8 February. If the Customer switches the preference back on in the app on 20 November, Kosha may message them, but must not have solicited it.
 6. **Blacklist during Diwali week.** A Kosha promotional header is blacklisted. Traffic stops until the review is recorded or 7 days pass, whichever is earlier. CRM does not move the campaign to a partner's header. A second, separately registered Kosha header is used only if registered beforehand.

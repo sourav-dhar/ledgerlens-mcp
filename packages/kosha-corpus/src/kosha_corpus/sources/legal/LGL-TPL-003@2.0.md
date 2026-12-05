@@ -49,7 +49,7 @@ revision_history:
 | Report to CERT-In | Kosha noticing, or being brought to notice | **6 hours** |
 | Notice to each affected Data Principal | Awareness of the breach | Without delay |
 | Detailed report to the Data Protection Board (from 13 May 2027) | Awareness | **72 hours** (extendable by the Board on written request) |
-| Report to the RBI by the Partner Bank | As the RBI notifies from time to time | [As notified] |
+| Report to the RBI by the Partner Bank | As the RBI notifies from time to time; where its clock runs from detection, the Processor's own detection counts | [As notified] |
 
 4.4 The Processor shall give Kosha the facts it needs for these reports: nature, extent and timing, likely consequences, steps taken and a contact (DPDP Rules, r.7).
 
@@ -79,7 +79,7 @@ The Processor shall help Kosha respond to a request of a Data Principal (access,
 
 ## 8 Audit and inspection (Mandatory)
 
-8.1 Kosha, the Partner Bank and their internal and external auditors and agents may audit the Processor's systems, records and premises used for the services on [10 business days'] notice, or without notice after an incident, and shall receive audit reports.
+8.1 Kosha, the Partner Bank and their internal and external auditors and agents may audit the Processor's systems, records and premises used for the services on [10 working days'] notice, or without notice after an incident, and shall receive audit reports.
 
 8.2 The **Reserve Bank of India** may access the Processor's records on the services and **inspect** the Processor. This right cannot be waived and needs no notice.
 
@@ -118,7 +118,7 @@ The agreement is governed by Indian law; the courts at [City] have jurisdiction.
 
 **14.1 Breach found on a Sunday.** The Processor, a Tier 1 vendor, detects a breach at 03:10 on Sunday 16 May 2027. Clause 4.2 requires notice by 04:10. Kosha is brought to notice at 04:10, so the CERT-In report is due by 10:10 on the same Sunday, and the detailed report to the Data Protection Board by 04:10 on Wednesday 19 May. No weekend or holiday extension applies. If the Processor had waited until Monday 09:00, it would be in breach of clause 4.2 by 28 hours and 50 minutes, and any regulatory clock that runs from the Processor's own detection would already have expired.
 
-**14.2 Late notice, clock from noticing.** The Processor detects at 22:00 on Saturday and tells Kosha at 02:00 on Sunday. CERT-In's six hours run from when Kosha is brought to notice (02:00) and end at 08:00. The Processor has still missed its notification period by three hours, which is a contractual breach.
+**14.2 Late notice, clock from noticing.** A Tier 1 Processor detects at 22:00 on Saturday and tells Kosha at 02:00 on Sunday. CERT-In's six hours run from when Kosha is brought to notice (02:00) and end at 08:00. The Processor's Tier 1 limit of one hour ended at 23:00, so it has missed its notification period by three hours, which is a contractual breach.
 
 **14.3 Sub-processor outside India.** A Tier 2 Processor wants to use an analytics sub-processor in another country. Without Kosha's written consent it is prohibited. Kosha consents only if the data is not payment-system data or digital lending data that has to stay in India, the transfer meets r.15, and clauses 4, 8 and 10 flow down. Masked analytics data may qualify.
 

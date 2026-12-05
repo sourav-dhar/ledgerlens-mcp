@@ -20,6 +20,8 @@ revision_history:
 
 1.2 Charges are shown in the Product Catalogue and Schedule of Charges (SLS-POL-001). If these terms and the Schedule differ on an amount, the Schedule governs.
 
+1.3 **Working days.** Unless a clause says otherwise, a working day is every day except Sundays, the second and fourth Saturdays and public holidays on the Partner Bank's holiday list (CORP-GDL-006). Section 10 counts working days the way the RBI's rules do, by the home branch's schedule.
+
 ## 2 Opening and operating your account
 
 2.1 You must be a resident individual aged 18 or over, or a minor acting through a guardian (see 2.4). We open an account only after identifying you under the KYC rules (ONB-SOP-001). Until you complete full KYC your account has the limits shown in the app (ONB-SOP-003).
@@ -102,7 +104,7 @@ revision_history:
 
 8.2 On the death of a sole holder, the nominee may claim by sending the claim form, the death certificate and an identity document. We will settle the claim within **15 calendar days of receiving all the documents**. The nominee receives the money as trustee of the legal heirs. We do not ask for a succession certificate, probate or indemnity bond, **whatever the amount**, if there is a nominee and no court order restraining payment.
 
-8.3 If there is no nominee, no Will and no dispute, a simplified procedure (claim form, indemnity, disclaimers from the other heirs and a legal heir certificate or an independent declaration, with no surety) applies for balances below ₹15 lakh. A balance of exactly ₹15,00,000 is treated case by case; we tell you which route applies before you send documents. Above that amount a succession certificate or equivalent is needed (see CS-SOP-006).
+8.3 If there is no nominee, no Will and no dispute, a simplified procedure (claim form, indemnity, disclaimers from the other heirs and a legal heir certificate or an independent declaration, with no surety) applies for balances up to ₹15 lakh. A balance of exactly ₹15,00,000 is handled under the simplified procedure. The RBI's Directions use both "less than" and "up to" for this limit, so we confirm the route with the Partner Bank before you send documents. Above ₹15 lakh a succession certificate or equivalent is needed (see CS-SOP-006).
 
 8.4 **Joint accounts.** If one of the holders dies, tell us. Cards and standing instructions needing the deceased holder's authority stop. The surviving holder can claim and operate as the account's operating instruction provides. A nominee's right arises only after **all** the holders have died.
 
@@ -126,7 +128,7 @@ revision_history:
 
 10.1 We send an SMS alert for every electronic banking transaction. Report an unauthorised transaction at once, in the app or by phone, which are available at all times. We give a complaint number and time on first contact.
 
-10.2 Your liability depends on whose fault it is and how quickly you report. Working days are counted by the home branch's schedule and **do not include the day you receive our communication**.
+10.2 Your liability depends on whose fault it is and how quickly you report. Here, working days are counted as the RBI counts them, by the home branch's schedule, and **do not include the day you receive our communication**.
 
 | Situation | Your liability |
 |---|---|
@@ -138,11 +140,11 @@ revision_history:
 
 10.3 Within **10 working days** of your report we credit the amount (a "shadow reversal"), value-dated to the date of the transaction, without waiting for any insurance claim. We settle the complaint within the Board-set time, not more than 90 days, and the burden of proving that you are liable is on us.
 
-10.4 **Examples.** We message you on Monday 2 March 2026 about an unauthorised ₹8,000 UPI debit from a savings account (assume no holidays). Report by Thursday 5 March (the third working day): liability **zero**. Report on Friday 6 March (the fourth): liability is the lower of ₹8,000 and ₹10,000, which is ₹8,000. For a ₹25,000 debit reported on the sixth working day: ₹10,000 on a regular savings account, ₹5,000 on a BSBD account. If you read out your OTP to a caller, you bear the whole ₹25,000 until you report.
+10.4 **Examples.** We message you on Monday 2 March 2026 about an unauthorised ₹8,000 UPI debit from a savings account (assume the home branch works Monday to Friday and there are no holidays). Report by Thursday 5 March (the third working day): liability **zero**. Report on Friday 6 March (the fourth): liability is the lower of ₹8,000 and ₹10,000, which is ₹8,000. For a ₹25,000 debit reported on the sixth working day: ₹10,000 on a regular savings account, ₹5,000 on a BSBD account. If you read out your OTP to a caller, you bear the whole ₹25,000 until you report.
 
 ## 11 Complaints
 
-Complain in the app. We reply within 30 days. If you are not satisfied you can go to the Internal Ombudsman's review and then the RBI Ombudsman. The stages, the limits and the time limits are in LGL-POL-004.
+Complain in the app. We reply within 30 days. If we reject your complaint in whole or in part, the Internal Ombudsman's review is automatic: it happens before our final reply goes out and you do not need to ask. If you are still not satisfied you can go to the RBI Ombudsman. The stages, the limits and the time limits are in LGL-POL-004.
 
 ## 12 Related documents
 

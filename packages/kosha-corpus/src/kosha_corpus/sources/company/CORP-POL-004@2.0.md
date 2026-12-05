@@ -3,7 +3,7 @@ doc_code: CORP-POL-004
 version: "2.0"
 review_due: 2027-09-01
 regulatory_refs:
-  - "Reserve Bank of India (Commercial Banks – Cybersecurity, Technology: Risk, Resilience and Assurance Framework) Directions, 2026 (31 July 2026, updated 1 October 2026), paras 7, 19(7), 22(2), 163-174, 182, 189, 195"
+  - "Reserve Bank of India (Commercial Banks – Cybersecurity, Technology: Risk, Resilience and Assurance Framework) Directions, 2026 (31 July 2026), paras 7, 19(7), 22(2), 163-174, 182, 189, 195"
   - "CERT-In Directions under section 70B(6) of the Information Technology Act, 2000, No. 20(3)/2022-CERT-In (28 April 2022)"
   - "ISO 22301 (business continuity management), the best-practice standard the RBI Directions give as an example"
 tags: [bcp, disaster-recovery, rto, rpo, dr-drill, crisis-management, single-region, vendor-continuity]

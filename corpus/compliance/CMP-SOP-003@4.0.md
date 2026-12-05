@@ -19,7 +19,7 @@
 
 | Version | Date | Summary |
 |---|---|---|
-| 4.0 | 2025-12-15 | Moved to FINGate 2.0 report formats and the Commercial Banks – KYC Directions, 2025; separated the Kosha working-day convention from the statutory clocks; added the corrected-STR steps. |
+| 4.0 | 2025-12-15 | Moved to FINGate 2.0 report formats and the Commercial Banks – KYC Directions, 2025; separated the working-day definition from the statutory clocks; added the corrected-STR steps. |
 | 3.2 | 2024-07-01 | Added the v1.14 FINnet 2.0 reporting format. |
 
 > Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
@@ -30,7 +30,7 @@ This SOP sets out how Kosha prepares and files reports to the Financial Intellig
 
 ## 2 Roles and the reporting-entity arrangement
 
-The Partner Bank is the reporting entity. Its Principal Officer is registered with FIU-IND; Kosha's Principal Officer files on the Partner Bank's FINnet registration under written delegation and keeps a copy of every report (PML Rules r.7(2)). Financial Crime Operations prepares reports. Every STR needs a maker (L2 investigator) and a checker (Head of Financial Crime Operations) before the Principal Officer files. The names of the Designated Director and the Principal Officer are on record with FIU-IND (r.7(1)).
+The Partner Bank is the reporting entity. Its Principal Officer is the officer on record with FIU-IND and files every report on the Partner Bank's FINnet registration, keeping a copy of each (PML Rules r.7(2)). Kosha's Financial Crime Operations prepares the reports and hands them to the Principal Officer; Kosha has no officer of its own who files. Every STR needs a maker (L2 investigator) and a checker (Head of Financial Crime Operations) before it goes to the Principal Officer, who files it. The names of the Designated Director and the Principal Officer are on record with FIU-IND (r.7(1)).
 
 ## 3 Reports, thresholds and formats
 
@@ -51,11 +51,11 @@ Report formats on FINGate 2.0: KYC profile `KC1` (individual) and `KC2` (non-ind
 
 ### 4.1 Monthly reports
 
-The PML Rules say "by the 15th day of the succeeding month". The sources Kosha relies on state no carry-over when the 15th is a Sunday or holiday. Kosha's rule (internal, not regulatory) is to file on the last working day before the 15th. A CTR for cash handled in March is due by 15 April; January 2026 reports were due by 15 February 2026, a Sunday, so Kosha filed by Saturday 14 February 2026.
+The PML Rules say "by the 15th day of the succeeding month". The sources Kosha relies on state no carry-over when the 15th is a Sunday or holiday. Kosha's rule (internal, not regulatory) is: when the 15th is a Sunday or a holiday, file on the last working day before it. A CTR for cash handled in March is due by 15 April. May 2025 reports were due by 15 June 2025, a Sunday. Saturday 14 June 2025 was a second Saturday, not a working day, so Kosha filed by Friday 13 June 2025.
 
 ### 4.2 Counting working days for an STR
 
-The statutory outer limit is **seven working days** after the Principal Officer is satisfied that the transaction is suspicious. The PML Rules say "promptly"; the seven-working-day limit comes from FIU-IND's FAQ and runs from the Principal Officer being satisfied, not from the alert date. Kosha counts every day other than a Sunday or a public holiday as a working day, so Saturdays count. This is the cautious reading because it gives the earlier deadline. The day of satisfaction is day 0.
+The statutory outer limit is **seven working days** after the Principal Officer is satisfied that the transaction is suspicious. The PML Rules say "promptly"; the seven-working-day limit comes from FIU-IND's FAQ and runs from the Principal Officer being satisfied, not from the alert date. Kosha counts working days (working day as defined in CORP-GDL-006): every day except Sundays, the second and fourth Saturdays, and public holidays on the Partner Bank's list. Saturdays that are not a second or fourth Saturday count. The day of satisfaction is day 0, and day 1 is the next working day.
 
 Each day of delay in filing, and each day of delay in rectifying a mis-reported transaction, is a separate violation (r.8(4)); the penalty is ₹10,000 to ₹1,00,000 per failure (PMLA s.13(2)).
 
@@ -92,7 +92,7 @@ The fact that records are maintained, or that information is furnished to FIU-IN
 
 1. **Exactly ₹10,00,000 in cash.** A Customer deposits ₹10,00,000 at a cash deposit machine on 3 March. Not a CTR item: the rule is "more than" ₹10,00,000. A deposit of ₹10,00,001 is. Both are reviewed under CMP-SOP-002 for `structuring`.
 2. **Five deposits aggregating above ₹10 lakh.** Five cash deposits of ₹2,50,000 each in a month in one Account total ₹12,50,000, more than the threshold although each is far below it. Reportable as a connected series, due by the 15th of the next month.
-3. **Attempted and abandoned transaction.** A walk-in at a Partner Bank cash point tries to deposit ₹14,00,000, then leaves when asked for PAN. No money moved but the attempt is reportable as an STR if the Principal Officer is satisfied. Suppose the Principal Officer records satisfaction on Monday 5 January 2026; counting Tuesday 6 January as day 1, the STR is due by Tuesday 13 January 2026 (Saturday 10 January counts, Sunday 11 January does not).
+3. **Attempted and abandoned transaction.** A walk-in at a Partner Bank cash point tries to deposit ₹14,00,000, then leaves when asked for PAN. No money moved but the attempt is reportable as an STR if the Principal Officer is satisfied. Suppose the Principal Officer records satisfaction on Monday 5 January 2026; counting Tuesday 6 January as day 1, the STR is due by Wednesday 14 January 2026 (days 1 to 4 are Tuesday 6 to Friday 9 January; Saturday 10 January is a second Saturday and Sunday 11 January a Sunday, neither counts; days 5 to 7 are Monday 12 to Wednesday 14 January, assuming no public holiday on the Partner Bank's list in the period).
 4. **Counterfeit note.** A ₹500 note in a ₹5,000 deposit is found to be counterfeit. No CTR threshold is crossed, yet a CCR is due by the 15th of the next month, because the CCR has no value threshold.
 5. **NPO receipts.** A registered non-profit organisation receives ₹12,00,000 by NEFT in a month. An NTR is due: NTR covers all receipts, not only cash, and the NPO's record must be registered on NITI Aayog's DARPAN portal (KYC Directions 2025 para 51).
 6. **Split cross-border payments.** A remittance of ₹4,90,000 is followed by one of ₹30,000. Each is below the "more than ₹5,00,000" line, so no CBWTR is due for either. The Rules do not say how split wires are aggregated, so Kosha sends the pair to alert review for an STR assessment rather than filing a CBWTR.

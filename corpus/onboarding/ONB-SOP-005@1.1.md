@@ -150,7 +150,7 @@ A Customer tells Kosha on Friday 21 June 2024 that she has moved. Kosha takes he
 
 - A Customer refuses consent for download: collect documents afresh.
 - A Customer's minor account converts to a normal account at 18: send an update request (ONB-SOP-009 §7).
-- A foreign national Customer: the CKYC record uses the residential status "Foreign National" and the address proof rules for foreign nationals in ONB-SOP-007.
+- A foreign national Customer: the CKYC record uses the residential status "Foreign National" and the address-proof rule for foreign nationals in ONB-GDL-006.
 - A downloaded record is complete and current but Kosha wants more for the risk profile: Kosha may ask for more documents under section 6.2, item 5.
 
 ## 9 Records

@@ -28,7 +28,7 @@ effective date.
 |---|---|
 | Board of Directors; Audit Committee; Risk Management Committee; Customer Service Committee | Kosha's board committees |
 | Chief Executive Officer, Chief Technology Officer, Chief Risk Officer, Chief Compliance Officer, Chief Information Security Officer (reports to the CEO, not to the CTO), Chief People Officer, General Counsel, Company Secretary, Data Protection Officer | Executives |
-| Designated Director; Principal Officer | PMLA roles; the Principal Officer files with FIU-IND for the Partner Bank, supported by Kosha's Financial Crime Operations |
+| Designated Director; Principal Officer | PMLA roles of the Partner Bank. The Principal Officer is the Partner Bank's officer on record with FIU-IND and files every report; Kosha's Financial Crime Operations prepares them. Kosha has no delegate who files |
 | Principal Nodal Officer; Nodal Officers; Internal Ombudsman (at the Partner Bank) | Grievance redress |
 | Heads of: Onboarding Operations, KYC Operations, KYC Compliance, Financial Crime Operations, Fraud Analytics, Fraud Operations, Disputes, Payment Operations, Card Operations, Operational Risk, Customer Experience, Customer Service Operations, Products, Sales, Corporate Sales, Growth, Partnerships, Marketing, CRM, Platform Engineering, Developer Experience, Site Reliability Engineering | Owners named in the catalogue |
 | Support tiers | L1 (chat, phone, email), L2 specialists (disputes, KYC, cards, fraud), L3 (operations and engineering) |
@@ -46,6 +46,7 @@ procedure refers to a status or a field):
 | Dispute reason | `unauthorised`, `goods_not_received`, `duplicate`, `amount_mismatch`, `failed_but_debited`, `credit_not_received` |
 | Review priority | `low`, `normal`, `high`, `urgent` |
 | Identifiers | CIF number (10 digits), UTR, RRN, VPA; system IDs are prefixed (`cus_`, `acc_`, `txn_`, `dsp_`, `alr_`) |
+| Working day | Every day except Sundays, the second and fourth Saturdays, and public holidays on the Partner Bank's holiday list (defined in CORP-GDL-006). A rule that counts days differently (calendar days, or a regulator's own definition) says so where it is used |
 | Glossary | Use the repository's [GLOSSARY.md](../../GLOSSARY.md) terms ("Customer", not "user"; "Freeze", "Lien" and "Hold" are different things; "dormant" and "inoperative" are different things) |
 
 ## 2. The source file

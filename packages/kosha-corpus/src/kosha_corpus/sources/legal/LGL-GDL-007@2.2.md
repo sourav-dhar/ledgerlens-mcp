@@ -9,7 +9,7 @@ regulatory_refs:
   - "Digital Personal Data Protection Rules, 2025, r.7"
 tags: [vendor, outsourcing, contract, audit, incident-reporting, sub-contracting, exit, tiering]
 revision_history:
-  - { version: "2.2", date: 2026-08-17, summary: "Added the RBI six-hour report for incidents detected by a service provider (clock runs from the provider's detection) under the 31 July 2026 Directions; vendor notification periods shortened to 1 hour for Tier 1 and 2 hours for Tier 2." }
+  - { version: "2.2", date: 2026-08-17, summary: "Added the RBI six-hour report for incidents detected by a service provider (clock runs from the provider's detection) under the 31 July 2026 Directions; vendor notification periods aligned with LGL-TPL-003 (1 h Tier 1, 2 h Tier 2)." }
   - { version: "2.1", date: 2025-12-01, summary: "Re-cited to the consolidated outsourcing Directions of 28 November 2025." }
 ---
 
@@ -72,12 +72,12 @@ revision_history:
 
 6.1 The vendor must tell Kosha at once, in the hours in section 4, on any day. Kosha tells the Partner Bank immediately.
 
-6.2 The clocks that follow:
+6.2 The clocks that follow. CERT-In's six hours run from the moment Kosha notices the incident or is brought to notice of it; the RBI's six hours run from detection, and for an incident that a vendor detects, from the vendor's own detection:
 
 | Clock | Runs from | Limit |
 |---|---|---|
 | Report to CERT-In | Kosha noticing, or being brought to notice | 6 hours |
-| Report to the RBI of a cyber incident (2026 Directions) | Detection | 6 hours; for a vendor-detected incident, **from the vendor's detection** |
+| Report to the RBI of a cyber incident (2026 Directions) | Detection, including a vendor's own detection | 6 hours; for a vendor-detected incident, **from the vendor's detection** |
 | Breach of customer information at an outsourced vendor | When it occurs | Partner Bank tells the RBI immediately |
 | Detailed report to the Data Protection Board (from 13 May 2027) | Awareness | 72 hours |
 

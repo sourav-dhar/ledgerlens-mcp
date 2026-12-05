@@ -26,7 +26,7 @@ It covers every AML alert generated on Accounts of the Partner Bank that Kosha o
 | L1 analyst, Financial Crime Operations | Acknowledges and triages the alert; closes it or escalates |
 | L2 investigator, Financial Crime Operations | Investigates, recommends STR or closure |
 | Head of Financial Crime Operations | Owns the rules, thresholds and queues; approves rule changes |
-| Principal Officer | Decides whether an STR is filed (CMP-SOP-003) |
+| Principal Officer (the Partner Bank's officer on record with FIU-IND) | Decides whether an STR is filed and files it (CMP-SOP-003) |
 
 ## 3 Monitoring principles
 
@@ -61,7 +61,7 @@ The deposit band of ₹9,00,000 to ₹10,00,000 is chosen to sit under the ₹10
 | `high` | 4 hours | 1 working day | 3 working days | on L2 recommendation |
 | `critical` | 1 hour | 4 hours | 1 working day | immediately, same day |
 
-Hours run on the clock, 24 hours a day, for `high` and `critical`; days are working days (Monday to Saturday, excluding public holidays on which the Partner Bank's head office is closed). If one Account raises alerts on two typologies, they are merged into one case at the highest severity; the case clock starts at the first alert.
+Hours run on the clock, 24 hours a day, for `high` and `critical`; days are working days (working day as defined in CORP-GDL-006: every day except Sundays, the second and fourth Saturdays, and public holidays on the Partner Bank's list). If one Account raises alerts on two typologies, they are merged into one case at the highest severity; the case clock starts at the first alert.
 
 ## 5 Procedure
 
@@ -80,7 +80,7 @@ Hours run on the clock, 24 hours a day, for `high` and `critical`; days are work
 
 ### 5.3 Escalation to the Principal Officer
 
-L2 escalates to the Principal Officer when it recommends an STR, when a `critical` alert is raised, or when a listed-person or `mule_account` indicator is present. The Principal Officer records a decision within 5 working days of the recommendation arriving. This is an internal control; the statutory seven-working-day STR clock under CMP-SOP-003 §5 starts only when the Principal Officer is satisfied, and delaying that decision to gain time is itself a control failure.
+L2 escalates to the Principal Officer when it recommends an STR, when a `critical` alert is raised, or when a listed-person or `mule_account` indicator is present. The Principal Officer records a decision within 5 working days (working day as defined in CORP-GDL-006) of the recommendation arriving. This is an internal control; the statutory seven-working-day STR clock under CMP-SOP-003 §5 starts only when the Principal Officer is satisfied, and delaying that decision to gain time is itself a control failure.
 
 ### 5.4 Closure reasons
 
@@ -101,7 +101,7 @@ An alert becomes an STR only when the Principal Officer is satisfied that the tr
 
 ## 7 Edge cases and worked examples
 
-1. **Connected cash deposits above ₹10 lakh in a month.** A Customer with `savings_regular` makes five cash deposits in March of ₹2,40,000 each, total ₹12,00,000. No single deposit nears ₹10 lakh and `structuring` does not fire on the first limb. The monthly aggregate is more than ₹10,00,000, so the second limb fires at the fifth deposit, at `medium`. Separately, the aggregate is a cash transaction report item due by 15 April (CMP-SOP-003 §4). If the same Customer deposited ₹10,00,000 exactly in total, no report is due but the alert is still reviewed.
+1. **Connected cash deposits above ₹10 lakh in a month.** A Customer with `savings_regular` makes five cash deposits in March of ₹2,40,000 each, total ₹12,00,000. No single deposit nears ₹10 lakh and `structuring` does not fire on the first limb. The monthly aggregate is more than ₹10,00,000, so the second limb fires at the fifth deposit, at `medium`. Separately, the aggregate is a cash transaction report item due by 15 April (CMP-SOP-003 §4). If the same Customer deposited ₹10,00,000 exactly in total, no report is due and the second limb does not fire, because it needs more than ₹10,00,000.
 2. **Dormant Account reactivated by a standing instruction.** An Account has had no Customer-initiated activity for 14 months and is `dormant`. A standing instruction for ₹1,50,000 executes on its due date. A standing instruction is not Customer-initiated activity, so it does not clear dormancy and the first limb of `dormant_reactivation` does not fire. The alert fires if the instruction was created or changed in the last 30 days, or if a credit of ₹1,50,000 or more arrives and leaves within 24 hours (then `rapid_movement` also fires; merge). L1 closes as `explained_by_profile` only if the mandate pre-dates the dormancy and the amount matches its history; otherwise escalate.
 3. **Severity clock.** A `high` alert is raised on Monday 9 March 2026 at 08:40 IST. L1 must acknowledge by 12:40 IST, finish triage by Tuesday 10 March, and L2 must complete by Thursday 12 March.
 4. **Inoperative Account.** An Account with no Customer-initiated activity for 26 months receives a ₹30,000 credit. Because activity on an inoperative Account before re-KYC fires `dormant_reactivation`, the alert is raised; the credit may be received but the Account is not operated until re-KYC under ONB-SOP-004.

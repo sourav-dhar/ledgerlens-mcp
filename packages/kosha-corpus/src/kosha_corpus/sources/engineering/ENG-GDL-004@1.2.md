@@ -128,7 +128,7 @@ Two workers send the same key 50 milliseconds apart. The second gets `409 idempo
 
 ### 6.3 A key reused next week
 
-A payout was created on 1 December 2026 at 10:00:00 UTC with key K. A scheduler re-sends the same request with key K on 8 December. The key expired on 2 December at 10:00:00, so Kosha sees a new request and creates a second payment. The 10-minute duplicate check (section 7) does not help, because the first payment is a week old. Persist keys per payout and never reuse them across days.
+A payout was created on 1 December 2025 at 10:00:00 UTC with key K. A scheduler re-sends the same request with key K on 8 December. The key expired on 2 December at 10:00:00, so Kosha sees a new request and creates a second payment. The 10-minute duplicate check (section 7) does not help, because the first payment is a week old. Persist keys per payout and never reuse them across days.
 
 ### 6.4 Same key, different body
 
@@ -140,7 +140,7 @@ A client sends key K with `amount_paise` 50, below the 100-paise minimum, and ge
 
 ### 6.6 The expiry boundary
 
-A key is first used at 2026-12-05T09:00:00Z. A replay at 2026-12-06T08:59:59Z returns the stored response. A request at 2026-12-06T09:00:00Z is a new request.
+A key is first used at 2025-12-05T09:00:00Z. A replay at 2025-12-06T08:59:59Z returns the stored response. A request at 2025-12-06T09:00:00Z is a new request.
 
 ### 6.7 A snapshot that is out of date
 

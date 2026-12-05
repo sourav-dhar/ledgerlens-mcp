@@ -81,7 +81,7 @@ This policy tells Customers how to complain to Kosha, what Kosha will do and by 
 
 6.3 **Conditions.** The complaint must be addressed to the Ombudsman directly (a copy marked to the Ombudsman does not count); must not be made through an advocate unless the advocate is the aggrieved person; must first have been made to Kosha or the Partner Bank in writing with proof; must not be pending or settled before the Ombudsman, a court, tribunal or arbitrator on the same grievance (criminal proceedings and a police investigation are not "the same grievance"); and must be within limitation.
 
-6.4 **Limitation: 90 days.** Under RB-IOS 2026 the complaint must reach the Ombudsman within **90 days** of the end of the 30-day wait, or of Kosha's last communication, whichever is later. Under the 2021 scheme it was one year.
+6.4 **Limitation: 90 days.** Under RB-IOS 2026 the complaint must reach the Ombudsman within **90 days** of the end of the 30-day wait, or of Kosha's last communication, whichever is later. Where Kosha replies within the 30 days, the wait still ends on day 30, which is then the later date, so the 90 days run from the end of the wait. Under the 2021 scheme the limit was one year.
 
 6.5 **Compensation.** The Ombudsman may award up to **₹30 lakh** for the consequential loss, plus up to **₹3 lakh** for loss of time, expenses and harassment. There is no cap on the amount in dispute. (Under the 2021 scheme the limits were ₹20 lakh and ₹1 lakh.)
 
@@ -101,7 +101,7 @@ This policy tells Customers how to complain to Kosha, what Kosha will do and by 
 
 **8.1 Day 20, no reply.** You complain on 12 August 2026 and hear nothing. On 1 September (day 20) you ask the RBI Ombudsman to take up the matter. It is **not maintainable**: 30 days have not passed and no longer RBI, NPCI or card-network timeline applies. The earliest date is 12 September 2026, the day after the 30 days end on 11 September. If instead Kosha had replied on 1 September rejecting your complaint, you may go to the Ombudsman at once.
 
-**8.2 Reply on day 29, filing on day 125.** Kosha replies on 10 September 2026 (day 29). The last communication is 10 September, so the 90 days end on 9 December 2026 (day 119). You file on 15 December (day 125): **time-barred**. Under the 2021 scheme you would have had one year and the same complaint would have been in time.
+**8.2 Reply on day 29, filing on day 125.** You complain on 12 August 2026 and Kosha replies on 10 September 2026 (day 29). The 30-day wait ends on 11 September (day 30), which is later than the reply, so the 90 days run from 11 September and end on 10 December 2026 (day 120). You file on 15 December (day 125): **time-barred**. Under the 2021 scheme you would have had one year and the same complaint would have been in time.
 
 **8.3 Holding letter extends the clock.** No substantive reply comes; on 25 September (day 44) Kosha writes that it is still looking into the matter. The wait ended on 11 September; the last communication is 25 September; the later date governs, so the deadline is 24 December 2026.
 

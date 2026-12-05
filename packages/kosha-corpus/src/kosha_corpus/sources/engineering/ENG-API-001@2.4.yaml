@@ -53,10 +53,10 @@ info:
       - "Reserve Bank of India (Commercial Banks - Know Your Customer) Directions, 2025"
     tags: [openapi, accounts, payments, kyc, webhooks, oauth, idempotency, problem-details]
     revision_history:
-      - { version: "2.4", date: 2026-10-05, summary: "Added validateVpa and partner_reference on V-CIP sessions; documented the account.status_changed and vcip.session_completed events; extended the sunset of getPaymentStatusLegacy to 31 March 2027." }
-      - { version: "2.3", date: 2026-06-15, summary: "Documented RateLimit-Policy and RateLimit headers; added duplicate_payment_suspected and allow_duplicate." }
+      - { version: "2.4", date: 2026-10-05, summary: "Documented the account.status_changed and vcip.session_completed events; extended the sunset of getPaymentStatusLegacy to 31 March 2027." }
+      - { version: "2.3", date: 2026-06-15, summary: "Documented RateLimit-Policy and RateLimit headers." }
       - { version: "2.2", date: 2026-04-01, summary: "Added authentication_id on createPayment for individual-customer accounts (two-factor authentication Directions in force from 1 April 2026)." }
-      - { version: "2.1", date: 2026-03-02, summary: "Idempotency-Key documented as a quoted string; token lifetimes updated." }
+      - { version: "2.1", date: 2026-03-02, summary: "Idempotency-Key documented as a quoted string; token lifetimes updated; validateVpa, partner_reference on V-CIP sessions, duplicate_payment_suspected and allow_duplicate documented." }
       - { version: "2.0", date: 2025-09-30, summary: "Marked getPaymentStatusLegacy deprecated; the KYC resource moved to general availability." }
       - { version: "1.0", date: 2024-03-18, summary: "First public release: accounts and payments." }
 servers:
@@ -125,7 +125,7 @@ paths:
                     customer_id: cus_01KR0W2BC7FXPPGX6QJ2V5DNQ9
                     product_code: savings_regular
                     account_number_masked: XXXXXX4821
-                    ifsc: KOSH0000001
+                    ifsc: NLGR0000001
                     currency: INR
                     status: active
                     mode_of_operation: single
@@ -169,7 +169,7 @@ paths:
                 customer_id: cus_01KNH5KMKB59KYA35S2FPGXT93
                 product_code: current
                 account_number_masked: XXXXXX9034
-                ifsc: KOSH0000001
+                ifsc: NLGR0000001
                 currency: INR
                 status: debit_freeze
                 mode_of_operation: single
@@ -347,21 +347,21 @@ paths:
                   rail: upi
                   beneficiary:
                     type: vpa
-                    vpa: meera.s@exmp
+                    vpa: sample.payee@exmp
                   partner_reference: payout-2026-12-05-0417
                   remarks: December reimbursement
                   authentication_id: aut_01KNV4SZ000000000000000417
               neft:
                 summary: NEFT payout of ₹4,50,000.00 to a bank account
                 value:
-                  source_account_id: acc_01KW8800DDAAJMCDBCRK1QTA9G
+                  source_account_id: acc_01KGP1XF3A7QYFR6F0DTHBRA48
                   amount_paise: 45000000
                   rail: neft
                   beneficiary:
                     type: bank_account
                     account_number: "50100234567890"
                     ifsc: EXMP0000045
-                    name: Arjun Traders
+                    name: Sample Traders
                   partner_reference: invoice-88231
       responses:
         "201":
@@ -386,7 +386,7 @@ paths:
                 status: processing
                 beneficiary:
                   type: vpa
-                  vpa: meera.s@exmp
+                  vpa: sample.payee@exmp
                 partner_reference: payout-2026-12-05-0417
                 remarks: December reimbursement
                 utr: null
@@ -467,7 +467,7 @@ paths:
                       type: bank_account
                       account_number_masked: XXXXXX7788
                       ifsc: EXMP0000045
-                      name: Arjun Traders
+                      name: Sample Traders
                     partner_reference: invoice-88190
                     remarks: null
                     utr: "634512345678"
@@ -520,7 +520,7 @@ paths:
                 status: success
                 beneficiary:
                   type: vpa
-                  vpa: meera.s@exmp
+                  vpa: sample.payee@exmp
                 partner_reference: payout-2026-12-05-0417
                 remarks: December reimbursement
                 utr: null
@@ -598,8 +598,8 @@ paths:
       summary: Validate a VPA before paying it
       description: |
         Checks whether a UPI virtual payment address (VPA) is registered and can receive money, and
-        returns the registered name with all but the first letters of each word masked so that the
-        partner can show "Meera S******" to its customer for confirmation. A positive answer is not a
+        returns the registered name with all but the first letter of each word masked, for example
+        `R**** S*****`, so that the partner can show it to its customer for confirmation. A positive answer is not a
         guarantee that a later payment will succeed, because the beneficiary bank can still decline
         or time out. Validation calls are limited to 100 per 60 seconds together with payment
         creation under the `payments_write` policy, and Kosha does not store the VPA beyond the
@@ -618,7 +618,7 @@ paths:
                 vpa:
                   $ref: "#/components/schemas/Vpa"
             example:
-              vpa: meera.s@exmp
+              vpa: sample.payee@exmp
       responses:
         "200":
           description: The validation result.
@@ -635,9 +635,9 @@ paths:
                   registered_name_masked:
                     type: [string, "null"]
               example:
-                vpa: meera.s@exmp
+                vpa: sample.payee@exmp
                 valid: true
-                registered_name_masked: "Meera S*****"
+                registered_name_masked: "R**** S*****"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -1021,7 +1021,7 @@ webhooks:
         `payment.reversed` events to every endpoint subscribed to them whenever a payment changes
         status. Each delivery carries the headers `webhook-id`, `webhook-timestamp` and
         `webhook-signature`, and the `webhook-id` stays the same across every retry of the same
-        event, so receivers must deduplicate on it for at least 80 hours. Respond with any 2xx
+        event, so receivers must deduplicate on it for longer than the whole retry schedule in ENG-GDL-003 (about 75 hours 35 minutes). Respond with any 2xx
         within 15 seconds to acknowledge; any other response, including a redirect, is a failure
         that is retried on the schedule in ENG-GDL-003.
       requestBody:
@@ -1193,9 +1193,9 @@ components:
         type: string
     RateLimit:
       description: |
-        The current state of the most constrained policy, for example `"burst";a=412;w=38`, where
-        `a` is the quota still available and `w` the seconds until the window resets. A positive
-        `a` is not a guarantee that the next request will be served.
+        The current state of the most constrained policy: the quota still available and `w`, the
+        effective window in seconds. A positive remaining quota is not a guarantee that the next
+        request will be served.
       schema:
         type: string
     RetryAfter:
@@ -1405,7 +1405,7 @@ components:
       maxLength: 80
       pattern: '^[A-Za-z0-9._-]{2,64}@[A-Za-z0-9]{2,32}$'
       description: A UPI virtual payment address such as `name@handle`.
-      examples: [meera.s@exmp]
+      examples: [sample.payee@exmp]
     Ifsc:
       type: string
       pattern: '^[A-Z]{4}0[A-Z0-9]{6}$'

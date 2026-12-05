@@ -7,7 +7,7 @@ regulatory_refs:
   - "Bharatiya Nagarik Suraksha Sanhita, 2023, ss.94, 106, 107, 168 (in force 1 July 2024)"
   - "Prevention of Money-laundering Act, 2002, s.12AA"
   - "FIU-IND circular of 2 June 2025 on tipping off, as cited in the MHA/I4C SOP, para 9.1(ii)"
-  - "Reserve Bank – Integrated Ombudsman Scheme, 2026, cl.10(2)"
+  - "Reserve Bank – Integrated Ombudsman Scheme, 2021, cl.10(2)"
 tags: [law-enforcement, freeze, lien, ncrp, cfcfrms, "1930", bnss, grievance, tipping-off]
 revision_history:
   - { version: "2.0", date: 2026-02-02, summary: "Rebuilt around the MHA/I4C SOP of 2 January 2026: hold only the disputed amount, 7-day submission of customer grievances, review timelines, lapse at 90 days." }

@@ -40,7 +40,7 @@ RACI letters: **R** does the work, **A** is accountable and signs off, **C** is 
 | Fraud or unauthorised electronic transaction | L2 fraud queue | Head of Fraud Operations | Head of Disputes; Head of Card Operations (card cases) | Head of Customer Experience |
 | Failed transaction (`failed_but_debited`, `credit_not_received`) | L2 disputes queue | Head of Payment Operations | Head of Disputes | Head of Customer Experience |
 | KYC block or restriction for re-KYC | L2 KYC queue | Head of KYC Operations | Head of KYC Compliance | Customer |
-| Freeze, lien or hold on an Account | Financial Crime Operations (support speaks only as CS-GDL-007 allows) | Head of Financial Crime Operations | General Counsel; Principal Officer | Head of Customer Experience |
+| Freeze, lien or hold on an Account | Financial Crime Operations (support speaks only as CS-GDL-007 allows) | Head of Financial Crime Operations | General Counsel; the Partner Bank's Principal Officer | Head of Customer Experience |
 | Deceased claim (`deceased_claim_pending`) | L2 Customer Service Operations | Head of Customer Service Operations | Chief Compliance Officer | Nodal Officer |
 | Data request or data-rights complaint | Data Protection Officer's office | Data Protection Officer | General Counsel; Chief Information Security Officer | Head of Customer Experience |
 | Contact by the media | L1 takes the name and outlet only | Head of Marketing | General Counsel | Chief Executive Officer |
@@ -108,9 +108,9 @@ Never discourage it. Give the portal address and 14448 and register the complain
 
 ## 7 Worked examples
 
-**Example 1: day 20 with no reply.** A Customer complains in writing on Monday 6 July 2026 and has no reply by Sunday 26 July (day 20). The complaint is not yet maintainable before the Ombudsman: the earliest date is Wednesday 5 August 2026 (day 30). If instead a reply arrived on day 20 and the Customer is dissatisfied, the Customer may file at once.
+**Example 1: day 20 with no reply.** A Customer complains in writing on Monday 6 July 2026 and has no reply by Sunday 26 July (day 20). The complaint is not yet maintainable before the Ombudsman: the earliest date is Thursday 6 August 2026 (day 31), the day after the 30 days end on 5 August. If instead a reply arrived on day 20 and the Customer is dissatisfied, the Customer may file at once.
 
-**Example 2: late filing.** The same Customer receives a reply on Tuesday 4 August 2026 (day 29) and files with the Ombudsman on Sunday 8 November 2026 (day 125). Counted from the reply, the 90 days ran out on Monday 2 November 2026 (on Tuesday 3 November 2026 even if counted from the end of the 30-day wait), so the complaint is out of time either way. Under the 2021 scheme the same Customer would have had a year.
+**Example 2: late filing.** The same Customer receives a reply on Tuesday 4 August 2026 (day 29) and files with the Ombudsman on Sunday 8 November 2026 (day 125). The later of the end of the 30-day wait (Wednesday 5 August 2026) and the reply (4 August) governs, so the 90 days ran to Tuesday 3 November 2026 (to Monday 2 November if counted from the reply alone). The complaint is out of time either way. Under the 2021 scheme the same Customer would have had a year.
 
 **Example 3: two schemes in one week.** A complaint that reached the Ombudsman on 30 June 2026 is decided under the 2021 scheme (₹20 lakh and ₹1 lakh caps); one that reached it on 1 July 2026 is decided under RB-IOS 2026 (₹30 lakh and ₹3 lakh).
 

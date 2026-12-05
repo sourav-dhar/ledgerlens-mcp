@@ -10,7 +10,7 @@ regulatory_refs:
 tags: [salary-account, corporate, kyb, bulk-onboarding, payroll-file, conversion, exit]
 revision_history:
   - { version: "1.3", date: 2025-10-13, summary: "Added the employer-in-screening and NRI-employee edge cases; payroll file now carries amount_paise as an integer; conversion rule restated as three consecutive calendar months with 30 days' notice." }
-  - { version: "1.2", date: 2025-03-17, summary: "Added the bulk-credit API as an alternative to the CSV file." }
+  - { version: "1.2", date: 2025-03-17, summary: "Added a bulk-credit file upload (JSON) as an alternative to the CSV file." }
   - { version: "1.1", date: 2024-08-05, summary: "Employee invitations replaced HR collection of documents." }
   - { version: "1.0", date: 2023-11-20, summary: "First issue." }
 ---
@@ -29,7 +29,7 @@ It applies to Corporate Sales, KYC Operations, Onboarding Operations, Payment Op
 |---|---|
 | Employer | The legal entity that pays salaries into Kosha accounts |
 | KYB | Know-your-business due diligence on the employer, applying CMP-SOP-004 to a legal entity |
-| Payroll file | A CSV or API request listing the salary credits for one pay run |
+| Payroll file | A CSV or JSON file listing the salary credits for one pay run |
 | Salary-stop | No salary credit tagged with the employer's code in three consecutive calendar months |
 
 | Role | Responsibility |
@@ -47,7 +47,7 @@ It applies to Corporate Sales, KYC Operations, Onboarding Operations, Payment Op
 
 1. The employer must employ at least 25 people on payroll (Kosha's own threshold) and must not be an entity Kosha has declined within the last 12 months.
 2. The relationship manager collects: certificate of incorporation or registration, the entity's PAN, the board resolution or authority letter naming signatories, the list of beneficial owners, GST registration, and the latest audited accounts.
-3. KYC Operations completes KYB within 3 business days after complete documents are received (a Kosha target, not a regulatory time limit).
+3. KYC Operations completes KYB within 3 working days after complete documents are received (a Kosha target, not a regulatory time limit).
 4. KYC Operations screens the entity, its directors and its beneficial owners under CMP-SOP-005 and assigns a risk category (`low`, `medium`, `high`) under CMP-SOP-004.
 5. A `high` risk employer needs Enhanced Due Diligence and the written approval of the Head of KYC Compliance as well as the Head of Corporate Sales. A `medium` risk employer needs the Head of Corporate Sales; `low` is approved by the relationship manager's line manager.
 
@@ -59,7 +59,7 @@ The agreement runs for two years and renews for one year at a time. It must cont
 
 1. The employer uploads a roster: `employee_ref`, name, mobile number, date of joining. It must **not** upload Aadhaar or other identity documents.
 2. Onboarding Operations sends each employee an invitation link. The employee completes onboarding under ONB-SOP-001 on their own device, with their own KYC and consent, recorded as in LGL-POL-006. The employer's HR team is only an introducer; the Partner Bank remains responsible for KYC.
-3. Time targets: same business day with e-KYC; next business day when paper documents are used. Invitations lapse after 30 days; reminders go out on day 7 and day 14.
+3. Time targets: same working day with e-KYC; next working day when paper documents are used. Invitations lapse after 30 days; reminders go out on day 7 and day 14.
 4. The account is opened at the KYC level the employee reaches (`min_kyc`, `full_kyc` or `v_cip`). Credits are limited to what that level allows until the employee upgrades under ONB-SOP-003.
 
 ### 4.4 Salary credit files
@@ -67,11 +67,11 @@ The agreement runs for two years and renews for one year at a time. It must cont
 | Format | Detail |
 |---|---|
 | CSV | UTF-8, one header row, columns `employer_code`, `file_ref`, `employee_ref`, `cif_number` (10 digits), `amount_paise`, `value_date`, `narration` |
-| Bulk-credit API | The same fields as JSON; the `file_ref` serves as the idempotency key (ENG-GDL-004) |
+| Bulk-credit file upload | The same fields as JSON, uploaded as a file; the `file_ref` makes a re-upload of the same file harmless (rule 2 below) |
 
 `amount_paise` is an integer: ₹52,000.00 is written `5200000`. Decimals are rejected.
 
-Cut-off: a file received by 16:00 IST on a business day is credited on that day's value date; later files carry the next business day. Processing rules:
+Cut-off: a file received by 16:00 IST on a working day is credited on that day's value date; later files carry the next working day. Processing rules:
 
 1. A file is processed only when the employer's funding equals the file total.
 2. A duplicate `file_ref` is rejected, never credited twice.
@@ -99,7 +99,7 @@ A `potential_match` on the employer, a director or a beneficial owner stops onbo
 
 ### 5.2 An employee who is an NRI
 
-An employee who is, or becomes, a non-resident cannot be given a resident `savings_salary` account. Onboarding Operations applies ONB-SOP-007 to decide the right account. The employee's row in a payroll file is held for up to 5 business days awaiting that outcome, then returned to the employer if the account is still not ready.
+An employee who is, or becomes, a non-resident cannot be given a resident `savings_salary` account. Onboarding Operations applies ONB-SOP-007 to decide the right account. The employee's row in a payroll file is held for up to 5 working days awaiting that outcome, then returned to the employer if the account is still not ready.
 
 ### 5.3 HR sends scans of Aadhaar
 
@@ -107,14 +107,14 @@ If an employer's HR emails scanned Aadhaar cards, Corporate Sales must not use t
 
 ## 6 Worked examples
 
-**Example 1: funding mismatch.** File `PAY-2026-09` has 214 rows totalling `1284500000` paise, that is ₹1,28,45,000. The employer's funding credit is ₹1,28,00,000. The ₹45,000 difference means the file is held, the employer is told, and no part is credited unless the employer instructs a partial run.
+**Example 1: funding mismatch.** File `PAY-2025-09` has 214 rows totalling `1284500000` paise, that is ₹1,28,45,000. The employer's funding credit is ₹1,28,00,000. The ₹45,000 difference means the file is held, the employer is told, and no part is credited unless the employer instructs a partial run.
 
-**Example 2: conversion dates.** An employee's last salary credit is on 28 July 2026. There is none in August, September or October. On 1 November 2026 the job flags the account, the employer confirms the employee has left, and the notice is sent on 2 November. The account becomes `savings_regular` on 3 December 2026 at the earliest. The first full AMB month under the new requirement is January 2027; if the AMB falls to ₹1,700 (shortfall ₹800, 32%, so the 3% slab), the shortfall message goes out on 1 February 2027 and the earliest recovery of the ₹24.00 charge plus ₹4.32 GST is 1 March 2027.
+**Example 2: conversion dates.** An employee's last salary credit is on 28 February 2025. There is none in March, April or May. On 1 June 2025 the job flags the account, the employer confirms the employee has left, and the notice is sent on 2 June. The account becomes `savings_regular` on 3 July 2025 at the earliest. The first full AMB month under the new requirement is August 2025; if the AMB falls to ₹1,700 (shortfall ₹800, 32%, so the 3% slab), the shortfall message goes out on 1 September 2025 and the earliest recovery of the ₹24.00 charge plus ₹4.32 GST is 1 October 2025.
 
-**Example 3: KYB timing.** Complete documents arrive on Tuesday 6 October 2026. The 3-business-day target is met if KYB closes by Friday 9 October 2026. An employer rated `high` needs EDD and the Head of KYC Compliance's approval, so that target does not apply.
+**Example 3: KYB timing.** Complete documents arrive on Tuesday 7 October 2025. The 3-business-day target is met if KYB closes by Friday 10 October 2025. An employer rated `high` needs EDD and the Head of KYC Compliance's approval, so that target does not apply.
 
-**Example 4: late file.** A file arrives at 16:20 IST on Thursday 15 October 2026. It is after the 16:00 IST cut-off, so the value date is Friday 16 October 2026.
+**Example 4: late file.** A file arrives at 16:20 IST on Thursday 9 October 2025. It is after the 16:00 IST cut-off, so the value date is Friday 10 October 2025.
 
 ## 7 Related documents
 
-Digital onboarding: ONB-SOP-001. KYC upgrade: ONB-SOP-003. NRI onboarding: ONB-SOP-007. Due diligence: CMP-SOP-004. Screening: CMP-SOP-005. Schedule of charges: SLS-POL-001. Conduct when visiting an employer's premises: SLS-POL-004. Consent: LGL-POL-006. Data-sharing template: LGL-TPL-003. Records of this SOP (agreement, KYB file, files and returns) are kept for five years after the tie-up ends.
+Digital onboarding: ONB-SOP-001. KYC upgrade: ONB-SOP-003. NRI onboarding: ONB-SOP-007. Due diligence: CMP-SOP-004. Screening: CMP-SOP-005. Schedule of charges: SLS-POL-001. Conduct when visiting an employer's premises: CORP-POL-002 §8. Consent: LGL-POL-006. Data-sharing template: LGL-TPL-003. Records of this SOP (agreement, KYB file, files and returns) are kept for five years after the tie-up ends.

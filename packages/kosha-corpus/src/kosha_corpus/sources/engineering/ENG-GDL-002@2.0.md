@@ -6,12 +6,12 @@ regulatory_refs:
   - "RFC 9700 (BCP 240), Best Current Practice for OAuth 2.0 Security, IETF, January 2025"
   - "RFC 6749, The OAuth 2.0 Authorization Framework; RFC 6750, Bearer Token Usage"
   - "RFC 7636, Proof Key for Code Exchange by OAuth Public Clients (PKCE), September 2015"
-  - "RFC 9449, OAuth 2.0 Demonstrating Proof of Possession (DPoP); RFC 9068, JWT Profile for OAuth 2.0 Access Tokens"
+  - "RFC 9068, JWT Profile for OAuth 2.0 Access Tokens"
   - "draft-ietf-oauth-v2-1, The OAuth 2.1 Authorization Framework (IETF Internet-Draft; not an RFC)"
   - "Reserve Bank of India, Authentication mechanisms for digital payment transactions Directions, 2025 (RBI/2025-26/79, 25 September 2025), in force from 1 April 2026"
 tags: [oauth, authentication, pkce, client-credentials, refresh-token, scopes, mtls, token-lifetime]
 revision_history:
-  - { version: "2.0", date: 2026-03-02, summary: "Re-based on RFC 9700 and the OAuth 2.1 Internet-Draft; access token lifetime cut from 15 to 10 minutes; sender-constrained tokens required for payments:write; PKCE plain removed." }
+  - { version: "2.0", date: 2026-03-02, summary: "Re-based on RFC 9700 and the OAuth 2.1 Internet-Draft; access token lifetime cut from 15 to 10 minutes; tokens for payments:write and kyc:pii bound to the client's mutual TLS certificate; PKCE plain removed." }
   - { version: "1.1", date: 2025-07-31, summary: "Removed the password grant; implicit grant no longer offered." }
   - { version: "1.0", date: 2024-03-18, summary: "First edition for the Public API." }
 ---
@@ -66,7 +66,7 @@ The same credentials may instead be sent in the form body as `client_id` and `cl
 
 ### 3.3 Sender-constrained tokens
 
-An access token carrying `payments:write` or `kyc:pii` is bound to the caller: either to the client's mutual TLS certificate or to a DPoP key (RFC 9449). A stolen bound token is useless without the matching private key. Tokens for read-only scopes are plain bearer tokens and are sent only in the `Authorization: Bearer` header, never in the URL query string.
+An access token carrying `payments:write` or `kyc:pii` is bound to the caller's mutual TLS certificate, so a client authenticated with `tls_client_auth` is the only one that can obtain and use it. A stolen bound token is useless without the matching private key. Tokens for read-only scopes are plain bearer tokens and are sent only in the `Authorization: Bearer` header, never in the URL query string.
 
 ## 4 Authorization code with PKCE
 
@@ -122,7 +122,7 @@ Redirect URIs are compared by **exact string match** at registration and on ever
 | `response_type=token` (implicit) | Redirect with `error=unsupported_response_type` |
 | `code_challenge_method=plain` or no challenge | `invalid_request` |
 | Redirect URI not an exact match | The Customer is shown an error and is not redirected |
-| `access_token` in the query string | `400 invalid_request` (RFC 6750 forbids it in the new design) |
+| `access_token` in the query string | `400 invalid_request` (RFC 9700 forbids it; the OAuth 2.1 draft omits it) |
 | Authorization code used twice | `invalid_grant`, and tokens issued from the first use are revoked |
 
 Token-endpoint errors use the RFC 6749 JSON shape (`error`, `error_description`). Errors from the API itself are RFC 9457 problem details (ENG-GDL-005).
@@ -132,7 +132,7 @@ Token-endpoint errors use the RFC 6749 JSON shape (`error`, `error_description`)
 | Token | Lifetime | Binding |
 |---|---|---|
 | Authorization code | 60 seconds, single use | PKCE challenge |
-| Access token (JWT, `typ: at+jwt`, RFC 9068) | 600 seconds (10 minutes) | DPoP key or mutual TLS certificate for `payments:write` and `kyc:pii` |
+| Access token (JWT, `typ: at+jwt`, RFC 9068) | 600 seconds (10 minutes) | Mutual TLS certificate for `payments:write` and `kyc:pii` |
 | Refresh token | Rotating; 30 days **absolute** from the first issue | One-time use |
 | Client secret | Rotated every 90 days | Not applicable |
 | `private_key_jwt` assertion | At most 5 minutes | Single use (`jti`) |
@@ -170,11 +170,11 @@ Kosha publishes a new signing key in the JWKS 7 days before it signs with it, an
 
 ### 10.1 A partner still uses the password grant
 
-A partner's nightly job still posts `grant_type=password` on 4 December 2026. The call returns `400 {"error":"unsupported_grant_type"}`, because Kosha removed the grant on 31 July 2025. The fix is a client credentials request for a server job (section 3) or the authorization code grant with PKCE if a Customer must sign in (section 4). There is no extension.
+A partner's nightly job still posts `grant_type=password` on 4 December 2025. The call returns `400 {"error":"unsupported_grant_type"}`, because Kosha removed the grant on 31 July 2025. The fix is a client credentials request for a server job (section 3) or the authorization code grant with PKCE if a Customer must sign in (section 4). There is no extension.
 
 ### 10.2 A leaked refresh token
 
-A refresh token `RT1` is issued at 10:00 IST on 5 December 2026. The app refreshes at 10:30 and receives `RT2`. At 11:00 an attacker who copied `RT1` presents it. Because `RT1` was already used, Kosha revokes the family, returns `invalid_grant`, and the app's own next refresh with `RT2` also fails. The Customer signs in again and the app gets a new family. The reverse order has the same result: if the attacker uses `RT1` first, the app's later use of `RT1` is the reuse. The partner should tell Kosha through the security contact in the developer console, and review where tokens are stored.
+A refresh token `RT1` is issued at 10:00 IST on 5 December 2025. The app refreshes at 10:30 and receives `RT2`. At 11:00 an attacker who copied `RT1` presents it. Because `RT1` was already used, Kosha revokes the family, returns `invalid_grant`, and the app's own next refresh with `RT2` also fails. The Customer signs in again and the app gets a new family. The reverse order has the same result: if the attacker uses `RT1` first, the app's later use of `RT1` is the reuse. The partner should tell Kosha through the security contact in the developer console, and review where tokens are stored.
 
 ### 10.3 A client whose clock is 3 minutes fast
 

@@ -117,7 +117,7 @@ Until steps 2 to 4 are done, the Customer status is `on_hold` for debits only. K
 
 ### 7.3 Standing instructions and mandates
 
-A standing instruction or mandate set by the guardian is paused on the 18th birthday and listed to the Customer, who re-confirms or cancels it. It restarts from the next due date after re-confirmation. A recurring-deposit instalment missed because of the pause carries no default charge (SLS-POL-001).
+A standing instruction or mandate set by the guardian is paused on the 18th birthday and listed to the Customer, who re-confirms or cancels it. It restarts from the next due date after re-confirmation. Kosha waives the late-instalment charge in SLS-POL-001 §4.6 for a recurring-deposit instalment missed because of the pause.
 
 ### 7.4 Deposits maturing after majority
 
@@ -131,7 +131,7 @@ Kosha obtains verifiable consent of the parent or lawful guardian before it proc
 
 ### 9.1 Worked example: turning 18 with a standing instruction
 
-A Customer was born on 14 March 2008 and turns 18 on 14 March 2026. Her guardian had set a standing instruction of ₹2,000 on the 20th of each month into a `recurring_deposit`. On 20 March 2026 the instruction does not run, because it was paused on 14 March. She signs the fresh operating instructions in the app on 25 March, re-confirms the instruction, and it restarts on 20 April 2026. No default charge applies to the March instalment.
+A Customer was born on 14 March 2008 and turns 18 on 14 March 2026. Her guardian had set a standing instruction of ₹2,000 on the 20th of each month into a `recurring_deposit`. On 20 March 2026 the instruction does not run, because it was paused on 14 March. She signs the fresh operating instructions in the app on 25 March, re-confirms the instruction, and it restarts on 20 April 2026. Kosha waives the late-instalment charge in SLS-POL-001 §4.6 for the March instalment.
 
 ### 9.2 Worked example: a 12-year-old with a card
 

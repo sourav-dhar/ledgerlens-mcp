@@ -10,7 +10,7 @@ regulatory_refs:
   - "Prevention of Money-laundering Act, 2002 and the Prevention of Money-laundering (Maintenance of Records) Rules, 2005 (identification of claimants)"
 tags: [deceased-claim, nominee, survivor, simplified-procedure, 15-lakh, joint-account, minor-nominee, locker, deceased_claim_pending]
 revision_history:
-  - { version: "2.0", date: 2026-04-01, summary: "Re-written to the Directions of 26 September 2025: uniform simplified-procedure threshold of ₹15 lakh, settlement within 15 calendar days of a complete claim, interest at not less than Bank Rate plus 4% a year, ₹5,000 a day for lockers, up to four nominees." }
+  - { version: "2.0", date: 2026-04-01, summary: "Re-written to the Directions of 26 September 2025: uniform simplified-procedure threshold of ₹15 lakh, settlement within 15 calendar days of a complete claim, interest at not less than Bank Rate plus 4% a year, ₹5,000 a day for lockers, more than one nominee allowed." }
   - { version: "1.2", date: 2023-04-03, summary: "Status change to deceased_claim_pending, minor-nominee rule, 2-working-day forwarding target." }
   - { version: "1.1", date: 2022-05-09, summary: "Added the missing-person route." }
   - { version: "1.0", date: 2021-09-06, summary: "First issue." }
@@ -29,7 +29,7 @@ It covers savings, salary, current (sole proprietor), fixed and recurring deposi
 | Term | Meaning |
 |---|---|
 | `deceased_claim_pending` | The Customer status set when Kosha is told of a death and a claim is open |
-| Nominee | A person named on the Account to receive the money on the depositor's death; from 1 November 2025 up to four nominees may be recorded on a deposit account |
+| Nominee | A person named on the Account to receive the money on the depositor's death; from 1 November 2025 the Banking Laws (Amendment) Act, 2025 allows more than one nominee on a deposit account; the app shows how many may be named |
 | Survivor | A surviving holder of a joint Account on "either or survivor" or "former or survivor" terms |
 | Legal heir | A person entitled to the estate under law or a Will |
 | Simplified procedure | Settlement without a succession certificate for a claim with no nominee or survivor, up to ₹15 lakh |
@@ -69,7 +69,7 @@ It covers savings, salary, current (sole proprietor), fixed and recurring deposi
 2. Conditions: no nominee or survivorship, no Will, no contesting claim, no court restraint.
 3. Documents: the claim form (Annex VI), the death certificate, the claimants' identity proof, a bond of indemnity (Annex VII), a letter of disclaimer (Annex VIII) from heirs who do not claim, and either a legal heir certificate or a declaration by an independent, well-known person (Annex IX). No third-party surety may be asked for.
 4. The amount due is the balance plus interest due on the claim date.
-5. The Directions say "less than" in one paragraph and "up to" in another, so a balance of exactly ₹15,00,000 is ambiguous. Kosha reads it in the Customer's favour, as within the simplified procedure, notes the point on the file, and asks the Partner Bank's claims desk to confirm. The claimant is not made to wait.
+5. The Directions say "less than" in one paragraph and "up to" in another, so a balance of exactly ₹15,00,000 is ambiguous. Kosha reads it in the Customer's favour, as within the simplified procedure, notes the point on the file, and asks the Partner Bank's claims desk to confirm the same working day, before the document list goes to the claimant. The claimant is not made to wait.
 
 ### 5.4 Claims above the threshold
 
@@ -118,7 +118,7 @@ Proof of death abroad is accepted if certified by an overseas branch of an India
 
 **Example 1: no nominee, below ₹15 lakh.** A savings Customer dies with no nominee and no Will; the amount due, with interest, is ₹14,80,000. The simplified procedure applies: no succession certificate and no surety.
 
-**Example 2: exactly ₹15,00,000.** The amount due is ₹15,00,000. Under step 5 of 5.3, L2 treats it as within the simplified procedure, notes that the Directions use both "up to" and "less than", and asks the claims desk to confirm. A balance of ₹15,00,001 is above the threshold and needs the route in 5.4.
+**Example 2: exactly ₹15,00,000.** The amount due is ₹15,00,000. Under step 5 of 5.3, L2 treats it as within the simplified procedure, notes that the Directions use both "up to" and "less than", and asks the claims desk to confirm the same working day, before the document list is sent. A balance of ₹15,00,001 is above the threshold and needs the route in 5.4.
 
 **Example 3: nominee, large balance.** A deposit of ₹80,00,000 names a nominee. The nominee is paid as trustee of the legal heirs on the claim form, death certificate and identity proof alone, whatever the amount.
 

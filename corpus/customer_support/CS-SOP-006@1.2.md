@@ -31,7 +31,7 @@ This SOP tells Kosha Financial Services Private Limited ("Kosha") support and cl
 
 ## 2 Scope
 
-It covers savings, salary, current (sole proprietor), fixed and recurring deposit accounts of a Customer who has died. The circulars apply to commercial banks; the Commercial Banks Directions bind the Partner Bank and reach Kosha through the outsourcing agreement. They exclude government schemes such as the Public Provident Fund and the Senior Citizens' Savings Scheme.
+It covers savings, salary, current (sole proprietor), fixed and recurring deposit accounts of a Customer who has died. The circulars apply to commercial banks; the RBI's directions bind the Partner Bank and reach Kosha through the outsourcing agreement. They exclude government schemes such as the Public Provident Fund and the Senior Citizens' Savings Scheme.
 
 ## 3 Definitions
 

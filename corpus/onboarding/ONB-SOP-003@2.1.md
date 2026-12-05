@@ -135,12 +135,12 @@ A Customer opened a `min_kyc` Account on 10 January 2026. Day 360 is Monday 4 Ja
 
 ### 10.3 Worked example: financial-year reset
 
-A Customer opened a `min_kyc` Account on 20 March 2026 and received ₹1,50,000 in credits before 31 March. On 2 April the financial-year credit total restarts at zero, so a credit of ₹1,00,000 is within the new year's ₹2,00,000. But if the balance is ₹95,000 when it arrives, the balance would be ₹1,95,000, above ₹1,00,000, and the credit is declined.
+A Customer opened a `min_kyc` Account on 20 March 2026 and received ₹1,50,000 in credits before 31 March. From 1 April 2026 the financial-year credit total restarts at zero, so a credit of ₹1,00,000 on 2 April is within the new year's ₹2,00,000. But if the balance is ₹95,000 when it arrives, the balance would be ₹1,95,000, above ₹1,00,000, and the credit is declined.
 
 ### 10.4 Other cases
 
 - Customer opens a second OTP e-KYC account at another bank after opening at Kosha: the declaration is false; section 7.2 applies if Kosha learns of it.
-- Customer's mobile number registered with Aadhaar changes: alerts go only to the Aadhaar-registered number until the change process in CORP-POL-003 completes.
+- Customer's mobile number registered with Aadhaar changes: alerts go only to the Aadhaar-registered number until the Board-approved change process in CMP-POL-001 §3.1 completes.
 - A video session fails because the call dropped on day 363: a fresh session starts (ONB-SOP-002 §6.4); the day-365 deadline does not move.
 
 ## 11 Records

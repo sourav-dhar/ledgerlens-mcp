@@ -46,7 +46,7 @@ The entire data relating to payment systems operated by Kosha or the Partner Ban
 |---|---|
 | Foreign leg of a transaction | The data for the foreign leg may also be stored in the foreign country if required (circular para 2(i)) |
 | Cross-border transaction | A copy of the domestic component may also be stored abroad; the Indian copy remains the primary one (FAQ Q4) |
-| Processing abroad | Allowed, but the data must be deleted abroad and brought back to India **not later than one business day or 24 hours from payment processing, whichever is earlier** (FAQ Q5) |
+| Processing abroad | Allowed, but the data must be deleted abroad and brought back to India **not later than one business day or 24 hours from payment processing, whichever is earlier** (FAQ Q5); Kosha reads a business day as a working day (working day as defined in CORP-GDL-006) |
 | Post-processing activity such as settlement abroad | Must be near real time, and the data stored only in India (FAQ Q5) |
 | Chargebacks, adjustments, reconciliation | Access the data from the India-hosted system; no retention abroad (FAQ Q5-Q6) |
 | Sharing with an overseas regulator | Needs RBI's prior approval (FAQ Q7) |
@@ -81,7 +81,7 @@ No exception allows payment data to be stored outside India, because the rule is
 
 ## 5 Edge cases and worked examples
 
-1. **Card network processes in Singapore.** A card transaction is processed in Singapore at 22:00 IST on Friday 8 November 2024. The data must be deleted abroad and brought back to India not later than one business day or 24 hours from processing, whichever is earlier. One business day would not run out until Monday, so 24 hours expires first: the data is back in India by 22:00 IST on Saturday 9 November 2024.
+1. **Card network processes in Singapore.** A card transaction is processed in Singapore at 22:00 IST on Friday 8 November 2024. The data must be deleted abroad and brought back to India not later than one business day or 24 hours from processing, whichever is earlier. Saturday 9 November 2024 is a second Saturday, so one business day would not run out until Monday 11 November; 24 hours expires first: the data is back in India by 22:00 IST on Saturday 9 November 2024.
 2. **A vendor logs card data in a foreign region.** A fraud-scoring vendor's debug log in a Frankfurt region holds PAN and masked card numbers with names. That is payment data stored outside India and a breach of the circular (FAQ Q3). The vendor stops logging, deletes the foreign copy, confirms in writing, and the CISO assesses the incident under RSK-SOP-007. The vendor is recorded as non-compliant under LGL-GDL-007 until audited.
 3. **Chargeback team abroad.** A card scheme's chargeback analyst needs a transaction history. Access is given through an India-hosted system. No extract is stored abroad.
 4. **A foreign regulator asks for data.** A foreign supervisor requests customer transaction data for a cross-border wire. The Chief Compliance Officer asks RBI for approval first; no data leaves before that.
@@ -91,11 +91,11 @@ No exception allows payment data to be stored outside India, because the rule is
 
 ## 6 Breach
 
-A confirmed breach is reported to the Chief Compliance Officer within one working day and handled under RSK-SOP-006 or RSK-SOP-007 as appropriate. The Partner Bank informs RBI as the supervisor decides.
+A confirmed breach is reported to the Chief Compliance Officer within one working day (working day as defined in CORP-GDL-006) and handled under RSK-SOP-006 or RSK-SOP-007 as appropriate. The Partner Bank informs RBI as the supervisor decides.
 
 ## 7 Review
 
-This policy is reviewed every two years. **The review that fell due on 4 November 2026 is overdue**; the Chief Compliance Officer has the review in progress and the policy stays in force until a successor is approved by the Board of Directors.
+This policy is reviewed every two years; the next review is due on 4 November 2026. The policy stays in force until the Board of Directors approves a successor.
 
 ## 8 Related documents
 

@@ -24,7 +24,7 @@ This SOP tells Financial Crime Operations how Kosha screens applicants, Customer
 | L1 analyst, Financial Crime Operations | Reviews every `potential_match` and records the reasoning |
 | L2 investigator | Confirms or rejects a hit; prepares UAPA and WMD reports |
 | Head of Financial Crime Operations | Countersigns every `clear` decision on a name hit against `un_sc` or `mha_uapa` and every `true_match` |
-| Principal Officer | Informs the nodal officers and files the STR |
+| Principal Officer (the Partner Bank's officer on record with FIU-IND) | Informs the nodal officers and files the STR; Kosha's Financial Crime Operations prepares the communications |
 | Head of KYC Operations | Holds applications pending a screening decision |
 
 ## 3 Lists, decisions and cadence
@@ -34,7 +34,7 @@ This SOP tells Financial Crime Operations how Kosha screens applicants, Customer
 | List code | Contents | Basis |
 |---|---|---|
 | `un_sc` | UN Security Council ISIL (Da'esh) and Al-Qaida Sanctions List (resolutions 1267, 1989, 2253), Taliban Sanctions List (1988), the DPRK list (1718) and the Schedules to the Prevention and Suppression of Terrorism (Implementation of Security Council Resolutions) Order, 2007 | Verified every day under the Master Direction |
-| `mha_uapa` | Persons and entities under UAPA s.51A and the First and Fourth Schedules to UAPA; the designated list under WMD Act s.12A published on the FIU-India portal | UAPA and WMD orders; checked on establishing a relationship and periodically |
+| `mha_uapa` | Persons and entities under UAPA s.51A and the First and Fourth Schedules to UAPA; the designated list under WMD Act s.12A published on the FIU-IND portal | UAPA and WMD orders; checked on establishing a relationship and daily |
 | `ofac_sdn` | US Treasury Specially Designated Nationals | Partner Bank's correspondent-banking policy; **not an Indian legal requirement** |
 | `internal_pep` | Politically exposed persons, their family members and close associates, foreign and Indian | Master Direction para 41 for foreign PEPs; Indian PEPs by Kosha policy |
 
@@ -54,7 +54,7 @@ A screening request in transit has a status (`deferred`, §6), but `deferred` is
 |---|---|---|
 | Onboarding | Applicant, every joint holder, proprietor, nominee where given, beneficial owner | 4 hours; the Account is not activated before a decision |
 | List update | Every active Customer against the changed entries (delta), within 4 hours of the vendor's update | 4 hours |
-| Daily | Full book re-screen from 02:00 IST, after the vendor's 01:00 IST overnight build (CMP-GDL-011 §6.1), because additions, deletions and changes must all be taken into account | next working day, 12:00 IST |
+| Daily | Full book re-screen from 02:00 IST, after the vendor's 01:00 IST overnight build (CMP-GDL-011 §6.1), because additions, deletions and changes must all be taken into account | next working day, 12:00 IST (working day as defined in CORP-GDL-006) |
 | Payment | Counterparty names on cross-border wires and inward remittances before release; designated persons are never processed | 1 hour; payment stays held |
 
 ## 4 Scoring bands
@@ -81,11 +81,11 @@ L1 compares name variants, date of birth, nationality, identity number, address 
 2. The Principal Officer informs the Central Nodal Officer in the Ministry of Home Affairs (Counter Terrorism and Counter Radicalisation Division) immediately, by fax, post and email, with copies to the State Nodal Officer and to RBI and FIU-IND. Accounts that only resemble a listed person are reported to FIU-IND as well as to the Ministry. Kosha's internal target is within 2 hours of the confirmation.
 3. Where the match is **beyond doubt**, prevent the person from transacting. The freezing order is issued by the Central Nodal Officer without prior notice.
 4. File an STR covering all transactions carried out or attempted (CMP-SOP-003 §5).
-5. A Customer who disputes a freeze applies in writing; Kosha forwards the application to the nodal officer within **two working days**. Kosha does not decide. Access for basic expenses is allowed only after the Ministry has notified the UN Security Council and no negative decision has come within **48 hours**; Kosha only forwards the request.
+5. A Customer who disputes a freeze applies in writing; Kosha forwards the application to the nodal officer within **two working days** (working day as defined in CORP-GDL-006). Kosha does not decide. Access for basic expenses is allowed only after the Ministry of External Affairs has notified the UN Security Council and no negative decision has come within **48 hours**; Kosha only forwards the request.
 
 ### 5.3 `true_match` against the WMD Act s.12A list
 
-Do not carry out the transaction. The Principal Officer immediately informs the Central Nodal Officer (the Director, FIU-India) with full particulars, copies to the State Nodal Officer and to RBI. If funds are beyond doubt covered, prevent transactions and inform the Central Nodal Officer by email, fax and post without delay. An application to unfreeze is forwarded within two working days.
+Do not carry out the transaction. The Principal Officer immediately informs the Central Nodal Officer (the Director, FIU-IND) with full particulars, copies to the State Nodal Officer and to RBI. If funds are beyond doubt covered, prevent transactions and inform the Central Nodal Officer by email, fax and post without delay. An application to unfreeze is forwarded within two working days.
 
 ### 5.4 `internal_pep`
 
