@@ -15,14 +15,14 @@
 | Regulatory references | Reserve Bank of India (Commercial Banks – Responsible Business Conduct) Second Amendment Directions, 2026 (RBI/2026-27/115, DOR.MCS.REC.No.94/01-01-032/2026-27, 15 June 2026), effective 1 January 2027: para 4(20A) (mis-selling), paras 85A–85ZA and Annex IIA (dark patterns); Reserve Bank of India (Commercial Banks – Responsible Business Conduct) Directions, 2025 (RBI/2025-26/170, 28 November 2025), paras 446 and 463; Guidelines for Prevention and Regulation of Dark Patterns, 2023 (Central Consumer Protection Authority), cited by the Second Amendment Directions; Telecom Commercial Communications Customer Preference Regulations, 2018, as amended |
 | Tags | draft, mis-selling, suitability, consent, dsa, dark-patterns, contact-hours, feedback |
 
+> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
+
 ## Revision history
 
 | Version | Date | Summary |
 |---|---|---|
 | 2.0 | 2027-01-01 | DRAFT for the Second Amendment Directions effective 1 January 2027: regulatory definition of mis-selling; agents' Code of Conduct and a website list updated within 7 days; consent default 'No'; sales contact 09:00 to 19:00; eleven dark patterns with examples; feedback within 30 days; 30-day mis-selling complaint window. |
 | 1.0 | 2025-12-01 | First Board-approved Sales Conduct and Mis-selling Policy. |
-
-> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
 
 ## 1 Status of this draft
 

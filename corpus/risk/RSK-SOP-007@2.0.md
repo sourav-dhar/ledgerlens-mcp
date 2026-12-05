@@ -15,14 +15,14 @@
 | Regulatory references | CERT-In Directions relating to information security practices, procedure, prevention, response and reporting of cyber incidents (No. 20(3)/2022-CERT-In, 28 April 2022) under s.70B(6) of the Information Technology Act, 2000, directions (i) to (iv) and Annexures I and II; CERT-In FAQs of 10 May 2022; Reserve Bank of India (Commercial Banks – Cybersecurity, Technology: Risk, Resilience and Assurance Framework) Directions, 2026 (RBI/DoS/2026-27/410, DoS.CO.CSITEG.4/31.01.015/2026-27, 31 July 2026), para 182 (6 hours on DAKSH); Reserve Bank of India (Commercial Banks – Managing Risks in Outsourcing) Directions, 2025 (RBI/DOR/2025-26/171, 28 November 2025), paras 28 and 56; Digital Personal Data Protection Rules, 2025 (G.S.R. 846(E), 13 November 2025), rule 7 (breach intimation; effective 13 May 2027); Information Technology Act, 2000, s.70B(7) |
 | Tags | cert-in, rbi, daksh, six-hour-rule, incident-reporting, logs, ntp, dpdp |
 
+> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
+
 ## Revision history
 
 | Version | Date | Summary |
 |---|---|---|
 | 2.0 | 2026-08-03 | Added the RBI report within 6 hours of detection on DAKSH under the Directions of 31 July 2026, the vendor-detection rule, and the DPDP breach timeline from 13 May 2027. |
 | 1.1 | 2023-06-05 | Annual review; RBI reported 'promptly' with no hour limit. |
-
-> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
 
 ## 1 Purpose
 

@@ -15,6 +15,8 @@
 | Regulatory references | Reserve Bank of India, Opening of and operation in deposit accounts of minors (RBI/2025-26/26, DOR.MCS.REC.17/01.01.003/2025-26, 21 April 2025), which embeds circular DBOD.Leg.BC.158/C.90(H)-76 of 29 December 1976 (mother as guardian); Master Direction – Know Your Customer (KYC) Direction, 2016 (DBR.AML.BC.No.81/14.01.001/2015-16, 25 February 2016), para 16 (customer due diligence) and para 38 (periodic updation, minors who have become major); Digital Personal Data Protection Act, 2023 (22 of 2023), s.9 (processing of the personal data of children) |
 | Tags | minor, guardian, independent-operation, no-overdraft, majority, dpdp, parental-consent, ckyc-update |
 
+> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
+
 ## Revision history
 
 | Version | Date | Summary |
@@ -22,8 +24,6 @@
 | 1.3 | 2025-05-12 | Re-based on the RBI circular of 21 April 2025: independent operation by a minor aged 10 or above, no overdraft, fresh instructions and signature on majority; added verifiable parental consent. |
 | 1.2 | 2024-03-04 | Added the guardian-who-is-not-a-parent procedure. |
 | 1.0 | 2022-07-11 | First issue. |
-
-> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
 
 ## 1 Purpose
 

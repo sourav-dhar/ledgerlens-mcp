@@ -15,6 +15,8 @@
 | Regulatory references | Reserve Bank – Integrated Ombudsman Scheme, 2026 (in force 1 July 2026), cl.8(3), 10(1)(f)–(g); Commercial Banks – Internal Ombudsman Directions, 2026 (14 January 2026), cl.14(11)–(12); RBI Harmonisation of TAT and customer compensation for failed transactions using authorised Payment Systems (RBI/2019-20/67, 20 September 2019); Reserve Bank of India (Commercial Banks – Responsible Business Conduct) Directions, 2025, paras 67–73 (liability for unauthorised electronic banking transactions); RBI Third Amendment Directions, 2026 (24 June 2026), fraudulent electronic banking transactions on or after 1 January 2027; Settlement of Claims in respect of Deceased Customers of Banks Directions, 2025 (26 September 2025); Prevention of Money-laundering Act, 2002, s.12 |
 | Tags | macros, templates, placeholders, no-tipping-off, ombudsman, failed-transaction, deceased-claim |
 
+> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
+
 ## Revision history
 
 | Version | Date | Summary |
@@ -22,8 +24,6 @@
 | 5.2 | 2026-10-05 | Added the 1 January 2027 fraud macro (M11) with the small-value compensation conditions; added the guardian-of-a-minor deceased-claim macro (M21). |
 | 5.1 | 2026-07-01 | Ombudsman wording moved to RB-IOS 2026 (90 days). |
 | 5.0 | 2026-01-12 | Re-cited to the consolidated Directions of 28 November 2025. |
-
-> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
 
 ## 1 Purpose
 

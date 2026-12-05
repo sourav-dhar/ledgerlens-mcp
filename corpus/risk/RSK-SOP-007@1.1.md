@@ -15,14 +15,14 @@
 | Regulatory references | CERT-In Directions relating to information security practices, procedure, prevention, response and reporting of cyber incidents (No. 20(3)/2022-CERT-In, 28 April 2022) under s.70B(6) of the Information Technology Act, 2000, directions (i) to (iv) and Annexures I and II; CERT-In FAQs of 10 May 2022; Information Technology Act, 2000, s.70B(7) |
 | Tags | cert-in, rbi, six-hour-rule, incident-reporting, logs, ntp |
 
+> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
+
 ## Revision history
 
 | Version | Date | Summary |
 |---|---|---|
 | 1.1 | 2023-06-05 | Annual review; RBI reported 'promptly' with no hour limit. |
 | 1.0 | 2022-07-04 | First issue after the CERT-In Directions of 28 April 2022 took effect. |
-
-> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
 
 ## 1 Purpose
 

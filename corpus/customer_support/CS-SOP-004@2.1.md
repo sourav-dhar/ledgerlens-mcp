@@ -15,6 +15,8 @@
 | Regulatory references | Reserve Bank of India (Commercial Banks – Credit Cards and Debit Cards: Issuance and Conduct) Directions, 2025 (RBI/DOR/2025-26/155, 28 November 2025), paras 67–71; Reserve Bank of India (Commercial Banks – Responsible Business Conduct) Directions, 2025 (28 November 2025), paras 66–75 (24x7 reporting; zero and limited liability; burden of proof); Reserve Bank of India (Authentication Mechanisms for Digital Payment Transactions) Directions, 2025 (25 September 2025) |
 | Tags | card, block, unblock, replacement, usage-controls, 24x7, debit-card |
 
+> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
+
 ## Revision history
 
 | Version | Date | Summary |
@@ -22,8 +24,6 @@
 | 2.1 | 2026-01-19 | Added the rule for a block request from someone other than the cardholder and the unblock checklist; wording of controls aligned with the app. |
 | 2.0 | 2025-12-01 | Re-cited to the Credit Cards and Debit Cards Directions, 2025 (28 November 2025). |
 | 1.0 | 2024-03-04 | First issue. |
-
-> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
 
 ## 1 Purpose
 

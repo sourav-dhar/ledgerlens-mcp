@@ -15,6 +15,8 @@
 | Regulatory references | Reserve Bank of India (Commercial Banks – Know Your Customer) Directions, 2025 (RBI/DOR/2025-26/169, 28 November 2025), paras 13, 17, 18, 19, 20, 21, 23, 24, 25, 26-27, 44, 65; Prevention of Money-laundering Act, 2002, s.11A; Prevention of Money-laundering (Maintenance of Records) Rules, 2005, r.9 |
 | Tags | onboarding, pan, aadhaar-otp, min-kyc, full-kyc, v-cip, ckyc, risk-categorisation, duplicate-cif |
 
+> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
+
 ## Revision history
 
 | Version | Date | Summary |
@@ -23,8 +25,6 @@
 | 2.1 | 2025-02-03 | Added the not_aadhaar_linked PAN status and the 30-day pause. |
 | 2.0 | 2024-03-11 | Aligned the video-session steps with the stand-alone V-CIP procedure (ONB-SOP-002). |
 | 1.0 | 2022-01-17 | First issue: app and web journeys. |
-
-> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
 
 ## 1 Purpose
 

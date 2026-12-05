@@ -15,13 +15,13 @@
 | Regulatory references | Standard Webhooks specification v1.0.0 (standard-webhooks.org); Reserve Bank of India, Storage of Payment System Data (RBI/2017-18/153, 6 April 2018): payment-system data is stored only in India |
 | Tags | webhooks, signature, ed25519, v1a, retries, deduplication, timestamp-tolerance |
 
+> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
+
 ## Revision history
 
 | Version | Date | Summary |
 |---|---|---|
 | 1.0 | 2025-06-02 | First edition: webhooks general availability with v1a signatures. |
-
-> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
 
 ## 1 Purpose
 

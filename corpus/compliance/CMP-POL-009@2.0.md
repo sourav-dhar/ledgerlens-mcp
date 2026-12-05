@@ -15,14 +15,14 @@
 | Regulatory references | Reserve Bank of India (Commercial Banks – Compliance Function) Directions, 2026 (RBI/DoS/2026-27/408, DoS.CO.PPG.2/11.01.005/2026-27, 31 July 2026), paras 6-17, 24, 31-35, 39-40, 46-48, 53-54, 55-75; Reserve Bank of India (Commercial Banks – Know Your Customer) Directions, 2025, paras 12-13 |
 | Tags | compliance-testing, cco, independence, sampling, findings, quality-assurance |
 
+> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
+
 ## Revision history
 
 | Version | Date | Summary |
 |---|---|---|
 | 2.0 | 2026-08-03 | Re-based on the Commercial Banks – Compliance Function Directions, 2026 (31 July 2026), which replaced the circular of 11 September 2020; CCO age proviso, notification to the Senior Supervisory Manager, structure and technology sections added. |
 | 1.2 | 2024-02-12 | Added the findings severity scale and closure times. |
-
-> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
 
 ## 1 Purpose
 

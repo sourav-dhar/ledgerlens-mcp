@@ -72,8 +72,9 @@ _CHUNK = """
 
 def _settle_versions(
     conn: psycopg.Connection, prepared: PreparedDocument
-) -> tuple[str, str | None]:
-    """The status to store this version with, and the version it supersedes.
+) -> tuple[str, str | None, str | None]:
+    """The status to store this version with, the version it supersedes, and the version
+    that supersedes it (when that one arrived first).
 
     Locks the code's other versions. A newer effective version keeps its place, so an older
     file delivered late is stored as superseded; an older effective version is demoted now,
@@ -99,8 +100,10 @@ def _settle_versions(
                 conn.execute(
                     "UPDATE kb.documents SET status = 'superseded' WHERE doc_id = %s", [other_id]
                 )
+    newer = [o for o in others if _version_key(o[1]) > mine]
     previous = max(older, key=lambda o: _version_key(o[1]))[0] if older else None
-    return status.value, previous
+    following = min(newer, key=lambda o: _version_key(o[1]))[0] if newer else None
+    return status.value, previous, following
 
 
 def ingest(conn: psycopg.Connection, prepared: PreparedDocument, *, s3_uri: str) -> Outcome:
@@ -126,10 +129,13 @@ def ingest(conn: psycopg.Connection, prepared: PreparedDocument, *, s3_uri: str)
     }
     with conn.transaction():
         conn.execute("SELECT set_config('role', %s, true)", [ROLE])
+        # Every version of one code takes its turn: two ingests of a code would otherwise
+        # lock each other's rows in opposite orders, or both insert an effective version.
+        conn.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", [record.doc_code])
         found = conn.cursor(row_factory=dict_row).execute(_FIND, params).fetchone()
         if found is not None and found["sha256"] == prepared.sha256:
             return Outcome.UNCHANGED
-        params["status"], params["supersedes_doc_id"] = _settle_versions(conn, prepared)
+        params["status"], params["supersedes_doc_id"], following = _settle_versions(conn, prepared)
         if found is None:
             doc_id = new_id(IdPrefix.DOCUMENT)
             conn.execute(_INSERT, {**params, "doc_id": doc_id})
@@ -139,6 +145,11 @@ def ingest(conn: psycopg.Connection, prepared: PreparedDocument, *, s3_uri: str)
             conn.execute(_UPDATE, {**params, "doc_id": doc_id})
             conn.execute("DELETE FROM kb.chunks WHERE doc_id = %s", [doc_id])
             outcome = Outcome.REPLACED
+        if following is not None:  # a newer version arrived first; this is its predecessor
+            conn.execute(
+                "UPDATE kb.documents SET supersedes_doc_id = %s WHERE doc_id = %s",
+                [doc_id, following],
+            )
         with conn.cursor() as cursor:
             cursor.executemany(
                 _CHUNK,

@@ -15,14 +15,14 @@
 | Regulatory references | Reserve Bank of India (Commercial Banks – Responsible Business Conduct) Directions, 2025, paras 66-75 (SMS alerts, reporting channels, zero and limited liability, shadow reversal); Responsible Business Conduct Third Amendment Directions, 2026, paras 76C-76J and 76M (alerts above ₹500, reporting links, complaint number and timestamp, 5-calendar-day zero liability; from 1 January 2027); Reserve Bank of India (Commercial Banks – Credit Cards and Debit Cards: Issuance and Conduct) Directions, 2025, paras 67-70 (immediate card block and confirmation); Reserve Bank of India (Commercial Banks – Know Your Customer) Directions, 2025, paras 25(6) and 26 (Aadhaar OTP e-KYC accounts; V-CIP for re-verification); CERT-In Directions of 28 April 2022 under s.70B(6) of the Information Technology Act, 2000, Annexure I |
 | Tags | account-takeover, sim-swap, containment, cooling-period, card-block, ncrp, 1930, v-cip |
 
+> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
+
 ## Revision history
 
 | Version | Date | Summary |
 |---|---|---|
 | 2.0 | 2026-07-13 | Reordered containment steps (channels, then card, then beneficiaries); added timed checklist and the 1 January 2027 liability and compensation rules; added V-CIP recovery path. |
 | 1.0 | 2024-11-18 | First issue: triggers and manual containment. |
-
-> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
 
 ## 1 Purpose and triggers
 

@@ -71,6 +71,21 @@ class PreparedDocument:
     """Of the file's bytes: an unchanged file is recognised and skipped."""
 
 
+VERSION = re.compile(r"^[0-9]+(\.[0-9]+)*$")
+DOC_CODE = re.compile(r"^[A-Z]{2,4}-[A-Z]{2,5}-[0-9]{3}$")
+"""The database's own checks on ``kb.documents``, applied before a write can fail on them."""
+
+
+def _checked(record: DocumentRecord, filename: str) -> DocumentRecord:
+    if not DOC_CODE.match(record.doc_code):
+        msg = f"{filename}: Document code {record.doc_code!r} is not like CMP-SOP-004"
+        raise UnreadableDocument(msg)
+    if not VERSION.match(record.version):
+        msg = f"{filename}: Version {record.version!r} is not numbers separated by dots"
+        raise UnreadableDocument(msg)
+    return record
+
+
 SEPARATOR = " \u203a "  # plan v0.2's section-path separator (single right angle quote)
 _NUMBER = re.compile(r"^(\d+(?:\.\d+)*)\s")
 
@@ -82,7 +97,7 @@ def token_estimate(text: str) -> int:
 
 
 def _table_text(table: Table) -> str:
-    header, *rows = table.rows
+    header, *rows = table.rows  # callers skip tables without rows
     lines = ["| " + " | ".join(header) + " |", "|" + "---|" * len(header)]
     lines += ["| " + " | ".join(row) + " |" for row in rows]
     return "\n".join(lines)
@@ -104,12 +119,45 @@ def _sections(blocks: list[Block]) -> list[tuple[str, list[str]]]:
             ]
             sections.append((SEPARATOR.join([*ancestors, block.text]), []))
         elif sections:
-            sections[-1][1].append(_table_text(block) if isinstance(block, Table) else block.text)
+            if isinstance(block, Table):
+                if block.rows and any(block.rows[0]):  # an empty table says nothing
+                    sections[-1][1].append(_table_text(block))
+            elif block.text.strip():
+                sections[-1][1].append(block.text)
     return sections
 
 
 CHUNK_TOKENS = 600
 OVERLAP_TOKENS = 80
+MAX_CHUNK_TOKENS = 1_200
+"""No chunk is larger: a paragraph or table above it is cut at sentences or rows first, so a
+chunk always fits the embedding model's input and a ``tsvector``."""
+
+_SENTENCE_END = re.compile(r"(?<=[.!?;:])\s+")
+
+
+def _bounded(part: str) -> list[str]:
+    """``part`` itself when it fits (``CHUNK_TOKENS``, or ``MAX_CHUNK_TOKENS`` for a table, which
+    is worth keeping whole); otherwise pieces that fit, cut after sentences or between table
+    rows (each piece repeating the header), and between words as a last resort."""
+    is_table = _is_table(part)
+    if token_estimate(part) <= (MAX_CHUNK_TOKENS if is_table else CHUNK_TOKENS):
+        return [part]
+    header = "\n".join(part.split("\n")[:2]) if is_table else ""
+    units = part.split("\n")[2:] if is_table else _SENTENCE_END.split(part)
+    joiner = "\n" if is_table else " "
+    if not is_table and len(units) == 1:
+        units = part.split(" ")
+    pieces: list[str] = []
+    current: list[str] = []
+    for unit in units:
+        candidate = joiner.join([*current, unit])
+        if current and token_estimate(candidate) + token_estimate(header) > CHUNK_TOKENS:
+            pieces.append(joiner.join(current))
+            current = []
+        current.append(unit)
+    pieces.append(joiner.join(current))
+    return [f"{header}\n{piece}" if is_table else piece for piece in pieces]
 
 
 def _overlap(content: str) -> str:
@@ -118,15 +166,22 @@ def _overlap(content: str) -> str:
     return tail.split(" ", 1)[1] if " " in tail and len(content) > len(tail) else tail
 
 
+def _is_table(part: str) -> bool:
+    return part.startswith("| ")
+
+
 def _split(parts: list[str]) -> list[str]:
-    """Paragraphs packed into pieces of up to ``CHUNK_TOKENS``; each piece after the first
-    opens with the end of the one before. A part is never cut, so a table stays whole."""
+    """Parts (paragraphs and tables, each already within its bound) packed into pieces of up
+    to ``CHUNK_TOKENS``. Where a piece breaks between two paragraphs, the next piece opens with
+    the end of the one before; a table piece never carries an overlap, so it opens with its
+    header."""
     pieces: list[str] = []
     current: list[str] = []
-    for part in parts:
+    for part in (piece for whole in parts for piece in _bounded(whole)):
         if current and token_estimate("\n\n".join([*current, part])) > CHUNK_TOKENS:
             pieces.append("\n\n".join(current))
-            current = [_overlap(pieces[-1])]
+            prose = not _is_table(current[-1]) and not _is_table(part)
+            current = [_overlap(pieces[-1])] if prose else []
         current.append(part)
     pieces.append("\n\n".join(current))
     return pieces
@@ -196,12 +251,18 @@ def _ref(node: object) -> str | None:
 
 
 def _resolve(document: dict[str, Any], node: object) -> Any:
-    """Follow a local ``$ref`` (``#/components/...``) to what it names."""
+    """Follow a local ``$ref`` (``#/components/...``) to what it names. A reference to another
+    file, or a chain that comes back on itself, is a ``KeyError``, which makes the document
+    unreadable."""
     current: Any = node
+    seen: set[str] = set()
     while (ref := _ref(current)) is not None:
+        if not ref.startswith("#/") or ref in seen:
+            raise KeyError(ref)
+        seen.add(ref)
         target: Any = document
         for key in ref.removeprefix("#/").split("/"):
-            target = target[key]
+            target = target[key.replace("~1", "/").replace("~0", "~")]
         current = target
     return current
 
@@ -228,6 +289,29 @@ def _operation_text(
         described = [f"{code} {r.get('description', '').strip()}" for code, r in responses.items()]
         parts.append("Responses: " + "; ".join(described))
     return "\n\n".join(parts)
+
+
+def _operations(document: dict[str, Any]) -> list[ChunkRecord]:
+    chunks: list[ChunkRecord] = []
+    paths: dict[str, Any] = document.get("paths") or {}
+    webhooks: dict[str, Any] = document.get("webhooks") or {}
+    operations: list[tuple[str, Any, Any]] = [
+        (f"{method.upper()} {path}", item, item[method])
+        for path, item in paths.items()
+        for method in _METHODS
+        if method in item
+    ]
+    operations += [
+        (f"WEBHOOK {name}", item, item[method])
+        for name, item in webhooks.items()
+        for method in _METHODS
+        if method in item
+    ]
+    for heading, item, op in operations:
+        content = _operation_text(document, heading, item, op)
+        path = str(op.get("operationId", heading))
+        chunks.append(ChunkRecord(len(chunks), path, content, token_estimate(content)))
+    return chunks
 
 
 def _openapi(data: bytes, filename: str) -> tuple[DocumentRecord, tuple[ChunkRecord, ...]]:
@@ -259,23 +343,11 @@ def _openapi(data: bytes, filename: str) -> tuple[DocumentRecord, tuple[ChunkRec
     except (yaml.YAMLError, KeyError, TypeError, ValueError) as exc:
         msg = f"{filename}: not an OpenAPI document with x-kosha-document control ({exc})"
         raise UnreadableDocument(msg) from exc
-    chunks: list[ChunkRecord] = []
-    operations = [
-        (f"{method.upper()} {path}", item, item[method])
-        for path, item in document.get("paths", {}).items()
-        for method in _METHODS
-        if method in item
-    ]
-    operations += [
-        (f"WEBHOOK {name}", item, item[method])
-        for name, item in document.get("webhooks", {}).items()
-        for method in _METHODS
-        if method in item
-    ]
-    for heading, item, op in operations:
-        content = _operation_text(document, heading, item, op)
-        path = str(op.get("operationId", heading))
-        chunks.append(ChunkRecord(len(chunks), path, content, token_estimate(content)))
+    try:
+        chunks = _operations(document)
+    except (KeyError, TypeError, AttributeError, ValueError) as exc:
+        msg = f"{filename}: an operation cannot be read ({type(exc).__name__}: {exc})"
+        raise UnreadableDocument(msg) from exc
     return record, tuple(chunks)
 
 
@@ -318,4 +390,7 @@ def prepare(data: bytes, filename: str) -> PreparedDocument:
     else:
         blocks = _blocks(data, source_format, filename)
         record, chunks = _record(blocks, source_format, filename), _chunks(blocks)
-    return PreparedDocument(record, chunks, hashlib.sha256(data).hexdigest())
+    if not chunks:
+        msg = f"{filename}: no sections below the title, so nothing to retrieve"
+        raise UnreadableDocument(msg)
+    return PreparedDocument(_checked(record, filename), chunks, hashlib.sha256(data).hexdigest())

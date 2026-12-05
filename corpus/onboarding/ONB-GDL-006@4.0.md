@@ -15,6 +15,8 @@
 | Regulatory references | Reserve Bank of India (Commercial Banks – Know Your Customer) Directions, 2025 (RBI/DOR/2025-26/169, 28 November 2025), para 5(1)(xiv) (officially valid document, deemed OVD); Reserve Bank of India (Commercial Banks – Know Your Customer) Directions, 2025, para 5(1)(v) (certified copy) and para 5(1)(x) (equivalent e-document); Reserve Bank of India (Commercial Banks – Know Your Customer) Directions, 2025, para 23 (customer due diligence for individuals), para 24 (Digital KYC) and para 27(2) (printed e-documents in V-CIP); Prevention of Money-laundering (Maintenance of Records) Rules, 2005, r.2 and r.9(18) |
 | Tags | ovd, deemed-ovd, proof-of-address, certified-copy, aadhaar-masking, pan, name-change, nri |
 
+> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
+
 ## Revision history
 
 | Version | Date | Summary |
@@ -23,8 +25,6 @@
 | 3.1 | 2024-10-14 | Added the name-change rule for marriage. |
 | 3.0 | 2023-08-21 | Added equivalent e-documents. |
 | 1.0 | 2021-11-08 | First issue. |
-
-> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
 
 ## 1 Purpose
 

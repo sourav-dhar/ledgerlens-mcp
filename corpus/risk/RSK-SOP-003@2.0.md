@@ -15,14 +15,14 @@
 | Regulatory references | RBI circular, Harmonisation of Turn Around Time (TAT) and customer compensation for failed transactions using authorised Payment Systems (RBI/2019-20/67, DPSS.CO.PD No.629/02.01.014/2019-20, 20 September 2019, effective 15 October 2019), Annex paras 1-6; Reserve Bank of India (Commercial Banks – Responsible Business Conduct) Directions, 2025 (RBI/2025-26/170, 28 November 2025), p.82 (cross-reference to payment-system instructions on failed ATM transactions); Reserve Bank – Integrated Ombudsman Scheme, 2021 (as amended), as referred to in para 6 of the 2019 circular |
 | Tags | failed-transaction, tat, compensation, auto-reversal, upi, imps, atm, nach, credit-delayed |
 
+> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
+
 ## Revision history
 
 | Version | Date | Summary |
 |---|---|---|
 | 2.0 | 2025-12-20 | Placed the TAT table in the post-consolidation rulebook of 28 November 2025 (status of the 2019 circular stated); made T+n calendar-day counting explicit. |
 | 1.4 | 2023-01-02 | Annual review; T+n counted in working days; compensation per working day of delay. |
-
-> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
 
 ## 1 Purpose
 

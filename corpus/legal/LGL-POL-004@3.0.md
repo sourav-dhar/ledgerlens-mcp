@@ -15,14 +15,14 @@
 | Regulatory references | Reserve Bank – Integrated Ombudsman Scheme, 2026 (in force 1 July 2026), cl.8(3), 10, 14, 15, 17, 18, 20; Reserve Bank of India (Commercial Banks – Internal Ombudsman) Directions, 2026 (14 January 2026), cl.14; Reserve Bank of India (Commercial Banks – Managing Risks in Outsourcing) Directions, 2025, para 52(3); Reserve Bank of India (Commercial Banks – Responsible Business Conduct) Directions, 2025, as amended by the Third Amendment Directions, 2026, para 76Q; MHA/I4C, SOP for NCRP-CFCFRMS, Custody, Restoration of money and Grievance Redressal, 2 January 2026, para 10 |
 | Tags | grievance, complaint, ombudsman, rb-ios-2026, internal-ombudsman, nodal-officer |
 
+> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
+
 ## Revision history
 
 | Version | Date | Summary |
 |---|---|---|
 | 3.0 | 2026-07-01 | Re-cited to the Reserve Bank – Integrated Ombudsman Scheme, 2026: compensation caps raised to ₹30 lakh and ₹3 lakh, limitation cut from one year to 90 days; Internal Ombudsman review re-cited to the 2026 Directions. |
 | 2.3 | 2024-04-01 | Re-cited to the Integrated Ombudsman Scheme, 2021; clarified the Principal Nodal Officer stage. |
-
-> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
 
 ## 1 Purpose
 

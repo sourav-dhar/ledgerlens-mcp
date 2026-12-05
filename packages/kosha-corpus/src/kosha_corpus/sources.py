@@ -41,8 +41,14 @@ def read_source(path: Path) -> Source:
         msg = f"{path.name}: no front matter"
         raise ValueError(msg)
     raw, _, body = text.removeprefix(_FENCE).partition(f"\n{_FENCE}")
+    return Source(front=front_matter(yaml.safe_load(raw), path), body=body.strip("\n"))
+
+
+def front_matter(raw: object, path: Path) -> FrontMatter:
+    """``raw`` validated as the front matter of the source at ``path``, which must be filed
+    under its own ``<doc_code>@<version>``."""
     try:
-        front = FrontMatter.model_validate(yaml.safe_load(raw))
+        front = FrontMatter.model_validate(raw)
     except ValidationError as exc:
         fields = ", ".join(".".join(map(str, e["loc"])) for e in exc.errors())
         msg = f"{path.name}: invalid front matter ({fields})"
@@ -50,4 +56,4 @@ def read_source(path: Path) -> Source:
     if f"{front.doc_code}@{front.version}" != path.stem:
         msg = f"{path.name}: front matter says {front.doc_code}@{front.version}"
         raise ValueError(msg)
-    return Source(front=front, body=body.strip("\n"))
+    return front

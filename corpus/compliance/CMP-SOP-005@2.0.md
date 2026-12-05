@@ -15,14 +15,14 @@
 | Regulatory references | Unlawful Activities (Prevention) Act, 1967, s.51A; Ministry of Home Affairs order on the procedure for implementation of s.51A, 2 February 2021 (corrigenda 15 March 2023, 29 August 2023, 22 April 2024); Weapons of Mass Destruction and their Delivery Systems (Prohibition of Unlawful Activities) Act, 2005, s.12A; Ministry of Finance order, 1 September 2023; Master Direction – Know Your Customer (KYC) Direction, 2016, para 41 (politically exposed persons), Annex II (UAPA order) and Annex III (WMD order); Prevention of Money-laundering (Maintenance of Records) Rules, 2005, r.8(6) |
 | Tags | sanctions, pep, screening, uapa, wmd, un-sc, ofac, internal-pep, potential-match |
 
+> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
+
 ## Revision history
 
 | Version | Date | Summary |
 |---|---|---|
 | 2.0 | 2025-10-06 | Re-based on the screening vendor's v5 service; added deferred-screening rules and the daily full re-screen after the vendor's overnight list build. |
 | 1.3 | 2024-05-20 | Added the WMD Act s.12A order of 1 September 2023. |
-
-> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
 
 ## 1 Purpose
 

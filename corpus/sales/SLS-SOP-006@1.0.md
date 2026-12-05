@@ -15,13 +15,13 @@
 | Regulatory references | Reserve Bank of India (Commercial Banks – Branch Authorisation) Directions, 2025 (RBI/DOR/2025-26/147, 28 November 2025), chapter on the Business Facilitator and Business Correspondent models, paras 66–87 (commercial-bank text, as issued; later governance wording is not applied here): eligibility para 71, base outlet para 70, remuneration and fees paras 80–81, technology and offline transactions para 83, reviews and prefunding para 84, consumer protection para 85, grievances para 86; Reserve Bank of India (Commercial Banks – Managing Risks in Outsourcing) Directions, 2025: written agreement and the bank's full responsibility for the acts of its agents; Prevention of Money-laundering Act, 2002 and Prevention of Money-laundering (Maintenance of Records) Rules, 2005: KYC and AML responsibility stays with the bank |
 | Tags | business-correspondent, bc, agent-id, cash-limits, offline-transactions, monitoring, grievance, termination |
 
+> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
+
 ## Revision history
 
 | Version | Date | Summary |
 |---|---|---|
 | 1.0 | 2025-12-08 | First issue: onboarding, operation, monitoring and termination of Business Correspondents for the Partner Bank. |
-
-> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
 
 ## 1 Purpose
 

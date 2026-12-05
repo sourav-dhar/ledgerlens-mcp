@@ -15,13 +15,13 @@
 | Regulatory references | Reserve Bank of India (Commercial Banks – Responsible Business Conduct) Directions, 2025 (RBI/2025-26/170, 28 November 2025), paras 64-76 (customer protection in unauthorised electronic banking transactions; carried over from the circular of 6 July 2017); Responsible Business Conduct Third Amendment Directions, 2026, inserting paras 76A-76V (fraudulent electronic banking transactions, from 1 January 2027); Authentication Mechanisms for Digital Payment Transactions Directions, 2025 (25 September 2025; comply by 1 April 2026); Reserve Bank – Integrated Ombudsman Scheme, 2021 and Reserve Bank – Integrated Ombudsman Scheme, 2026 (in force 1 July 2026) |
 | Tags | disputes, chargeback, customer-liability, shadow-credit, unauthorised, small-value-compensation, upi-odr |
 
+> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
+
 ## Revision history
 
 | Version | Date | Summary |
 |---|---|---|
 | 3.0 | 2026-07-06 | Added the regime for fraudulent electronic banking transactions from 1 January 2027 (5 calendar days, small-value compensation scheme); re-cited to the 2025 Responsible Business Conduct Directions; added the authentication-compliance rule. |
-
-> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
 
 ## 1 Purpose
 

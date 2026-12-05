@@ -15,6 +15,8 @@
 | Regulatory references | Reserve Bank of India (Commercial Banks – Know Your Customer) Directions, 2025 (RBI/DOR/2025-26/169, 28 November 2025), para 25 (Aadhaar OTP-based e-KYC, non-face-to-face); Reserve Bank of India (Commercial Banks – Know Your Customer) Directions, 2025, para 28 (small accounts); Reserve Bank of India (Commercial Banks – Know Your Customer) Directions, 2025, para 23 (customer due diligence for individuals) and paras 26-27 (V-CIP); Prevention of Money-laundering (Maintenance of Records) Rules, 2005, r.2(1)(fc) and r.9(5) |
 | Tags | min-kyc, otp-e-kyc, small-account, upgrade, expiry, v-cip, ckyc |
 
+> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
+
 ## Revision history
 
 | Version | Date | Summary |
@@ -23,8 +25,6 @@
 | 2.0 | 2025-12-20 | Re-cited to the Commercial Banks KYC Directions, 2025. |
 | 1.1 | 2024-09-02 | Added the small-account section. |
 | 1.0 | 2022-03-14 | First issue. |
-
-> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
 
 ## 1 Purpose
 

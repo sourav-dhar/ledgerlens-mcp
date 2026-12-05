@@ -3,8 +3,9 @@
 import tomllib
 from datetime import date
 from pathlib import Path
+from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, StringConstraints
 
 from kosha_domain.vocabulary import (
     Classification,
@@ -19,14 +20,20 @@ class _Frozen(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
 
+# The database's checks on kb.documents (revision 0004), so the generator cannot emit a file
+# that ingestion would have to refuse.
+DocCode = Annotated[str, StringConstraints(pattern=r"^[A-Z]{2,4}-[A-Z]{2,5}-[0-9]{3}$")]
+VersionNumber = Annotated[str, StringConstraints(pattern=r"^[0-9]+(\.[0-9]+)*$")]
+
+
 class Version(_Frozen):
-    version: str
+    version: VersionNumber
     status: DocumentStatus
     effective_date: date
 
 
 class Entry(_Frozen):
-    doc_code: str
+    doc_code: DocCode
     title: str
     department: Department
     doc_type: DocumentType

@@ -11,8 +11,9 @@ from datetime import date
 from typing import Any
 
 import pytest
+import yaml
 
-from ingest_worker.prepare import DocumentRecord, UnreadableDocument, prepare
+from ingest_worker.prepare import MAX_CHUNK_TOKENS, DocumentRecord, UnreadableDocument, prepare
 from kosha_corpus import render
 from kosha_corpus.catalogue import Entry, Version
 from kosha_corpus.sources import FrontMatter, Revision, Source
@@ -170,7 +171,7 @@ def test_a_long_section_is_split_at_paragraphs_with_an_overlap() -> None:
     assert [p for p in paragraphs if p in seen] == paragraphs
 
 
-def test_a_table_is_kept_whole_even_when_it_is_long() -> None:
+def test_a_table_is_kept_whole_up_to_the_largest_chunk() -> None:
     rows = "\n".join(f"| row {n:03d} | {'value ' * 10}|" for n in range(60))  # ~1,000 tokens
     body = f"## 6 Thresholds\n\n| Row | Value |\n|---|---|\n{rows}\n"
 
@@ -228,7 +229,12 @@ def test_an_api_reference_is_one_chunk_per_operation() -> None:
         versions=(VERSION,),
         notes="Fixture.",
     )
-    data = render.openapi(entry, VERSION.model_copy(update={"version": "2.4"}), deepcopy(OPENAPI))
+    data = render.openapi(
+        entry,
+        VERSION.model_copy(update={"version": "2.4"}),
+        deepcopy(OPENAPI),
+        FrontMatter(doc_code="ENG-API-001", version="2.4"),
+    )
 
     prepared = prepare(data, "ENG-API-001@2.4.yaml")
 
@@ -285,3 +291,115 @@ def test_a_control_block_with_a_value_outside_the_vocabulary_is_refused() -> Non
             data.replace(b"| Classification | Confidential |", b"| Classification | Secret |"),
             filename,
         )
+
+
+def _api(document: dict[str, Any]) -> bytes:
+    control = {
+        "title": "Kosha Public API Reference",
+        "doc_code": "ENG-API-001",
+        "version": "2.4",
+        "status": "effective",
+        "effective_date": "2026-10-05",
+        "department": "engineering",
+        "doc_type": "api_reference",
+        "owner_role": "Head of Platform Engineering",
+        "approver": "Chief Technology Officer",
+        "classification": "public",
+    }
+    dumped: str = yaml.safe_dump(  # pyright: ignore[reportUnknownMemberType]
+        {"openapi": "3.1.0", "info": {"x-kosha-document": control}, **document}
+    )
+    return dumped.encode()
+
+
+@pytest.mark.parametrize(
+    "document",
+    [
+        pytest.param({"paths": None}, id="empty paths"),
+        pytest.param({"paths": {"/a": {"get": "not an operation"}}}, id="operation not a map"),
+        pytest.param(
+            {"paths": {"/a": {"get": {"parameters": [{"in": "query"}], "responses": {}}}}},
+            id="parameter without a name",
+        ),
+        pytest.param(
+            {"paths": {"/a": {"get": {"parameters": [{"$ref": "common.yaml#/P"}]}}}},
+            id="external reference",
+        ),
+        pytest.param(
+            {
+                "paths": {"/a": {"get": {"parameters": [{"$ref": "#/components/parameters/P"}]}}},
+                "components": {"parameters": {"P": {"$ref": "#/components/parameters/P"}}},
+            },
+            id="reference to itself",
+        ),
+    ],
+)
+def test_a_malformed_api_reference_is_refused_for_good(document: dict[str, Any]) -> None:
+    with pytest.raises(UnreadableDocument):
+        prepare(_api(document), "ENG-API-001@2.4.yaml")
+
+
+@pytest.mark.parametrize(
+    ("label", "value"),
+    [("Version", "v2026.2"), ("Document code", "CMP-SOP-04")],
+)
+def test_a_control_value_the_database_would_reject_is_refused(label: str, value: str) -> None:
+    data, filename = _rendered(SourceFormat.MD)
+    original = {"Version": "3.1", "Document code": "CMP-SOP-004"}[label]
+
+    with pytest.raises(UnreadableDocument, match=label):
+        prepare(
+            data.replace(f"| {label} | {original} |".encode(), f"| {label} | {value} |".encode()),
+            filename,
+        )
+
+
+def test_a_document_with_no_sections_is_refused() -> None:
+    data = _markdown_document("Only a preamble, with no numbered section.")
+
+    with pytest.raises(UnreadableDocument, match="no sections"):
+        prepare(data.replace(b"## Revision history", b"Revision history"), "CMP-SOP-004@3.1.md")
+
+
+def test_an_empty_table_is_skipped() -> None:
+    data = _rendered(SourceFormat.HTML)[0].replace(b"</main>", b"<table></table></main>")
+
+    chunks = prepare(data, "CMP-SOP-004@3.1.html").chunks
+
+    assert chunks[-1].section_path == "4 › 4.2 Enhanced Due Diligence"  # noqa: RUF001
+
+
+def test_a_paragraph_too_long_for_one_chunk_is_cut_at_sentences() -> None:
+    sentence = "The reviewer records the reason in the case file. "
+    body = "## 5 Procedure\n\n" + sentence * 300  # ~3,750 tokens, one paragraph
+
+    chunks = prepare(_markdown_document(body), "CMP-SOP-004@3.1.md").chunks
+
+    pieces = [c for c in chunks if c.section_path == "5 Procedure"]
+    assert len(pieces) > 1
+    assert all(c.token_count <= MAX_CHUNK_TOKENS for c in pieces)
+    assert all(c.content.rstrip().endswith(".") for c in pieces)
+
+
+def test_html_line_breaks_and_nested_lists_keep_their_words() -> None:
+    extra = (
+        b"<h2>9 Notes</h2><p>Line one<br>line two</p>"
+        b"<ul><li>Parent<ul><li>Child</li></ul></li></ul></main>"
+    )
+    page = _rendered(SourceFormat.HTML)[0].replace(b"</main>", extra)
+
+    [notes] = [c for c in prepare(page, "x.html").chunks if c.section_path == "9 Notes"]
+
+    assert notes.content == "Line one line two\n\n- Parent\n\n- Child"
+
+
+def test_a_table_larger_than_the_largest_chunk_is_cut_between_rows() -> None:
+    rows = "\n".join(f"| row {n:03d} | {'value ' * 10}|" for n in range(150))  # ~2,500 tokens
+    body = f"## 6 Thresholds\n\n| Row | Value |\n|---|---|\n{rows}\n"
+
+    chunks = prepare(_markdown_document(body), "CMP-SOP-004@3.1.md").chunks
+
+    tables = [c for c in chunks if c.section_path == "6 Thresholds"]
+    assert len(tables) > 1
+    assert all(c.content.startswith("| Row | Value |\n|---|---|\n| row ") for c in tables)
+    assert sum(c.content.count("\n| row ") for c in tables) >= 150

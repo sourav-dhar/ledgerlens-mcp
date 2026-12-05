@@ -15,6 +15,8 @@
 | Regulatory references | draft-ietf-httpapi-idempotency-key-header, The Idempotency-Key HTTP Header Field (IETF Internet-Draft, intended Standards Track; not an RFC); RFC 9457, Problem Details for HTTP APIs, IETF, July 2023; RFC 9562, Universally Unique IDentifiers (UUIDs), IETF, May 2024 |
 | Tags | idempotency, idempotency-key, retries, payments, duplicate-payment, 409, 422 |
 
+> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
+
 ## Revision history
 
 | Version | Date | Summary |
@@ -22,8 +24,6 @@
 | 1.2 | 2026-03-02 | The Idempotency-Key value must be a quoted string; unquoted keys now return 400. Stored-response and expiry rules restated. |
 | 1.1 | 2025-05-19 | Added the V-CIP session operation and the Idempotency-Replayed header. |
 | 1.0 | 2024-11-04 | First edition: payments only. |
-
-> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
 
 ## 1 Purpose and status of the standard
 

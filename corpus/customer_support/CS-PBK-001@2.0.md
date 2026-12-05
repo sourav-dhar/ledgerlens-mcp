@@ -15,14 +15,14 @@
 | Regulatory references | Reserve Bank of India (Commercial Banks – Responsible Business Conduct) Directions, 2025 (28 November 2025), para 66 (24x7 reporting of unauthorised electronic banking transactions); Reserve Bank of India (Commercial Banks – Credit Cards and Debit Cards: Issuance and Conduct) Directions, 2025 (28 November 2025), paras 67–71 (card blocking); Commercial Banks – Internal Ombudsman Directions, 2026 (14 January 2026), cl.14(1), 14(9); Commercial Banks – Managing Risks in Outsourcing Directions, 2025 (28 November 2025), para 52(3) (30-day written reply); Reserve Bank – Integrated Ombudsman Scheme (route and contact details, see LGL-POL-004) |
 | Tags | support-tiers, l1, l2, l3, hand-off, vulnerable-customer, ledgerlens, service-targets |
 
+> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
+
 ## Revision history
 
 | Version | Date | Summary |
 |---|---|---|
 | 2.0 | 2026-03-16 | Re-cited to the consolidated Directions of 28 November 2025; added Internal Ombudsman auto-escalation (Directions of 14 January 2026); added vulnerable-customer, self-harm and abusive-customer rules; channel targets re-based. |
 | 1.0 | 2024-06-03 | First issue: L1, L2 and L3 tiers and channel targets. |
-
-> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
 
 ## 1 Purpose
 

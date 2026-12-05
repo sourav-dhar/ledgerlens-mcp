@@ -15,14 +15,14 @@
 | Regulatory references | Standard Webhooks specification v1.0.0 (standard-webhooks.org), as revised on 18 November 2026 to deprecate v1a signatures in favour of v2a; Reserve Bank of India, Storage of Payment System Data (RBI/2017-18/153, 6 April 2018): payment-system data is stored only in India; Reserve Bank of India (Commercial Banks - Cybersecurity, Technology: Risk, Resilience and Assurance Framework) Directions, 2026, para 140 (strong, non-deprecated cryptographic algorithms) |
 | Tags | webhooks, signature, ed25519, v2a, retries, deduplication, timestamp-tolerance, migration |
 
+> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
+
 ## Revision history
 
 | Version | Date | Summary |
 |---|---|---|
 | 2.0 | 2026-11-23 | Signing moves from v1a to v2a (endpoint ID added to the signed content, SHA-256 digest signed); 91-day migration window with both signatures; events payment.credit_delayed, payment.reversed, vcip.session_completed and account.status_changed documented; dedupe guidance raised to at least 80 hours. |
 | 1.0 | 2025-06-02 | First edition: webhooks general availability with v1a signatures. |
-
-> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
 
 ## 1 Purpose
 

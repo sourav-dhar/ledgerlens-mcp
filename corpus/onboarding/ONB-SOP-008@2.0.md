@@ -15,6 +15,8 @@
 | Regulatory references | Master Direction – Know Your Customer (KYC) Direction, 2016 (DBR.AML.BC.No.81/14.01.001/2015-16, 25 February 2016), para 11 (Customer Acceptance Policy), as amended on 14 August 2025; Reserve Bank of India, KYC (2nd Amendment) Directions, 2025 (RBI/2025-26/75, 14 August 2025): no rejection without application of mind; reasons to be recorded; Master Direction – Know Your Customer (KYC) Direction, 2016, para 18 (V-CIP) and para 16 (customer due diligence); Reserve Bank of India, FAQs on Master Direction on KYC (9 June 2025), Q34 (rejection is not automated and is reviewed by an authorised official); Prevention of Money-laundering Act, 2002, s.12(1)(b) and s.12(2); Prevention of Money-laundering (Maintenance of Records) Rules, 2005, r.2(1)(g), r.2(1)(h) and r.8(6) |
 | Tags | rejection, application-of-mind, customer-acceptance, tipping-off, sanctions, forged-documents, str-consideration, reason-codes |
 
+> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
+
 ## Revision history
 
 | Version | Date | Summary |
@@ -22,8 +24,6 @@
 | 2.0 | 2025-09-01 | Applied the 14 August 2025 amendment: no rejection without application of mind, reasons recorded by the officer, automated rejection withdrawn. |
 | 1.2 | 2024-05-20 | Added reason codes R1 to R6. |
 | 1.0 | 2022-01-24 | First issue. |
-
-> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
 
 ## 1 Purpose
 

@@ -15,14 +15,14 @@
 | Regulatory references | Master Direction – Know Your Customer (KYC) Direction, 2016 (DBR.AML.BC.No.81/14.01.001/2015-16, 25 February 2016), para 56 (Central KYC Records Registry); Master Direction – Know Your Customer (KYC) Direction, 2016, para 17 (records of Aadhaar OTP-based e-KYC accounts); Prevention of Money-laundering (Maintenance of Records) Rules, 2005, r.9(1A) to r.9(1H) and r.10(1) |
 | Tags | ckyc, ckycr, cersai, upload, download, kyc-identifier, otp-flag, re-verification |
 
+> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
+
 ## Revision history
 
 | Version | Date | Summary |
 |---|---|---|
 | 1.1 | 2024-06-03 | Added the 7-day update rule and the OTP-based flag. |
 | 1.0 | 2022-09-12 | First issue. |
-
-> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
 
 ## 1 Purpose
 

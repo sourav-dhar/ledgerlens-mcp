@@ -15,6 +15,8 @@
 | Regulatory references | Master Direction – Know Your Customer (KYC) Direction, 2016 (DBR.AML.BC.No.81/14.01.001/2015-16, 25 February 2016), para 38 (periodic updation); Master Direction – Know Your Customer (KYC) Direction, 2016, para 39 (PAN or Form 60 for existing customers) and para 11 (Customer Acceptance Policy); Prevention of Money-laundering (Maintenance of Records) Rules, 2005, r.9(9B) and r.10(3) |
 | Tags | re-kyc, periodic-updation, risk-category, notices, partial-freezing, pan, form-60 |
 
+> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
+
 ## Revision history
 
 | Version | Date | Summary |
@@ -22,8 +24,6 @@
 | 1.3 | 2024-04-01 | Added the partial-freezing steps and the 30-day duty to report changes. |
 | 1.2 | 2023-06-05 | Aligned to the April 2023 revision of the Master Direction. |
 | 1.0 | 2022-02-21 | First issue. |
-
-> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
 
 ## 1 Purpose
 

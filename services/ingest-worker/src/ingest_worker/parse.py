@@ -4,6 +4,7 @@ Everything downstream (the document record, chunking) works on blocks, so a new 
 only a reader here.
 """
 
+import re
 from dataclasses import dataclass
 
 from markdown_it import MarkdownIt
@@ -86,7 +87,9 @@ def html_blocks(text: str) -> list[Block]:
     (or ``body``), in document order."""
     from selectolax.lexbor import LexborHTMLParser  # noqa: PLC0415 (only HTML needs it)
 
-    root = LexborHTMLParser(text).css_first("main") or LexborHTMLParser(text).body
+    text = re.sub(r"<br\s*/?>", " ", text, flags=re.IGNORECASE)  # a break separates words
+    page = LexborHTMLParser(text)
+    root = page.css_first("main") or page.body
     out: list[Block] = []
     if root is None:
         return out
@@ -97,7 +100,13 @@ def html_blocks(text: str) -> list[Block]:
         elif tag == "p" and (node.parent is None or node.parent.tag not in ("li", "td", "th")):
             out.append(Text(_squeeze(node.text())))
         elif tag == "li":
-            out.append(Text(f"- {_squeeze(node.text())}"))
+            # Only the item's own text: a nested list's items are visited in their turn.
+            own = "".join(
+                child.text()
+                for child in node.iter(include_text=True)
+                if child.tag not in ("ul", "ol")
+            )
+            out.append(Text(f"- {_squeeze(own)}"))
         elif tag == "pre":
             out.append(Text(node.text(strip=False).rstrip("\n")))
         elif tag == "table":

@@ -15,14 +15,14 @@
 | Regulatory references | Prevention of Money-laundering Act, 2002, ss.11A, 12AA; Prevention of Money-laundering (Maintenance of Records) Rules, 2005, r.9; Reserve Bank of India (Commercial Banks – Know Your Customer) Directions, 2025, paras 5(1)(iv), 5(1)(xiv), 17, 20-23, 30-38, 41, 42, 44, 45, 61, 65; Reserve Bank of India (Commercial Banks – Know Your Customer) Amendment Directions, 2025 (RBI/2025-26/166, 29 December 2025), CKYCR reliance |
 | Tags | cdd, edd, beneficial-owner, pep, non-face-to-face, risk-category, ongoing-due-diligence |
 
+> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
+
 ## Revision history
 
 | Version | Date | Summary |
 |---|---|---|
 | 3.1 | 2026-01-12 | Re-cited to the 2025 KYC Directions; added the beneficial-owner thresholds table and the 29 December 2025 rule on relying on a downloaded CKYCR record. |
 | 3.0 | 2025-04-07 | Added non-face-to-face EDD. |
-
-> Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.
 
 ## 1 Purpose
 

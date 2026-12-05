@@ -131,13 +131,13 @@ def test_a_markdown_document_opens_with_its_title_and_document_control(tmp_path:
         | Regulatory references | Prevention of Money-laundering Act, 2002, s.12 |
         | Tags | cdd, edd |
 
+        > {disclaimer}
+
         ## Revision history
 
         | Version | Date | Summary |
         |---|---|---|
         | 3.1 | 2026-01-12 | Re-cited to the 2025 KYC Directions. |
-
-        > {disclaimer}
 
         ## 1 Purpose
 
@@ -201,3 +201,31 @@ def test_the_command_builds_the_committed_corpus(tmp_path: Path) -> None:
     main(["--out", str(tmp_path)])
 
     assert len([p for p in tmp_path.rglob("*@*.*") if p.is_file()]) == 85
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [("doc_code", "CMP-SOP-04"), ("version", "v3.1")],
+)
+def test_the_catalogue_refuses_what_the_database_would(
+    tmp_path: Path, field: str, value: str
+) -> None:
+    catalogue, sources = _library(tmp_path)
+    original = {"doc_code": "CMP-SOP-004", "version": "3.1"}[field]
+    text = catalogue.read_text("utf-8").replace(f'"{original}"', f'"{value}"', 1)
+    catalogue.write_text(text, encoding="utf-8")
+
+    with pytest.raises(ValueError, match=field):
+        build_corpus(catalogue=catalogue, sources=sources, out=tmp_path / "corpus")
+
+
+def test_an_api_reference_cannot_overrule_its_catalogue_entry(tmp_path: Path) -> None:
+    catalogue, sources = _library(tmp_path, "openapi")
+    source = sources / "compliance" / "CMP-SOP-004@3.1.yaml"
+    source.write_text(
+        OPENAPI.replace('version: "3.1"\n', 'version: "3.1"\n    classification: public\n', 1),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError, match="classification"):
+        build_corpus(catalogue=catalogue, sources=sources, out=tmp_path / "corpus")
