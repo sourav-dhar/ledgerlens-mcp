@@ -7,6 +7,8 @@ Metadata, which names the authorization server, so MCP clients can discover how 
 every tool call: an unconfigured gateway fails closed, it does not fall open.
 """
 
+import logging
+
 import httpx2
 from fastmcp.server.auth import AuthProvider, RemoteAuthProvider
 from pydantic import AnyHttpUrl
@@ -14,6 +16,8 @@ from pydantic import AnyHttpUrl
 from mcp_gateway.auth.scopes import Scope
 from mcp_gateway.auth.verifier import AccessTokenVerifier
 from mcp_gateway.settings import Settings
+
+logger = logging.getLogger(__name__)
 
 
 def build_auth(
@@ -25,6 +29,11 @@ def build_auth(
     """
     if settings.jwt_issuer is None or settings.jwt_jwks_uri is None or settings.public_url is None:
         return None
+    if settings.jwt_allow_insecure_jwks:
+        logger.warning(
+            "JWT_ALLOW_INSECURE_JWKS is set: signing keys are fetched over plain http. "
+            "This is for the local end-to-end stack only."
+        )
     verifier = AccessTokenVerifier(
         jwks_uri=settings.jwt_jwks_uri,
         issuer=settings.jwt_issuer,
