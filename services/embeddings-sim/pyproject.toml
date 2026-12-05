@@ -1,0 +1,20 @@
+[project]
+name = "kosha-embeddings-sim"
+version = "0.5.0"
+description = "An OpenAI-compatible embeddings endpoint that replays vectors recorded from the real API, with chaos controls"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "fastapi>=0.162",
+    "pydantic-settings>=2.16",
+    "uvicorn[standard]>=0.54",
+]
+
+[project.scripts]
+kosha-serve = "embeddings_sim.__main__:main"
+
+[build-system]
+requires = ["uv_build>=0.13,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "embeddings_sim"

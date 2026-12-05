@@ -51,6 +51,13 @@ class EmbeddingsUnavailable(Exception):  # noqa: N818 (names the state, as the L
         self.reason: Reason = reason
 
 
+def passage_input(title: str, section_path: str | None, content: str) -> str:
+    """What is embedded for a chunk: its document's title and section path before its text,
+    so a short chunk keeps its context (RAG LLD §1, "Contextual prefix")."""
+    heading = f"{title} \u2014 {section_path}" if section_path else title
+    return f"{heading}\n\n{content}"
+
+
 def token_estimate(text: str) -> int:
     """About four characters per token, rounded up: enough to ration requests before they
     are sent; spend is recorded from the usage the API reports."""
