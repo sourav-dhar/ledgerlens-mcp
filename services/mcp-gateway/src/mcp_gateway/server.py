@@ -1,12 +1,14 @@
 """MCP server definition: the pipeline, and every tool, resource and prompt."""
 
 import httpx
+import httpx2
 from fastmcp import FastMCP
 from fastmcp.server.dependencies import get_access_token
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
 from mcp_gateway import SERVICE_NAME, __version__
+from mcp_gateway.auth.provider import build_auth
 from mcp_gateway.errors import ErrorResults
 from mcp_gateway.middleware.authorize import Authorize, TokenSource
 from mcp_gateway.runtime import lifespan
@@ -40,16 +42,19 @@ def create_server(
     *,
     core_api_transport: httpx.AsyncBaseTransport | None = None,
     token_source: TokenSource = get_access_token,
+    jwks_client: httpx2.AsyncClient | None = None,
 ) -> FastMCP:
     """Build the MCP server with every tool registered.
 
-    ``core_api_transport`` and ``token_source`` exist for tests: the first routes calls to
-    an in-process core-api, the second supplies the identity JWT verification would.
+    ``core_api_transport``, ``token_source`` and ``jwks_client`` exist for tests: the first
+    routes calls to an in-process core-api, the second supplies the identity JWT verification
+    would, and the third fetches the identity provider's key set.
     """
     settings = settings or Settings()
     mcp = FastMCP(
         name="LedgerLens",
         instructions=INSTRUCTIONS,
+        auth=build_auth(settings, jwks_client),
         version=__version__,
         lifespan=lifespan(settings, core_api_transport),
         mask_error_details=True,

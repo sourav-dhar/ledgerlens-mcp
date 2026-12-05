@@ -2,7 +2,7 @@
 
 from typing import Literal
 
-from pydantic import Field, SecretStr, field_validator
+from pydantic import AnyHttpUrl, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from kosha_domain.signing import MIN_KEY_BYTES
@@ -40,9 +40,33 @@ class Settings(BaseSettings):
     cursor_keys: SecretStr | None = None
     """Comma-separated keys that sign pagination cursors, current first (LLD §5)."""
 
+    jwt_issuer: str | None = None
+    """The identity provider's issuer URL (Cognito: the user pool's), checked against ``iss``."""
+    jwt_jwks_uri: str | None = None
+    """Where the issuer publishes its signing keys; fetched over HTTPS and cached."""
+    jwt_audience: str | None = None
+    """Required ``aud`` of access tokens. Unset for Cognito access tokens, which carry none
+    unless resource binding is enabled (ADR 0018)."""
+    jwks_refresh_interval_s: float = Field(default=30.0, ge=0)
+    """At most one key-set fetch per interval, however many unknown ``kid`` values arrive."""
+    public_url: AnyHttpUrl | None = None
+    """The gateway's public base URL: the resource identifier in the Protected Resource
+    Metadata and the ``WWW-Authenticate`` challenge (RFC 9728)."""
+
     machine_client_roles: dict[str, Role] = {}
     """Role of each service client that authenticates with client credentials (ADR 0016),
     as JSON: `{"e2e-runner": "demo_readonly"}`."""
+
+    @model_validator(mode="after")
+    def _identity_provider_is_all_or_nothing(self) -> "Settings":
+        given = [self.jwt_issuer, self.jwt_jwks_uri, self.public_url]
+        if any(item is not None for item in given) and not all(item is not None for item in given):
+            msg = "jwt_issuer, jwt_jwks_uri and public_url must be set together or not at all"
+            raise ValueError(msg)
+        if self.jwt_jwks_uri is not None and not self.jwt_jwks_uri.startswith("https://"):
+            msg = "jwt_jwks_uri must use https"
+            raise ValueError(msg)
+        return self
 
     @field_validator("internal_signing_key", "cursor_keys")
     @classmethod
