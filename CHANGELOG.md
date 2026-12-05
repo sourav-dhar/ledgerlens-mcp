@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.5.1](https://github.com/sourav-dhar/ledgerlens-mcp/compare/v0.5.0...v0.5.1) (2026-12-05)
+
+
+### Documentation
+
+* bring the stack logos back to the README ([68c8962](https://github.com/sourav-dhar/ledgerlens-mcp/commit/68c89628cfc8cf8c614319ae88ea34f03d87bee5))
+* let GitHub render the stack badges ([e450bcd](https://github.com/sourav-dhar/ledgerlens-mcp/commit/e450bcd6f66d902db328be2abef56e1f3ecd256d))
+* show v0.5.0 in the masthead and say P4 is released ([e416678](https://github.com/sourav-dhar/ledgerlens-mcp/commit/e416678cfd31e790458802c12fe5edf0488bc30a))
+
 ## [0.5.0](https://github.com/sourav-dhar/ledgerlens-mcp/compare/v0.4.0...v0.5.0) (2026-12-05)
 
 
