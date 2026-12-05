@@ -123,3 +123,75 @@ async def test_readiness_reports_the_schema_revision(api: AsyncClient) -> None:
         "version": __version__,
         "schema_revision": head(),
     }
+
+
+# --- A Customer's Accounts
+
+
+async def test_a_customers_accounts_come_oldest_first_with_balances_and_nothing_else(
+    api: AsyncClient, committed: psycopg.Connection
+) -> None:
+    customer_id = rows.customer(committed)
+    newer = rows.account(
+        committed,
+        customer_id,
+        opened_at="2025-06-01T00:00:00Z",
+        ledger_balance_paise=1_250_000,
+        hold_amount_paise=50_000,  # available is generated: ledger less holds
+    )
+    older = rows.account(
+        committed,
+        customer_id,
+        opened_at="2022-01-10T00:00:00Z",
+        status="closed",
+        status_reason="closed at the customer's request",
+        closed_at="2024-03-01T00:00:00Z",
+        product_code="current",
+    )
+    rows.account(committed, rows.customer(committed))  # someone else's
+
+    response = await api.get(f"/v1/customers/{customer_id}/accounts")
+
+    assert response.status_code == 200
+    accounts = response.json()["accounts"]
+    assert [a["account_id"] for a in accounts] == [older, newer]
+    assert (accounts[0]["status"], accounts[0]["closed_at"]) == ("closed", "2024-03-01T00:00:00Z")
+    assert accounts[0]["product_code"] == "current"
+    assert (accounts[1]["ledger_balance_paise"], accounts[1]["available_balance_paise"]) == (
+        1_250_000,
+        1_200_000,
+    )
+    assert accounts[1]["closed_at"] is None
+    # A list identifies Accounts; cards and VPAs belong to one Account's summary.
+    assert set(accounts[1]) == {
+        "account_id",
+        "account_number",
+        "ifsc",
+        "product_code",
+        "status",
+        "opened_at",
+        "closed_at",
+        "ledger_balance_paise",
+        "available_balance_paise",
+        "last_txn_at",
+    }
+
+
+async def test_a_customer_with_no_account_has_an_empty_list(
+    api: AsyncClient, committed: psycopg.Connection
+) -> None:
+    customer_id = rows.customer(committed)
+
+    response = await api.get(f"/v1/customers/{customer_id}/accounts")
+
+    assert response.status_code == 200
+    assert response.json() == {"accounts": []}
+
+
+async def test_the_accounts_of_a_customer_that_does_not_exist_are_not_found(
+    api: AsyncClient,
+) -> None:
+    response = await api.get(f"/v1/customers/{new_id(IdPrefix.CUSTOMER)}/accounts")
+
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "not_found"

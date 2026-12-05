@@ -55,6 +55,12 @@ class CustomerRepository:
     def __init__(self, conn: Connection) -> None:
         self._conn = conn
 
+    async def exists(self, customer_id: str) -> bool:
+        cursor = await self._conn.execute(
+            "SELECT 1 AS found FROM core.customers WHERE customer_id = %s", [customer_id]
+        )
+        return await cursor.fetchone() is not None
+
     async def profile(self, customer_id: str) -> CustomerProfile | None:
         row = await (await self._conn.execute(_PROFILE, [customer_id])).fetchone()
         if row is None:

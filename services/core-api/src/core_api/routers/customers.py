@@ -1,4 +1,4 @@
-"""`/v1/customers`: find Customers and read their profiles."""
+"""`/v1/customers`: find Customers, read their profiles, and list their Accounts."""
 
 from typing import Annotated, Any
 
@@ -6,7 +6,9 @@ from fastapi import APIRouter, Query
 
 from core_api.deps import CallerDep, DatabaseDep, checked_id, require
 from core_api.errors import InvalidArgumentError, NotFoundError
+from core_api.repositories.accounts import AccountRepository
 from core_api.repositories.customers import CustomerRepository, CustomerSearch
+from core_api.schemas.accounts import AccountList
 from core_api.schemas.customers import CustomerProfile, CustomerSearchResult
 from kosha_domain.ids import IdPrefix
 
@@ -58,3 +60,24 @@ async def get_customer(
         msg = f"customer {customer_id} not found"
         raise NotFoundError(msg)
     return profile
+
+
+@router.get(
+    "/{customer_id}/accounts",
+    summary="List a Customer's Accounts",
+    responses={**_ERRORS, 404: {"description": "No such Customer"}},
+)
+async def list_customer_accounts(
+    customer_id: str, caller: CallerDep, database: DatabaseDep
+) -> AccountList:
+    """Every Account the Customer holds, oldest first, closed ones included, with balances.
+
+    Cards and VPAs belong to one Account's summary (`/v1/accounts/{account_id}`).
+    """
+    checked_id(customer_id, IdPrefix.CUSTOMER, name="customer_id")
+    async with require(database).unit_of_work(caller, read_only=True) as conn:
+        if not await CustomerRepository(conn).exists(customer_id):
+            msg = f"customer {customer_id} not found"
+            raise NotFoundError(msg)
+        accounts = await AccountRepository(conn).for_customer(customer_id)
+    return AccountList(accounts=accounts)

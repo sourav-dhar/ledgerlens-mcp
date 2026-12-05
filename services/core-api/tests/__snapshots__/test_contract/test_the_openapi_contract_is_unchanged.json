@@ -1,6 +1,96 @@
 {
   "components": {
     "schemas": {
+      "AccountList": {
+        "properties": {
+          "accounts": {
+            "items": {
+              "$ref": "#/components/schemas/AccountListItem"
+            },
+            "title": "Accounts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "accounts"
+        ],
+        "title": "AccountList",
+        "type": "object"
+      },
+      "AccountListItem": {
+        "description": "One of a Customer's Accounts: enough to tell them apart and pick one to open.",
+        "properties": {
+          "account_id": {
+            "title": "Account Id",
+            "type": "string"
+          },
+          "account_number": {
+            "title": "Account Number",
+            "type": "string"
+          },
+          "available_balance_paise": {
+            "title": "Available Balance Paise",
+            "type": "integer"
+          },
+          "closed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          },
+          "ifsc": {
+            "title": "Ifsc",
+            "type": "string"
+          },
+          "last_txn_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Txn At"
+          },
+          "ledger_balance_paise": {
+            "title": "Ledger Balance Paise",
+            "type": "integer"
+          },
+          "opened_at": {
+            "format": "date-time",
+            "title": "Opened At",
+            "type": "string"
+          },
+          "product_code": {
+            "$ref": "#/components/schemas/ProductCode"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AccountStatus"
+          }
+        },
+        "required": [
+          "account_id",
+          "account_number",
+          "ifsc",
+          "product_code",
+          "status",
+          "opened_at",
+          "closed_at",
+          "ledger_balance_paise",
+          "available_balance_paise",
+          "last_txn_at"
+        ],
+        "title": "AccountListItem",
+        "type": "object"
+      },
       "AccountStatus": {
         "enum": [
           "pending_activation",
@@ -4063,6 +4153,66 @@
           }
         ],
         "summary": "Get a Customer's profile",
+        "tags": [
+          "customers"
+        ]
+      }
+    },
+    "/v1/customers/{customer_id}/accounts": {
+      "get": {
+        "description": "Every Account the Customer holds, oldest first, closed ones included, with balances.\n\nCards and VPAs belong to one Account's summary (`/v1/accounts/{account_id}`).",
+        "operationId": "list_customer_accounts_v1_customers__customer_id__accounts_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customer_id",
+            "required": true,
+            "schema": {
+              "title": "Customer Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "Invalid argument"
+          },
+          "404": {
+            "description": "No such Customer"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "Database unavailable; retry shortly"
+          },
+          "504": {
+            "description": "Deadline exceeded"
+          }
+        },
+        "security": [
+          {
+            "GatewaySignature": []
+          }
+        ],
+        "summary": "List a Customer's Accounts",
         "tags": [
           "customers"
         ]
