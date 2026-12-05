@@ -4,6 +4,7 @@ from fastmcp import FastMCP
 from starlette.applications import Starlette
 from starlette.middleware import Middleware
 
+from mcp_gateway.middleware.load_shed import LoadShed
 from mcp_gateway.middleware.rate_limit import RateLimit
 from mcp_gateway.ratelimit import RateLimiter, build_limiter
 from mcp_gateway.server import create_server
@@ -16,14 +17,18 @@ def serve_http(
     """``server`` over stateless, JSON-response Streamable HTTP: safe behind Lambda and any
     load balancer, since no request depends on an earlier one reaching the same instance.
 
-    Verified callers are rate limited (``limiter``, built from ``settings`` unless a test
-    supplies one) after FastMCP authenticates them and before the request is dispatched."""
+    An instance at ``max_in_flight`` sheds the next request before anything else; verified
+    callers are then rate limited (``limiter``, built from ``settings`` unless a test supplies
+    one) after FastMCP authenticates them and before the request is dispatched."""
     limit = Middleware(
         RateLimit, limiter=limiter or build_limiter(settings), mcp_path=settings.mcp_path
     )
-    return server.http_app(
+    app = server.http_app(
         path=settings.mcp_path, stateless_http=True, json_response=True, middleware=[limit]
     )
+    # Added last, so outermost: shedding comes before authentication costs anything.
+    app.add_middleware(LoadShed, max_in_flight=settings.max_in_flight, mcp_path=settings.mcp_path)
+    return app
 
 
 def create_app(settings: Settings | None = None) -> Starlette:

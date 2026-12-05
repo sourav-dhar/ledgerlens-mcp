@@ -13,6 +13,7 @@ from typing import Any
 from gateway_harness import FakeCoreApi
 from httpx import ASGITransport, AsyncClient, Response
 from identity_provider import AUDIENCE, ISSUER, JWKS_URI, PUBLIC_URL, FakeIdentityProvider
+from signed import TEST_KEY
 
 from mcp_gateway.app import serve_http
 from mcp_gateway.ratelimit import RateLimiter
@@ -29,15 +30,23 @@ AUTH = {
 
 
 def settings_with_identity(**overrides: Any) -> Settings:
-    return Settings.model_validate({"core_api_backoff_s": 0, **AUTH, **overrides})
+    return Settings.model_validate(
+        {"core_api_backoff_s": 0, "internal_signing_key": TEST_KEY, **AUTH, **overrides}
+    )
 
 
 @asynccontextmanager
 async def serve(
-    idp: FakeIdentityProvider, *, limiter: RateLimiter | None = None, **overrides: Any
+    idp: FakeIdentityProvider,
+    *,
+    limiter: RateLimiter | None = None,
+    core_api: FakeCoreApi | None = None,
+    **overrides: Any,
 ) -> AsyncGenerator[AsyncClient]:
     settings = settings_with_identity(**overrides)
-    server = create_server(settings, core_api_transport=FakeCoreApi(), jwks_client=idp.client())
+    server = create_server(
+        settings, core_api_transport=core_api or FakeCoreApi(), jwks_client=idp.client()
+    )
     app = serve_http(server, settings, limiter=limiter)
     async with (
         app.router.lifespan_context(app),
