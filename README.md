@@ -148,7 +148,6 @@ Every call that shows personal data a masked view would hide is flagged `pii_unm
 
 ## Stack
 
-<p>
 ![Python](https://img.shields.io/badge/Python-3.13-3776AB?style=flat-square&logo=python&logoColor=white&labelColor=2b2d33)
 ![FastMCP](https://img.shields.io/badge/FastMCP-MCP%20server-7C3AED?style=flat-square&logo=modelcontextprotocol&logoColor=white&labelColor=2b2d33)
 ![FastAPI](https://img.shields.io/badge/FastAPI-core%20API-009688?style=flat-square&logo=fastapi&logoColor=white&labelColor=2b2d33)
@@ -161,7 +160,6 @@ Every call that shows personal data a masked view would hide is flagged `pii_unm
 ![uv](https://img.shields.io/badge/uv-workspace-DE5FE9?style=flat-square&logo=uv&logoColor=white&labelColor=2b2d33)
 ![Ruff](https://img.shields.io/badge/Ruff-lint%20%2B%20format-D7FF64?style=flat-square&logo=ruff&logoColor=white&labelColor=2b2d33)
 ![pytest](https://img.shields.io/badge/pytest-Hypothesis-0A9EDC?style=flat-square&logo=pytest&logoColor=white&labelColor=2b2d33)
-</p>
 
 | | |
 |---|---|
