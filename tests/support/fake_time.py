@@ -9,9 +9,15 @@ class FakeClock:
 
     def __init__(self, start: float = START) -> None:
         self.now = start
+        self.sleeps: list[float] = []
 
     def __call__(self) -> float:
         return self.now
 
     def advance(self, seconds: float) -> None:
         self.now += seconds
+
+    async def sleep(self, seconds: float) -> None:
+        """Stands in for ``asyncio.sleep``: records the pause and moves time forward by it."""
+        self.sleeps.append(seconds)
+        self.advance(seconds)
