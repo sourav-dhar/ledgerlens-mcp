@@ -588,3 +588,37 @@ async def test_what_the_vendor_sent_never_reaches_the_logs(
         await _vendor(FakeScreeningSim(httpx.Response(200, content=body))).screen("Ravi Kumar")
 
     assert "SECRET" not in caplog.text
+
+
+async def test_a_vendor_error_code_that_is_not_a_plain_code_is_not_logged(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    hostile = "Ravi Kumar DOB 1980-01-01\nFAKE LOG LINE " + "x" * 50
+    rejected = httpx.Response(400, json={"error": {"code": hostile, "message": "ignored"}})
+
+    with caplog.at_level("INFO"), pytest.raises(InvalidArgumentError):
+        await _vendor(FakeScreeningSim(rejected)).screen("Ravi Kumar")
+
+    assert "Ravi Kumar" not in caplog.text
+    assert "FAKE LOG LINE" not in caplog.text  # nor a forged line
+    assert "unrecognised" in caplog.text
+
+
+async def test_a_plain_error_code_is_logged_so_a_rejection_can_be_traced(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    rejected = httpx.Response(400, json={"error": {"code": "invalid_argument", "message": "no"}})
+
+    with caplog.at_level("INFO"), pytest.raises(InvalidArgumentError):
+        await _vendor(FakeScreeningSim(rejected)).screen("Ravi Kumar")
+
+    assert "invalid_argument" in caplog.text
+
+
+async def test_the_wait_for_an_open_breaker_is_rounded_up_to_a_hundredth_of_a_second() -> None:
+    clock = FakeClock()
+    vendor = _vendor(FakeScreeningSim(unavailable()), clock=clock, screening_breaker_window=1)
+    await vendor.screen("a")  # opens it
+    clock.advance(10.123456)  # 19.876544 s left
+
+    assert await vendor.screen("b") == Deferred("circuit_open", 19.88)
