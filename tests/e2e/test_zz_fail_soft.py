@@ -70,9 +70,17 @@ async def test_losing_the_store_neither_fails_callers_nor_lifts_the_limit(
     who = caller(Role.ANALYST)
     started = time.monotonic()
     async with httpx.AsyncClient(timeout=10) as http:
-        statuses = [(await call(http, who.token)).status_code for _ in range(22)]
+        # Call until the first refusal, however fast the machine is: the bucket refills at one
+        # token a second, so a fixed count of calls assumes a speed (it failed on a slow runner).
+        statuses: list[int] = []
+        for _ in range(60):
+            statuses.append((await call(http, who.token)).status_code)
+            if statuses[-1] == 429:
+                break
 
-    assert statuses == [200] * 20 + [429, 429]
+    assert set(statuses) <= {200, 429}, statuses  # a dead store fails no caller
+    assert statuses[-1] == 429, "the limit was lifted: the principal never ran dry"
+    assert len(statuses) > 20, "the burst of 20 was cut short"
     assert time.monotonic() - started < 10, (
         "a dead store must fail in milliseconds, not stall calls"
     )
