@@ -31,11 +31,11 @@ This guideline tells support staff of Kosha Financial Services Private Limited (
 
 ## 2 Scope
 
-It applies to L1 and L2 agents on chat, phone and email. It covers four causes: a law-enforcement lien, hold or seizure; a restriction for re-KYC; a government order under which funds are frozen; and an internal fraud hold. Kosha's decisions on whether to restrict an Account are made elsewhere (LGL-SOP-005, CMP-SOP-005, RSK-PBK-004); this guideline covers only the conversation. Nilgiri Bank Limited ("the Partner Bank") is the bank of record; the Commercial Banks Directions reach Kosha through the outsourcing agreement.
+It applies to L1 and L2 agents on chat, phone and email. It covers four causes: a law-enforcement lien, hold or seizure; a restriction for re-KYC; a government order under which funds are frozen; and an internal fraud hold. Kosha's decisions on whether to restrict an Account are made elsewhere (LGL-SOP-005, CMP-SOP-005, RSK-PBK-004); this guideline covers only the conversation. Nilgiri Bank Limited ("the Partner Bank") is the bank of record; the RBI's directions reach Kosha through the outsourcing agreement.
 
 ## 3 The governing rule: never tip off
 
-Kosha reports suspicious activity to FIU-IND under the Prevention of Money-laundering Act, 2002 through the Partner Bank's Principal Officer. A Customer must never learn that a report was or was not filed, that Kosha has screened or reviewed the Customer, or that an investigation exists.
+Kosha reports suspicious activity to FIU-IND under the Prevention of Money-laundering Act, 2002 through the Partner Bank's Principal Officer, who is the officer on record with FIU-IND and files the report; Kosha's Financial Crime Operations prepares it. A Customer must never learn that a report was or was not filed, that Kosha has screened or reviewed the Customer, or that an investigation exists.
 
 ### 3.1 What may never be said or written
 
@@ -60,7 +60,7 @@ Read the restriction in LedgerLens. The field that a support role can see is the
 
 | Cause | Customer status or marker | May say | Owner |
 |---|---|---|---|
-| Law-enforcement lien, hold or seizure | `frozen` or `on_hold`, with a lien marker | The amount held, the agency's name and contact, the grievance route | Financial Crime Operations; LGL-SOP-005 |
+| Law-enforcement lien, hold or seizure | `active` with a lien marker; `frozen` where channels are suspended | The amount held, the agency's name and contact, the grievance route | Financial Crime Operations; LGL-SOP-005 |
 | Re-KYC partial restriction | `on_hold` with a KYC marker | That KYC is due and how to update it | KYC Operations; ONB-SOP-004 |
 | Government order freezing funds | `frozen` | Nothing about the reason | Chief Compliance Officer |
 | Internal fraud hold | `on_hold` with a fraud marker | That a temporary hold exists for security and that a specialist will contact the Customer | Fraud Operations |
@@ -73,7 +73,7 @@ Read the restriction in LedgerLens. The field that a support role can see is the
 2. Say what is free: the balance outside the hold stays usable unless the order says otherwise.
 3. Give the agency's name and contact. Giving these is not tipping off (FIU-IND circular of 2 June 2025). Never give the complainant's details.
 4. Do not discuss the case.
-5. Explain that the Customer can raise a grievance through the branch route; the clocks are in LGL-SOP-005 and are not quoted from memory.
+5. Explain that the Customer can raise a grievance; Legal sets the route (LGL-SOP-005), and no clock is quoted from memory.
 6. The Ombudsman does not take up action in compliance with a law-enforcement order; a delay by Kosha in telling the Customer can be complained about.
 
 ### 5.2 Re-KYC restriction
@@ -86,11 +86,11 @@ Say only: "I am not able to discuss the reason." An application to unfreeze fund
 
 ### 5.4 Internal fraud hold
 
-Use the protective-hold macro in CS-TPL-003. Do not explain the cause. A specialist contacts the Customer on the registered number. The clock for notifying and hearing the Customer is in RSK-PBK-004.
+Use the protective-hold macro in CS-TPL-003. Do not explain the cause. A specialist contacts the Customer on the registered number.
 
 ## 6 Tone and escalation
 
-Be calm, brief and respectful. Apologise for the inconvenience, not for the decision. Never argue and never speculate. If the Customer is distressed or vulnerable, follow CS-PBK-001 section 6. If the Customer threatens to go to the press or to the RBI, say that is the Customer's right, give 14448 and the RBI portal, and tell L2 (CS-GDL-002).
+Be calm, brief and respectful. Apologise for the inconvenience, not for the decision. Never argue and never speculate. If the Customer is distressed or vulnerable, follow CS-PBK-001. If the Customer threatens to go to the press or to the RBI, say that is the Customer's right, give 14448 and the RBI portal, and tell L2 (CS-GDL-002).
 
 ## 7 Worked examples
 

@@ -106,7 +106,7 @@ Under the Commercial Banks – KYC Amendment Directions, 2026 of 18 September 20
 
 ### 6.5 FATCA and CRS
 
-Every non-resident Customer gives a self-certification of tax residency and taxpayer identification numbers at opening and again on any change of circumstances. Kosha supports the Partner Bank's annual statement of reportable accounts (CMP-GDL-007).
+Every non-resident Customer gives a self-certification of tax residency and taxpayer identification numbers at opening and again on any change of circumstances. The Partner Bank's annual statement of reportable accounts is owned outside Compliance (CMP-GDL-007 §4); Kosha only collects and keeps the self-certification.
 
 ## 7 Change of residential status
 

@@ -120,7 +120,7 @@ An agent need not accept abuse. The agent gives one calm warning, then a second,
 
 **Example 1: two issues on one call.** On Tuesday 1 December 2026 a Customer reports a failed UPI transfer of ₹2,500 and, in the same call, an unauthorised debit of ₹9,000. Two records are opened because the clocks differ. The failed transfer is due back by T+1, which is Wednesday 2 December 2026, and ₹100 a day is owed after that. The unauthorised debit runs on the working-day rule and the 10-working-day shadow credit of RSK-SOP-002.
 
-**Example 2: rejection on day 5.** A complaint is received on Monday 2 November 2026 (day 0). L2 decides on Friday 6 November to reject it. The rejection is partial or full, so it must be auto-escalated: the Internal Ombudsman review must start by Sunday 22 November 2026 (20 days) and the final reply must reach the Customer by Wednesday 2 December 2026 (30 days), stating that the Internal Ombudsman reviewed it and giving the RBI Ombudsman route.
+**Example 2: rejection on day 4.** A complaint is received on Monday 2 November 2026 (day 0). L2 decides on Friday 6 November to reject it. The rejection is partial or full, so it must be auto-escalated: the Internal Ombudsman review must start by Sunday 22 November 2026 (20 days) and the final reply must reach the Customer by Wednesday 2 December 2026 (30 days), stating that the Internal Ombudsman reviewed it and giving the RBI Ombudsman route.
 
 **Example 3: a representative.** A 78-year-old Customer asks his daughter to speak for him about a card block. The agent confirms the Customer's consent on the call, records the daughter's name and relationship, and carries on with the block. Anything that changes the Account (a replacement card, a limit) is confirmed with the Customer himself.
 

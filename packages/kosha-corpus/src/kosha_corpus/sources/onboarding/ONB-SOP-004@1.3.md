@@ -48,7 +48,7 @@ It applies to every Customer with the Partner Bank, Nilgiri Bank Limited, throug
 | `medium` | every 8 years | same |
 | `low` | every 10 years | same |
 
-The Board-approved KYC policy may require a shorter cycle, a recent photograph or physical presence for particular segments (CMP-POL-001). When a Customer's risk category changes, the due date is recomputed from the date of the last KYC using the new interval. If that date has already passed, the Re-KYC is due on the day of the change.
+When a Customer's risk category changes, the due date is recomputed from the date of the last KYC using the new interval. If that date has already passed, the Re-KYC is due on the day of the change.
 
 ## 6 Procedure
 

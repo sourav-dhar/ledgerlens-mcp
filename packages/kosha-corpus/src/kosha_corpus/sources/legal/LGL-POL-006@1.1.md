@@ -92,7 +92,7 @@ The Data Protection Officer owns this policy and reports consent metrics (opt-in
 
 **10.6 Legacy consent.** A consent was given in 2024. From 13 May 2027 Kosha gives a fresh notice as soon as reasonably practicable (s.5(2)); the old consent remains until then.
 
-**10.7 Revocation late on a Friday.** Withdrawal arrives on Friday at 22:00 IST. Kosha's suppression list is updated at once, so a send queued for Saturday is cancelled. The outer limit for all processors to stop is three working days, which ends on Wednesday.
+**10.7 Revocation late on a Friday.** Withdrawal arrives on Friday 13 March 2026 at 22:00 IST. Kosha's suppression list is updated at once, so a send queued for Saturday is cancelled. The outer limit for all processors to stop is three working days. Saturday 14 March is a second Saturday and not a working day, so the three days are Monday 16, Tuesday 17 and Wednesday 18 March (assuming no Partner Bank holiday), and the limit ends on Wednesday 18 March.
 
 ## 11 Related documents
 

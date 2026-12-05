@@ -3,9 +3,9 @@ doc_code: CORP-POL-003
 version: "2.0"
 review_due: 2027-09-01
 regulatory_refs:
-  - "Reserve Bank of India (Commercial Banks – Cybersecurity, Technology: Risk, Resilience and Assurance Framework) Directions, 2026 (31 July 2026, updated 1 October 2026), paras 7-8, 15, 17-18, 23, 27-28, 93-97, 140, 151-155, 161, 182, 203-204"
+  - "Reserve Bank of India (Commercial Banks – Cybersecurity, Technology: Risk, Resilience and Assurance Framework) Directions, 2026 (31 July 2026), paras 7-8, 15, 17-18, 23, 27-28, 93-97, 140, 151-155, 161, 182, 203-204"
   - "CERT-In Directions under section 70B(6) of the Information Technology Act, 2000, No. 20(3)/2022-CERT-In (28 April 2022)"
-  - "ISO/IEC 27001:2022, Annex A (93 controls in four themes)"
+  - "ISO/IEC 27001:2022, Annex A (four control themes)"
   - "Digital Personal Data Protection Act, 2023"
 tags: [information-security, iso-27001, access-control, encryption, logging, vulnerability-management, ciso, incident-reporting]
 revision_history:
@@ -42,17 +42,16 @@ If the CISO is absent, a named deputy acts. The deputy also reports to the Chief
 
 ## 4 Control framework
 
-Kosha maps each control in its register to one of the four themes of ISO/IEC 27001:2022 Annex A, which has 93 controls.
+Kosha maps each control in its register to one of the four themes of ISO/IEC 27001:2022 Annex A. The number of controls in each theme is as published in the standard and is not repeated here.
 
-| Theme | Annex A controls | Kosha examples |
-|---|---|---|
-| Organisational | 37 | This policy, supplier reviews, threat intelligence, asset inventory |
-| People | 8 | Screening, awareness training, disciplinary process |
-| Physical | 14 | Office access cards, clear desk, device disposal |
-| Technological | 34 | MFA, encryption, logging, vulnerability management, secure development |
-| Total | 93 | |
+| Theme | Kosha examples |
+|---|---|
+| Organisational | This policy, supplier reviews, threat intelligence, asset inventory |
+| People | Screening, awareness training, disciplinary process |
+| Physical | Office access cards, clear desk, device disposal |
+| Technological | MFA, encryption, logging, vulnerability management, secure development |
 
-The 2013 edition of the standard (114 controls) is not used for any Kosha mapping or certificate. The transition period for it ended on 31 October 2025.
+The 2013 edition of the standard is not used for any Kosha mapping or certificate.
 
 ## 5 Policy statements
 
@@ -110,7 +109,7 @@ Every new recruit, including contractors and interns with Customer-data access, 
 
 ### 5.8 Third parties
 
-Every vendor is tiered and assessed before onboarding, and its contract carries the clauses in LGL-GDL-007. A vendor that detects an incident must tell Kosha within the contractual number of hours; the regulatory clocks run from the vendor's detection, not from Kosha's notice.
+Every vendor is tiered and assessed before onboarding, and its contract carries the clauses in LGL-GDL-007. A vendor that detects an incident must tell Kosha within the contractual number of hours. The CERT-In clock starts when Kosha notices the incident or is brought to notice of it; the RBI clock starts at detection, including the vendor's detection. A prompt vendor notice therefore protects both deadlines.
 
 ### 5.9 Classification and handling
 
@@ -120,7 +119,7 @@ Documents and data carry one of four classes: public, internal, confidential or 
 
 | Report | To | Deadline | Clock starts |
 |---|---|---|---|
-| Cyber incident | CERT-In | 6 hours | Kosha notices the incident, or a vendor detects it |
+| Cyber incident | CERT-In | 6 hours | Kosha notices the incident or is brought to notice of it |
 | Cyber incident | RBI, through DAKSH | 6 hours | Detection, including detection by a vendor (RBI para 182) |
 | Internal escalation | CISO | 1 hour | First suspicion |
 
@@ -142,7 +141,7 @@ Four site reliability engineers share one cloud administrator login. This is pro
 
 ### 8.3 Reporting clocks
 
-An engineer notices a data exposure at 14:20 IST on Friday 6 November 2026. The CERT-In and RBI reports are both due by 20:20 IST the same day; weekends and holidays do not stop the clock. If a vendor had detected the exposure at 11:00 and told Kosha only at 14:20, both clocks would have started at 11:00 and the reports would be due by 17:00.
+An engineer notices a data exposure at 14:20 IST on Friday 6 November 2026. The CERT-In and RBI reports are both due by 20:20 IST the same day; weekends and holidays do not stop the clock. If a vendor had detected the exposure at 11:00 and told Kosha only at 14:20, the RBI clock would have started at 11:00 and the RBI report would be due by 17:00, while the CERT-In clock would still have started at 14:20 and its report would be due by 20:20.
 
 ### 8.4 Penetration test in the test environment
 

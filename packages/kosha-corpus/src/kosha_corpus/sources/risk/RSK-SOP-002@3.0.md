@@ -26,7 +26,7 @@ It covers Transactions on Accounts and cards of Nilgiri Bank Limited (the "Partn
 |---|---|
 | Dispute reason | One of `unauthorised`, `goods_not_received`, `duplicate`, `amount_mismatch`, `failed_but_debited`, `credit_not_received` |
 | Shadow credit | A provisional credit of the disputed amount to the Account, value-dated to the Transaction date, while the investigation runs |
-| Working day | A day on which the Customer's home branch is open under its working schedule |
+| Working day | For the liability and shadow-credit counts, a day on which the Customer's home branch is open under its working schedule: this is the RBI's own method and it can differ from Kosha's working day (CORP-GDL-006) |
 | Third-party breach | A loss where the fault lies neither with the bank nor with the Customer, but somewhere else in the system |
 | Fraudulent EBT (from 1 January 2027) | An unauthorised EBT, plus a Transaction run by a third party using credentials obtained by deception, or approved under coercion or duress |
 
@@ -154,11 +154,11 @@ A Customer not satisfied gets a written reply within 30 days, then the Partner B
 
 **7.1 Counting working days.** The Customer's SMS alert arrives Thursday 3 December 2026; the home branch works Monday to Friday. Day 1 is Friday 4, day 2 Monday 7, day 3 Tuesday 8, day 4 Wednesday 9, day 7 Monday 14, day 8 Tuesday 15 December. A third-party-breach report on Tuesday 8 December means zero liability. On Wednesday 9 December on a ₹18,000 loss, liability is the lower of ₹18,000 and ₹10,000 = **₹10,000**; on a ₹6,000 loss it is **₹6,000**. On a BSBD account the cap is ₹5,000. On Tuesday 15 December the Board-approved policy decides.
 
-**7.2 Shadow credit date.** The Customer notifies a ₹18,000 unauthorised transfer on Monday 7 December 2026. Ten working days, excluding the date of notification, end on Monday 21 December 2026. The credit is value-dated to the Transaction date. The 90-day resolution limit ends on 7 March 2027.
+**7.2 Shadow credit date.** The Customer notifies a ₹18,000 unauthorised transfer on Monday 7 December 2026. Ten working days, counted the RBI's way on a home branch that works Monday to Friday and excluding the date of notification, end on Monday 21 December 2026. The credit is value-dated to the Transaction date. The 90-day resolution limit ends on 7 March 2027.
 
-**7.3 Small-value compensation, ₹20,000.** A fraudulent EBT of ₹20,000 occurs on 12 January 2027; the Customer reports to the bank and on 1930 on 14 January. Compensation = 85% × ₹20,000 = **₹17,000**, funded RBI 65% = ₹13,000, the Customer's bank 10% = ₹2,000, the beneficiary bank 10% = ₹2,000.
+**7.3 Small-value compensation, ₹20,000.** A caller deceives the Customer into approving a UPI payment of ₹20,000 on 12 January 2027 (or the Customer shares an OTP), so the Customer would otherwise bear the loss; the Customer reports to the bank and on 1930 on 14 January. Compensation = 85% × ₹20,000 = **₹17,000**, funded RBI 65% = ₹13,000, the Customer's bank 10% = ₹2,000, the beneficiary bank 10% = ₹2,000.
 
-**7.4 Small-value compensation with recovery.** Gross loss ₹40,000; ₹6,000 is recovered. Net loss = ₹34,000; 85% = ₹28,900; the cap is ₹25,000, so compensation is **₹25,000**. At a gross loss of ₹29,412, 85% is ₹25,000 exactly; above that the cap bites.
+**7.4 Small-value compensation with recovery.** Gross loss ₹40,000; ₹6,000 is recovered. Net loss = ₹34,000; 85% = ₹28,900; the cap is ₹25,000, so compensation is **₹25,000**. At a gross loss of ₹29,412, 85% is about ₹25,000 (₹25,000.20); above that the cap bites.
 
 **7.5 Five calendar days.** A fraud occurs on Sunday 3 January 2027 through a third-party breach. A report by 8 January 2027 gives zero liability; a report on 9 January is a later report, decided under Board policy.
 

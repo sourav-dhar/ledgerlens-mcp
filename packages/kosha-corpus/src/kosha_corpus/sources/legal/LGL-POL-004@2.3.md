@@ -82,7 +82,7 @@ This policy tells Customers how to complain to Kosha, what Kosha will do and by 
 
 **8.2 Reply on day 29, filing on day 125.** Kosha replies on 7 May 2024 (day 29). You file on 11 August 2024 (day 125). This is **in time**: you have one year from the reply, until 7 May 2025.
 
-**8.3 Holding letter.** No substantive reply comes; on 22 May 2024 (day 44) Kosha writes that it is still looking into the matter. The wait ended on 8 May; the last communication is 22 May; the deadline is one year after the later date, 22 May 2025.
+**8.3 Holding letter.** No substantive reply comes; on 22 May 2024 (day 44) Kosha writes that it is still looking into the matter. A holding letter gives no decision and is not a reply, so the case is one with no reply: the one year runs from the end of the 30-day wait on 8 May 2024 and ends on 8 May 2025.
 
 **8.4 Partial rejection.** The Nodal Officer decides to reject part of a complaint. The complaint is sent to the Internal Ombudsman before the reply goes out. The reply must name the review and the route to the RBI Ombudsman.
 

@@ -68,7 +68,7 @@ We write as a calm, knowledgeable friend. In practice:
 | Do not write | Why | Write instead |
 |---|---|---|
 | "Guaranteed returns", "assured returns", "risk-free" | Rates can change and no return is guaranteed; the phrase misleads | "Earns 7.0% a year, as on 1 March" with the date and conditions |
-| "RBI approved", "RBI backed", "RBI guaranteed" | The Reserve Bank does not approve advertisements or products in the way the words suggest | "Nilgiri Bank Limited is a scheduled commercial bank" |
+| "RBI approved", "RBI backed", "RBI guaranteed" | Kosha's own rule under ASCI Code Chapter I(4): the words mislead by implication, suggesting a regulatory endorsement or guarantee that Kosha cannot show | "Nilgiri Bank Limited is a scheduled commercial bank" |
 | "Kosha Bank" | Kosha is not a bank | "Kosha" or "Nilgiri Bank Limited" |
 | "Free", "zero fee", "no charges" without the condition | Misleading unless true for the named charge | "No minimum balance" or "Free for the first 12 months" |
 | "Best", "number one", "safest" | Cannot be substantiated | A specific, checkable fact |

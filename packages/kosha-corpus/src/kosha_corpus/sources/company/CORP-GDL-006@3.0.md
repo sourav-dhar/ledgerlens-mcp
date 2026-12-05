@@ -30,7 +30,7 @@ This glossary gives the meaning that Kosha Financial Services Private Limited ("
 | Partner Bank | Nilgiri Bank Limited, whose deposits, accounts and cards Kosha's Customers hold; Kosha operates under an outsourcing agreement | The bank (ambiguous) |
 | Nominee | A person the Customer names to receive the Account balance on the Customer's death | Beneficiary |
 | Designated Director | The director named under the money-laundering rules to ensure overall compliance | Compliance head |
-| Principal Officer | The officer who files reports with FIU-IND for the Partner Bank, supported by Kosha's Financial Crime Operations | MLRO |
+| Principal Officer | The Partner Bank's officer on record with FIU-IND, who files every report; Kosha's Financial Crime Operations prepares the reports and hands them over, and Kosha has no officer of its own who files | MLRO |
 | Nodal Officer | The officer who handles a Customer complaint at the first formal level | Grievance clerk |
 | Principal Nodal Officer | The senior officer who owns grievance redress and receives escalations from Nodal Officers | |
 | Internal Ombudsman | The official at the Partner Bank who reviews a rejected complaint before it can go to the RBI Ombudsman | |
@@ -73,7 +73,7 @@ This glossary gives the meaning that Kosha Financial Services Private Limited ("
 | Reversal | Return of a debited amount after a Transaction fails downstream | Refund |
 | Refund | A merchant-initiated return of money for a completed purchase | Reversal |
 | TAT | The regulator-set turnaround time within which a failed Transaction is resolved; beyond it the Customer is owed compensation | SLA |
-| Working day | A day on which the Partner Bank is open for business; regulatory clocks stated in working days skip other days | Business day |
+| Working day | Every day except Sundays, the second and fourth Saturdays, and public holidays on the Partner Bank's holiday list. A rule that counts days differently (calendar days, or a regulator's own definition) says so where it is used | Business day |
 | NACH | The mandate-based debit system for recurring collections | Standing instruction |
 
 ## 5 Know your customer
@@ -130,7 +130,7 @@ This glossary gives the meaning that Kosha Financial Services Private Limited ("
 | Consent Manager | A registered entity through which a Data Principal gives, manages or withdraws consent | |
 | DPO | The Data Protection Officer, Kosha's point of contact for privacy matters | |
 | Classification | A Document's sensitivity: public, internal, confidential or restricted | Access level |
-| CERT-In | The Indian Computer Emergency Response Team, which Kosha must tell of cyber incidents within 6 hours of noticing | |
+| CERT-In | The Indian Computer Emergency Response Team, which Kosha must tell of cyber incidents within 6 hours of noticing them or being brought to notice of them | |
 | DAKSH | RBI's supervisory platform on which cyber incidents are reported | |
 | SIEM | The system that gathers and correlates security logs | |
 | MFA | Multi-factor authentication | 2FA (informal) |
@@ -176,6 +176,10 @@ A UPI debit made on Monday 1 December 2025 and reversed on Friday 5 December 202
 ### 10.5 Re-KYC dates
 
 A Customer rated `high` whose KYC was last refreshed on 10 January 2024 has the next Re-KYC due on 10 January 2026. A `medium` Customer would be due on 10 January 2032 and a `low` Customer on 10 January 2034.
+
+### 10.6 Counting working days
+
+A Customer complaint reaches Kosha on Friday 9 October 2026 and a rule gives 3 working days to reply. Saturday 10 October is the second Saturday and Sunday 11 October is a Sunday, so neither counts. Monday 12 October is day 1, Tuesday 13 October is day 2 and Wednesday 14 October 2026 is day 3, provided none of those days is on the Partner Bank's holiday list. A rule that gives 30 days "from the notice" counts calendar days and says so where it is used.
 
 ## 11 Related documents
 

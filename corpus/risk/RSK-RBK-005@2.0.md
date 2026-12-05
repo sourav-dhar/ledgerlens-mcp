@@ -47,6 +47,7 @@ It applies to `savings_regular`, `savings_salary`, `current` and BSBD accounts a
 | Block (card) | A card status `blocked` or `temp_blocked`; a different thing from a Hold or a Freeze on an Account |
 | Report time | The timestamp on the Customer's first report, recorded as the complaint timestamp |
 | Fraud Operations lead | The senior Fraud Operations specialist on shift, accountable for the checklist |
+| Working day | In the liability and shadow-credit counts, the RBI's own method: the home branch's schedule (RSK-SOP-002 5.3). Everywhere else, as defined in CORP-GDL-006 |
 
 ## 4 Roles
 
@@ -72,7 +73,7 @@ Times run from the report time (or the alert time, if Kosha's own alert came fir
 | 6 | **Contact the Customer** on a verified channel (see 6.1) and explain what has been stopped | by 30 min | Customer is told to report on 1930 or NCRP |
 | 7 | Preserve evidence: authentication logs, device IDs, IP, SIM-change feed, Beneficiary audit trail | by 60 min | Keep as audit trail |
 | 8 | Open the Dispute (reason `unauthorised`) and decide shadow credit under RSK-SOP-002 | by 4 h | Shadow credit within 10 working days of notification |
-| 9 | If an intrusion into Kosha's systems is suspected, tell the Chief Information Security Officer | at once | CERT-In and RBI: 6 hours from noticing (RSK-SOP-007) |
+| 9 | If an intrusion into Kosha's systems is suspected, tell the Chief Information Security Officer | at once | CERT-In: 6 hours from noticing or being brought to notice; RBI as RSK-SOP-007 directs |
 | 10 | Send the beneficiary-bank list to the Partner Bank's fraud desk to recall funds | by 4 h | Customer's own report on 1930 or NCRP is separate |
 
 ## 6 Customer contact, recovery and reporting
@@ -111,13 +112,13 @@ Report an ATO that reflects a systems intrusion under RSK-SOP-007 (CERT-In Annex
 
 ## 8 Worked examples
 
-**8.1 Working-day count after a SIM swap.** The bank's SMS alert for a suspicious debit is received at 02:10 on Saturday 5 December 2026. The home branch works Monday to Friday. The date of receipt is excluded, so day 1 is Monday 7 December and day 3 is Wednesday 9 December. A report on Wednesday 9 December is within 3 working days (zero liability for a third-party breach). A report on Thursday 10 December is day 4, with the Table 1 cap: **₹10,000** on an ordinary savings account.
+**8.1 Working-day count after a SIM swap.** The bank's SMS alert for an unauthorised ₹18,000 debit is received at 02:10 on Saturday 5 December 2026. Liability days are counted the RBI's way, by the home branch's schedule, and this branch works Monday to Friday. The date of receipt is excluded, so day 1 is Monday 7 December and day 3 is Wednesday 9 December. A report on Wednesday 9 December is within 3 working days (zero liability for a third-party breach). A report on Thursday 10 December is day 4: liability is the lower of the ₹18,000 transaction value and the Table 1 cap, so **₹10,000** on an ordinary savings account.
 
 **8.2 Before and after the report.** A Customer who shared an OTP loses ₹20,000 at 21:05 and ₹12,000 at 21:55. The Customer reports at 21:40. The ₹20,000 before the report is the Customer's loss; the ₹12,000 after the report is the bank's. Total loss is ₹32,000: Customer ₹20,000, bank ₹12,000.
 
-**8.3 The 2027 scheme.** A third-party takeover on 14 January 2027 takes ₹32,000; the Customer reports to the bank and on 1930 on 16 January, within 5 calendar days, and ₹2,000 is recovered. Net loss is ₹30,000; 85% = ₹25,500; the cap is ₹25,000, so the compensation is **₹25,000**. The same case with no 1930 report gets nothing from the scheme.
+**8.3 The 2027 scheme.** On 14 January 2027 a caller deceives a Customer into approving two payments of ₹32,000 in all, and the Customer shares an OTP. This is not a third-party breach and not a bank fault, so the Customer would otherwise bear the loss made before the report. The Customer reports to the bank and on 1930 on 16 January, within 5 calendar days, and ₹2,000 is recovered. Net loss is ₹30,000; 85% = ₹25,500; the cap is ₹25,000, so the compensation is **₹25,000**. The same case with no 1930 report gets nothing from the scheme.
 
-**8.4 Timed checklist.** A report arrives at 22:40. Channels and cards are contained by 22:50; Beneficiaries disabled by 22:55; Customer contacted by 23:10; evidence preserved by 23:40; Dispute open by 02:40 the next day. If the cause is suspected to be an intrusion, the 6-hour CERT-In and RBI clocks run from the time Kosha noticed, for example 22:40, so 04:40.
+**8.4 Timed checklist.** A report arrives at 22:40. Channels and cards are contained by 22:50; Beneficiaries disabled by 22:55; Customer contacted by 23:10; evidence preserved by 23:40; Dispute open by 02:40 the next day. If the cause is suspected to be an intrusion, the 6-hour CERT-In clock runs from the time Kosha noticed or was brought to notice, for example 22:40, so it ends at 04:40; the RBI report follows RSK-SOP-007.
 
 ## 9 Related documents
 

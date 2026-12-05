@@ -73,9 +73,9 @@ You must not use or share non-public information about Kosha, the Partner Bank, 
 
 ## 8 Conduct toward Customers
 
-1. Sales and marketing calls, messages and visits to Customers are made between 09:00 and 19:00 IST, unless the Customer asks for another time. No visit without the Customer's consent.
+1. Sales calls and visits to Customers are made between 09:00 and 20:00 IST, unless the Customer asks for another time. No visit without the Customer's consent.
 2. Recovery of an overdue Partner Bank loan is done only by agents the Partner Bank has authorised, never by Kosha staff, and never before 08:00 or after 19:00 IST. No threats, no harassment, no contact with the Customer's employer, neighbours or Relatives about the debt.
-3. Never pressure, mislead or bundle products (see SLS-POL-004), and never offer a prize or lottery-style incentive for a banking product.
+3. Never pressure, mislead or bundle products, and never offer a prize or lottery-style incentive for a banking product.
 4. Treat every Customer fairly, whatever their language, persona or segment, and take extra care with a vulnerable Customer.
 
 ## 9 Social media
@@ -106,7 +106,7 @@ Every director and employee attests to the Code each year by 30 April, and new j
 
 ### 13.1 A gift from a vendor during a tender
 
-A procurement analyst is given a Diwali hamper worth ₹1,800 by a vendor that has submitted a bid in a tender issued on 15 September 2026. The tender was awarded on 12 October 2026, so the blackout runs until 11 November 2026. The hamper is below the ₹2,000 per-occasion limit, but any gift from a bidder in the blackout is prohibited. The analyst returns it and tells the Company Secretary within 2 working days. The same hamper received from the same vendor on 12 November 2026, when no tender is open, could be kept and entered in the register because it exceeds ₹1,000.
+A procurement analyst is given a Diwali hamper worth ₹1,800 by a vendor that has submitted a bid in a tender issued on 16 September 2024. The tender was awarded on 14 October 2024, so the blackout runs until 13 November 2024. The hamper is below the ₹2,000 per-occasion limit, but any gift from a bidder in the blackout is prohibited. The analyst returns it and tells the Company Secretary within 2 working days. The same hamper received from the same vendor on 14 November 2024, when no tender is open, could be kept and entered in the register because it exceeds ₹1,000.
 
 ### 13.2 Gifts that add up
 
@@ -116,9 +116,9 @@ An engineer receives gifts of ₹1,500, ₹1,500 and ₹1,500 from one vendor in
 
 A support agent on a chat sees that the Customer is her brother, who reports a failed UPI payment of ₹4,200. She must not look up the transaction or give any status. She hands the chat to a colleague. If she declared the relationship earlier, the conflict flag would already have blocked her lookup.
 
-### 13.4 Calling at 19:15
+### 13.4 Calling at 20:15
 
-A sales officer rings a salaried Customer at 19:15 IST about a credit product the Customer did not ask about. It is outside the 09:00 to 19:00 window and the Customer did not request the time, so this is a breach of section 8. The first occurrence leads to a warning and retraining; a repeat is a final written warning.
+A sales officer rings a salaried Customer at 20:15 IST about a credit product the Customer did not ask about. It is outside the 09:00 to 20:00 window and the Customer did not request the time, so this is a breach of section 8. The first occurrence leads to a warning and retraining; a repeat is a final written warning.
 
 ### 13.5 A spouse asks for the balance
 
@@ -126,4 +126,4 @@ A Customer's spouse, who is also a Kosha employee in another team, asks an agent
 
 ## 14 Related documents
 
-CORP-POL-003 (information security), CORP-GDL-005 (employee handbook), CMP-POL-001 (AML policy), CMP-POL-010 (whistleblower policy), MKT-POL-006 (social media policy), SLS-POL-004 (sales conduct), SLS-POL-003 (referral rules), LGL-POL-002 (privacy notice), CORP-POL-007 (policy register).
+CORP-POL-003 (information security), CORP-GDL-005 (employee handbook), CMP-POL-001 (AML policy), CMP-POL-010 (whistleblower policy), MKT-POL-006 (social media policy), SLS-POL-003 (referral rules), LGL-POL-002 (privacy notice), CORP-POL-007 (policy register).

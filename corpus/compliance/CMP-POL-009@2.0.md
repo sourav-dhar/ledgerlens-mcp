@@ -82,6 +82,8 @@ The testing must be **sufficient and representative**. Samples are stratified by
 
 ### 5.3 Findings, severity and closure
 
+Remediation plan times are in working days (working day as defined in CORP-GDL-006); closure times are in calendar days.
+
 | Severity | Meaning | Remediation plan due | Closure due (calendar days from issue) |
 |---|---|---|---|
 | Critical | Breach of law or RBI direction with customer or regulatory impact, or a failed key control | 5 working days | 30 days |

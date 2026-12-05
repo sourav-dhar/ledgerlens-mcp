@@ -42,6 +42,7 @@ It applies to every rejection on every path in ONB-SOP-001 and ONB-SOP-002, to r
 | Application of mind | A recorded reading of the facts, the documents and the alternatives, so that the decision is not a mechanical output of a rule or a score. |
 | Reason code | A code from section 6.2 stored with the decision. |
 | Neutral message | A message that gives no risk category, no screening result and no suspicion. |
+| Working day | Every day except Sundays, the second and fourth Saturdays, and public holidays on the Partner Bank's list (working day as defined in CORP-GDL-006). |
 
 ## 4 Roles and responsibilities
 
@@ -133,7 +134,7 @@ At 10:14 IST on Monday 6 October 2025 the fraud engine scores an application 91 
 
 ### 8.2 Worked example: a true sanctions match
 
-An applicant's name, date of birth and nationality match an entry on `un_sc`. The official codes R3. The second reviewer confirms on Monday 6 October 2025. The Principal Officer is satisfied the same day that the attempted account opening is suspicious. Seven working days run to Wednesday 15 October 2025 (7, 8, 9, 10, 13, 14 and 15 October), the last day for the STR. The applicant sees only: "We could not complete your application with the information provided."
+An applicant's name, date of birth and nationality match an entry on `un_sc`. The official codes R3. The second reviewer confirms on Monday 6 October 2025. The Principal Officer is satisfied the same day that the attempted account opening is suspicious. The day of satisfaction is day 0. Seven working days run to Wednesday 15 October 2025 (7, 8, 9, 10, 13, 14 and 15 October; Saturday 11 October is a second Saturday and Sunday 12 October a Sunday, so neither counts), the last day for the STR, which the Principal Officer files (CMP-SOP-003 §4.2). The applicant sees only: "We could not complete your application with the information provided."
 
 ### 8.3 Worked example: forged passport
 
@@ -144,7 +145,7 @@ An applicant's passport image shows a mismatched font in the date of issue. The 
 - An applicant refuses PAN and Form 60: CDD cannot be completed; code R1; consider an STR (section 7.3).
 - An elderly applicant fails biometric authentication three times: the exception route of section 5.4, not R1.
 - An applicant with a disability fails liveness: another mode is offered (section 5.4).
-- An applicant previously rejected for R4 applies again through V-CIP on day 6 after the rejection: Kosha accepts the application but flags the earlier rejection, and because R4 allows re-application only seven days or more after the rejection, the session is scheduled for day 7.
+- An applicant previously rejected for R4 applies again through V-CIP on day 6 after the rejection: because R4 allows re-application only seven days or more after the rejection, the application is accepted on day 7, and the V-CIP workflow flags the earlier rejection to the Official.
 - An applicant discloses fraud intent when asked for source of funds: R6; no questions about it; STR consideration; neutral message.
 - An applicant's rejection reason is requested by a Customer Service agent: the agent gives the neutral message only.
 

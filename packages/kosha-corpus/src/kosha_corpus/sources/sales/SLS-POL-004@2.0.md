@@ -95,7 +95,7 @@ Each product has its own form; digital forms use a separate module per product. 
 
 ## 6 Governance and breach
 
-The Head of Sales owns this policy and the Board of Directors approves it. Compliance tests it each year under CMP-POL-009. A breach is reported to the Chief Compliance Officer within 2 business days and may lead to withdrawal of incentives, termination of an agent, and disciplinary action.
+The Head of Sales owns this policy and the Board of Directors approves it. Compliance tests it each year under CMP-POL-009. A breach is reported to the Chief Compliance Officer within 2 working days and may lead to withdrawal of incentives, termination of an agent, and disciplinary action.
 
 ## 7 Worked examples and edge cases
 

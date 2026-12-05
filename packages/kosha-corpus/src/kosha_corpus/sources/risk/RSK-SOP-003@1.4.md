@@ -26,12 +26,12 @@ The SOP covers domestic transactions of Kosha's Customers on UPI, IMPS, card (in
 | `T` | The date of the transaction |
 | `R` | The date on which the reversal is concluded and the funds reach the issuer or originator, and then the Customer's Account |
 | TAT | The outer limit, in days after `T`, within which auto-reversal must be done |
-| Days of delay | The number of **working days** after `T` + n up to and including `R`; zero means the TAT was met |
-| Compensation | ₹100 (10,000 paise) per working day of delay, with no upper limit stated in the circular |
+| Days of delay | The number of **working days** (Kosha's convention, below) after `T` + n up to and including `R`; zero means the TAT was met |
+| Compensation | ₹100 (10,000 paise) for each day of delay, which Kosha counted in working days; the circular states no upper limit |
 | `credit_delayed` | Transaction status: the Customer's Account is debited but the beneficiary bank has not yet credited the recipient |
 | `deemed_success` | UPI status: treated as successful because the beneficiary bank timed out after the network approved it, pending confirmation or reversal |
 
-**Working days.** For the purposes of `T+n` and of days of delay, a working day is a Monday to Friday that is not a national holiday or a Nilgiri Bank holiday, as shown on Payment Operations' settlement calendar. `T+1` is the next working day after `T`.
+**Working days.** The circular does not say "working days". Kosha counted `T+n` and days of delay in working days as its own convention at the time: a working day is every day except Sundays, the second and fourth Saturdays and public holidays on the Partner Bank's holiday list (CORP-GDL-006), as shown on Payment Operations' settlement calendar. `T+1` is the next working day after `T`.
 
 ## 4 Roles and responsibilities
 
@@ -102,15 +102,15 @@ A Customer not redressed within the TAT may complain under the Integrated Ombuds
 4. **PPI wallet paying a merchant on UPI rails.** Use row 4b (`T+5`). A purely on-us wallet transaction uses row 8b (`T+1`).
 5. **Cross-border card transaction.** Out of scope.
 6. **Failed credit caused by a wrong IFSC supplied by the Customer.** The circular excludes reasons attributable to the Customer but includes credits that fail for lack of full information. How the two apply to a wrong IFSC is not settled; the L2 specialist records the decision and the Head of Payment Operations reviews it monthly. Do not pay by default.
-7. **Reversal credited over a weekend.** Funds reach Kosha on Friday but are credited to the Customer on Monday: Monday is the next working day, so one working day of delay counts (5.4 step 5).
+7. **Reversal credited over a weekend.** Funds reach Kosha on Friday 9 December 2022 but are credited to the Customer on Monday 12 December. Saturday 10 December is a second Saturday, so Monday is the next working day and one working day of delay counts (5.4 step 5).
 
 ## 7 Worked examples
 
 **7.1 UPI transfer.** A Customer sends a UPI transfer on Monday 5 December 2022; the Account is debited and the beneficiary is not credited. TAT is `T+1` = Tuesday 6 December. The reversal is credited on Friday 9 December. Days of delay = 3 (Wed, Thu, Fri). Compensation = 3 × ₹100 = **₹300**, credited without a complaint.
 
-**7.2 UPI transfer across a weekend.** A UPI transfer is debited on Thursday 8 December 2022 and not credited. TAT is `T+1` = Friday 9 December. The reversal is credited on Tuesday 13 December. Working days of delay = 2 (Monday 12 and Tuesday 13). Compensation = **₹200**.
+**7.2 UPI transfer across a weekend.** A UPI transfer is debited on Thursday 8 December 2022 and not credited. TAT is `T+1` = Friday 9 December. The reversal is credited on Tuesday 13 December. Saturday 10 December is a second Saturday and Sunday 11 December is a Sunday, so neither counts. Working days of delay = 2 (Monday 12 and Tuesday 13). Compensation = **₹200**.
 
-**7.3 ATM.** On Friday 2 December 2022 an ATM debits ₹5,000 and dispenses no cash. TAT is `T+5` working days = Friday 9 December. The reversal concludes on Wednesday 14 December. Working days of delay = 3 (Monday 12, Tuesday 13, Wednesday 14). Compensation = **₹300**. The compensation does not depend on the ₹5,000.
+**7.3 ATM.** On Friday 2 December 2022 an ATM debits ₹5,000 and dispenses no cash (assume no Partner Bank holiday in the period). Saturday 3 December is a first Saturday and counts, so `T+5` working days = Thursday 8 December (Saturday 3, Monday 5, Tuesday 6, Wednesday 7, Thursday 8). The reversal concludes on Wednesday 14 December. Working days of delay = 4 (Friday 9, Monday 12, Tuesday 13, Wednesday 14; Saturday 10 is a second Saturday). Compensation = **₹400**. The compensation does not depend on the ₹5,000.
 
 **7.4 NACH.** A NACH debit of ₹2,400 on Tuesday 6 December 2022 is made after the Customer revoked the mandate. Row 7b applies: Kosha's Customer is told the Customer's bank is responsible and the item is resolved by Wednesday 7 December. No per-day compensation is stated, so none is paid under this SOP.
 

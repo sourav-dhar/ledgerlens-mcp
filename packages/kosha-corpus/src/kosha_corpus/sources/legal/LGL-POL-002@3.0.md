@@ -6,7 +6,7 @@ regulatory_refs:
   - "Digital Personal Data Protection Act, 2023, ss.5, 6, 7, 8, 9, 11, 12, 13, 14, 15"
   - "Digital Personal Data Protection Rules, 2025 (G.S.R. 846(E), 13 November 2025), rr.1, 3, 4, 6, 7, 8, 9, 10, 11, 13, 14, 15"
   - "Prevention of Money-laundering Act, 2002, s.12"
-  - "Reserve Bank of India (Commercial Banks – Know Your Customer) Directions, 2025, para 50"
+  - "Master Direction – Know Your Customer (KYC) Direction, 2016, as amended (record keeping)"
   - "CERT-In Directions under s.70B(6) of the Information Technology Act, 2000 (28 April 2022), direction (iv)"
 tags: [privacy, dpdp, consent, data-principal-rights, retention, children, breach]
 revision_history:
@@ -102,7 +102,7 @@ revision_history:
 
 9.1 We use encryption, masking and tokens, access controls, monitoring and backups.
 
-9.2 If a breach affects you, we tell you without delay: what happened, when and to what extent, the likely consequences, what we have done, what you should do and who to contact. We send the Data Protection Board a detailed report within **72 hours** of becoming aware, and tell CERT-In within **6 hours** of noticing a cyber-incident.
+9.2 If a breach affects you, we tell you without delay: what happened, when and to what extent, the likely consequences, what we have done, what you should do and who to contact. We send the Data Protection Board a detailed report within **72 hours** of becoming aware, and tell CERT-In within **6 hours** of noticing a cyber-incident or being brought to notice of it.
 
 ## 10 Transfers outside India
 

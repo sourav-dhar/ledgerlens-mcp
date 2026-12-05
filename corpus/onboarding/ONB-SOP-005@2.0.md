@@ -133,7 +133,7 @@ Where Kosha is itself the last uploader or updater, it is responsible for the id
 
 ### 8.1 Worked example: upload on day 11
 
-An Account is opened on Tuesday 3 March 2026. The 10 days run to Friday 13 March 2026. If the upload is made on Saturday 14 March it is day 11 and late. It is logged as a control failure and reported to the Head of KYC Compliance with the cause. The upload is still made at once; the delay is not a reason to skip it.
+An Account is opened on Tuesday 3 March 2026. The 10 days are calendar days and run to Friday 13 March 2026; Saturday 14 March is a second Saturday, but that does not extend them. If the upload is made on Saturday 14 March it is day 11 and late. It is logged as a control failure and reported to the Head of KYC Compliance with the cause. The upload is still made at once; the delay is not a reason to skip it.
 
 ### 8.2 Worked example: expired document in a downloaded record
 
@@ -151,7 +151,7 @@ A Customer tells Kosha on Friday 20 March 2026 that she has moved. Kosha takes h
 
 - A Customer refuses consent for download: collect documents afresh.
 - A Customer's minor account converts to a normal account at 18: send an update request (ONB-SOP-009 §7).
-- A foreign national Customer: the CKYC record uses the residential status "Foreign National" and the address proof rules for foreign nationals in ONB-SOP-007.
+- A foreign national Customer: the CKYC record uses the residential status "Foreign National" and the address-proof rule for foreign nationals in ONB-GDL-006 §4.
 - A downloaded record is complete and current but Kosha wants more for the risk profile: Kosha may ask for more documents under section 6.2, item 5.
 
 ## 9 Records

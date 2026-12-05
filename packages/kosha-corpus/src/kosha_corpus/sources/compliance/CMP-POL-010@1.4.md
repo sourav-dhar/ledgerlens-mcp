@@ -57,7 +57,7 @@ Employees who file or support an STR are protected from civil and criminal proce
 
 | Step | Time |
 |---|---|
-| Acknowledge | 5 working days |
+| Acknowledge | 5 working days (working day as defined in CORP-GDL-006) |
 | Preliminary assessment (is it genuine and within scope) | 10 working days from receipt |
 | Investigation | Closed within 60 days of acknowledgement; the Audit Committee chair may extend |
 | Outcome to the reporter, where known | 90 days from receipt |

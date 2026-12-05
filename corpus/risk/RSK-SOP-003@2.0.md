@@ -19,7 +19,7 @@
 
 | Version | Date | Summary |
 |---|---|---|
-| 2.0 | 2025-12-20 | Placed the TAT table in the post-consolidation rulebook of 28 November 2025 (status of the 2019 circular stated); made T+n calendar-day counting explicit; added credit_delayed, deemed_success and penalty-direction rules. |
+| 2.0 | 2025-12-20 | Placed the TAT table in the post-consolidation rulebook of 28 November 2025 (status of the 2019 circular stated); made T+n calendar-day counting explicit. |
 | 1.4 | 2023-01-02 | Annual review; T+n counted in working days; compensation per working day of delay. |
 
 > Kosha Financial and Nilgiri Bank are fictional. The regulations cited are real; nothing here is legal or compliance advice.

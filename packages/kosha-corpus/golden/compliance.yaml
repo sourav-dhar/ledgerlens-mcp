@@ -1,3 +1,7 @@
+# `min_classification` is the lowest caller ceiling that can read EVERY expected section, that is, the highest
+# classification among the expected documents (public < internal < confidential < restricted). A question with
+# no expected section is `public`.
+#
 # Evaluation questions over the Compliance (CMP) documents. Sections cite the most specific heading
 # that answers the question. Everything here is synthetic; regulations cited are real.
 - id: cmp-01
@@ -5,6 +9,7 @@
   kind: edge_case
   expected:
     - { doc_code: CMP-SOP-003, section: "3" }
+    - { doc_code: CMP-SOP-003, section: "8" }
   answer: "No. A cash transaction is reportable only if it is more than ₹10,00,000, so exactly ₹10,00,000 is not a CTR item (₹10,00,001 is). The deposit is still reviewed for structuring under CMP-SOP-002."
   min_classification: restricted
 
@@ -21,7 +26,8 @@
   kind: edge_case
   expected:
     - { doc_code: CMP-SOP-003, section: "4.2" }
-  answer: "Tuesday 13 January 2026. Kosha counts every day except Sundays and public holidays as a working day, so Saturday 10 January counts and Sunday 11 January does not."
+    - { doc_code: CMP-SOP-003, section: "8" }
+  answer: "Wednesday 14 January 2026. The day of satisfaction (Monday 5 January) is day 0; days 1 to 4 are Tuesday 6 to Friday 9 January. Working days exclude Sundays, second and fourth Saturdays and public holidays on the Partner Bank's list, so Saturday 10 January (a second Saturday) and Sunday 11 January do not count; days 5 to 7 are Monday 12 to Wednesday 14 January."
   min_classification: restricted
 
 - id: cmp-04
@@ -80,14 +86,15 @@
     - { doc_code: CMP-SOP-005, section: "6" }
     - { doc_code: CMP-GDL-011, section: "6.3" }
   answer: "The vendor's 429 RATE_LIMITED response (limit of 5 screenings per second) makes the screening deferred. The Account is not activated, retries run every 5 minutes for up to 4 hours, then the Head of Financial Crime Operations decides. A deferred item is never treated as clear."
-  min_classification: internal
+  min_classification: confidential
 
 - id: cmp-11
-  question: "A former customer whose account closed three years ago has asked us to erase everything we hold. What do we tell them?"
+  question: "A former customer whose account closed on 10 June 2022 asked us on 10 June 2025 to erase everything we hold. What do we tell them?"
   kind: edge_case
   expected:
     - { doc_code: CMP-POL-006, section: "5.1" }
-  answer: "Identification records and the account file must be kept for five years after the later of the end of the relationship and account closure, because the PMLA is a law requiring retention. For an account closed on 10 June 2022 that is until 10 June 2027. Data no law needs, such as marketing profiles, is erased now."
+    - { doc_code: CMP-POL-006, section: "6" }
+  answer: "Identification records and the account file must be kept for five years after the later of the end of the relationship and account closure, because the PMLA is a law requiring retention. For an account closed on 10 June 2022 that is until 10 June 2027. Data no law needs, such as marketing profiles, is erased now; the DPDP Act's erasure rule is applied as policy until its erasure duty commences."
   min_classification: internal
 
 - id: cmp-12
@@ -95,7 +102,8 @@
   kind: edge_case
   expected:
     - { doc_code: CMP-POL-008, section: "3.3" }
-  answer: "By 22:00 IST on Saturday 9 November 2024. The rule is one business day or 24 hours from processing, whichever is earlier, and over a weekend the 24 hours expires first."
+    - { doc_code: CMP-POL-008, section: "5" }
+  answer: "By 22:00 IST on Saturday 9 November 2024. The rule is one business day or 24 hours from processing, whichever is earlier. Saturday 9 November 2024 is a second Saturday, so one business day would not expire until Monday 11 November and the 24 hours expires first."
   min_classification: internal
 
 - id: cmp-13
@@ -103,7 +111,7 @@
   kind: version_trap
   expected:
     - { doc_code: CMP-POL-008, section: "7" }
-  answer: "Its review is overdue: version 1.2 (effective 4 November 2024) was due for review on 4 November 2026. It stays in force until the Board approves a successor."
+  answer: "Its review is overdue: the policy (version 1.2, effective 4 November 2024) says its next review was due on 4 November 2026, which has passed. It stays in force until the Board approves a successor."
   min_classification: internal
 
 - id: cmp-14
@@ -111,15 +119,17 @@
   kind: edge_case
   expected:
     - { doc_code: CMP-POL-009, section: "4.1" }
+    - { doc_code: CMP-POL-009, section: "7" }
   answer: "Yes. The age cap is 55 at appointment, with a proviso for a person continuously associated with the Compliance function. The 2020 RBI circular had no such proviso."
   min_classification: confidential
 
 - id: cmp-15
-  question: "The 15th falls on a Sunday this month. When do we actually file the monthly cash transaction report?"
+  question: "The 15th of November 2026 falls on a Sunday. When do we actually file the monthly cash transaction report due that day?"
   kind: edge_case
   expected:
     - { doc_code: CMP-GDL-007, section: "2" }
-  answer: "On the last working day before the 15th, as Kosha's internal practice (the rule states no carry-over). For October 2026 cash, due Sunday 15 November 2026, that means Saturday 14 November 2026."
+    - { doc_code: CMP-GDL-007, section: "5" }
+  answer: "On the last working day before the 15th, as Kosha's internal practice (the rule states no carry-over). For October 2026 cash, due Sunday 15 November 2026, Saturday 14 November 2026 is a second Saturday and not a working day, so the report is filed by Friday 13 November 2026."
   min_classification: internal
 
 - id: cmp-16
