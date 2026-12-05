@@ -6,6 +6,7 @@ headers an agent paces itself by, and that the buckets really live in DynamoDB.
 """
 
 import math
+import uuid
 
 import httpx
 import pytest
@@ -69,28 +70,38 @@ async def test_the_buckets_live_in_dynamodb(caller: CallerFactory) -> None:
 async def test_principals_of_one_client_share_its_ceiling_and_no_other_client_feels_it(
     idp: FakeIdentityProvider, caller: CallerFactory
 ) -> None:
-    client_id = "e2e-shared-client-ceiling"
-    staff = [idp.token(Role.ANALYST, sub=f"e2e-staff-{n}", client_id=client_id) for n in range(6)]
+    """Principals take turns, each stopping well short of its own limit, until the client's
+    ceiling refuses one. How many calls that takes depends on how fast this machine and the
+    gateway are (the client's bucket refills as they run), so the test asks only what must
+    hold: the first refusal comes from the *client's* bucket, never a principal's own."""
+    client_id = f"e2e-shared-ceiling-{uuid.uuid4().hex[:8]}"  # unique: buckets outlive a run
+    per_principal = 10  # half of one principal's burst
+    refused: httpx.Response | None = None
+    served = 0
     async with httpx.AsyncClient() as http:
-        for token in staff[:5]:
-            for _ in range(20):
-                assert (await call(http, token)).status_code == 200
-        # The 100 calls took a moment, and the client's bucket refills at 5 a second, so the
-        # sixth principal gets a few calls before the ceiling, far fewer than its own 20.
-        sixth = [await call(http, staff[5]) for _ in range(20)]
+        for n in range(60):
+            token = idp.token(Role.ANALYST, sub=f"e2e-staff-{n}", client_id=client_id)
+            for _ in range(per_principal):
+                answer = await call(http, token)
+                if answer.status_code == 429:
+                    refused = answer
+                    break
+                assert answer.status_code == 200
+                served += 1
+            if refused is not None:
+                break
         elsewhere = await call(http, caller(Role.ANALYST).token)
 
-    refused = next((r for r in sixth if r.status_code == 429), None)
-    assert refused is not None, "the sixth principal was never held to the client's ceiling"
-    assert sixth.index(refused) < 15
-    assert refused.headers["ratelimit"].startswith('"client";r=0')
+    assert refused is not None, f"{served} calls never reached the client's ceiling"
+    assert refused.headers["ratelimit"].startswith('"client";r=0'), refused.headers["ratelimit"]
+    assert served >= 100, "the client's ceiling is 100 tokens: it cannot refuse before that"
     assert elsewhere.status_code == 200
 
 
 async def test_one_principal_running_dry_does_not_starve_its_neighbour(
     idp: FakeIdentityProvider,
 ) -> None:
-    client_id = "e2e-shared-client-fairness"
+    client_id = f"e2e-shared-fairness-{uuid.uuid4().hex[:8]}"  # unique: buckets outlive a run
     greedy = idp.token(Role.ANALYST, sub="e2e-greedy", client_id=client_id)
     polite = idp.token(Role.ANALYST, sub="e2e-polite", client_id=client_id)
     async with httpx.AsyncClient() as http:
