@@ -152,6 +152,11 @@ def seed(db: psycopg.Connection) -> Iterator[Seed]:
         [(found,)] = db.execute(query, [random.randrange(0, 400)]).fetchall()
         return str(found)
 
+    review_txn_id = fresh_debit("ops.transaction_reviews")
+    lost_txn_id = fresh_debit("ops.transaction_reviews")
+    while lost_txn_id == review_txn_id:  # each needs a transaction no other test has reviewed
+        lost_txn_id = fresh_debit("ops.transaction_reviews")
+
     doc_id = rows.document(db, classification="confidential")
     rows.chunk(db, doc_id, "confidential", chunk_index=0, content="Escalate structuring alerts.")
     rows.chunk(db, doc_id, "confidential", chunk_index=1, content="Record the reason in the case.")
@@ -169,7 +174,8 @@ def seed(db: psycopg.Connection) -> Iterator[Seed]:
             txn_id=str(txn_id),
             alert_id=str(alert_id),
             dispute_txn_id=fresh_debit("ops.disputes"),
-            review_txn_id=fresh_debit("ops.transaction_reviews"),
+            review_txn_id=review_txn_id,
+            lost_txn_id=lost_txn_id,
             doc_code=str(doc_code),
         )
     finally:

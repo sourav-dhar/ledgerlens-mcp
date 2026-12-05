@@ -21,6 +21,7 @@ DATABASE = os.environ.get(
     "E2E_DATABASE_URL", "postgresql://kosha:kosha-local-only@127.0.0.1:55432/kosha"
 )
 DYNAMODB = os.environ.get("E2E_DYNAMODB_URL", "http://127.0.0.1:4566")
+SCREENING = os.environ.get("E2E_SCREENING_URL", "http://127.0.0.1:8702")
 RATE_LIMIT_TABLE = "kosha-rate-limits"
 IDP_PORT = 8710
 """Fixed, because `compose.e2e.yaml` tells the gateway where to fetch the JWKS."""
@@ -63,6 +64,7 @@ class Seed:
     alert_id: str
     dispute_txn_id: str
     review_txn_id: str
+    lost_txn_id: str
     doc_code: str
 
 
