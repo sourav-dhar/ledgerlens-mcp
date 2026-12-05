@@ -16,10 +16,13 @@ import httpx
 import pytest
 from fastmcp import Client
 from gateway_harness import SETTINGS, FakeCoreApi, access_token, core_api_error, gateway
+from sample_data import customer_profile
 
 from core_api.schemas.audit import AuditRecord
+from core_api.schemas.customers import CustomerSearchResult, CustomerSummary
 from kosha_domain.ids import IdPrefix, new_id
 from kosha_domain.signing import ACTOR
+from kosha_domain.vocabulary import CustomerStatus, Segment
 from mcp_gateway.auth.scopes import Role
 
 pytestmark = pytest.mark.anyio
@@ -213,3 +216,77 @@ async def test_a_call_with_no_verified_identity_has_nobody_to_record_it_for() ->
 
     assert result.is_error
     assert audits(api) == []
+
+
+# --- pii_unmasked: any personal data a call shows that masking would have hidden
+
+PROFILE_ID = new_id(IdPrefix.CUSTOMER)
+
+
+def profile_core() -> FakeCoreApi:
+    summary = CustomerSummary(
+        customer_id=PROFILE_ID,
+        cif_number="4000012345",
+        full_name="Ravi Kumar",
+        mobile="9876547890",
+        segment=Segment.MASS,
+        status=CustomerStatus.ACTIVE,
+    )
+    return FakeCoreApi(
+        {
+            f"GET /v1/customers/{PROFILE_ID}": customer_profile(PROFILE_ID),
+            "GET /v1/customers": CustomerSearchResult(customers=[summary]),
+        }
+    )
+
+
+@pytest.mark.parametrize(
+    ("role", "unmasked"),
+    [
+        (Role.COMPLIANCE_OFFICER, True),
+        (Role.ANALYST, False),
+        (Role.SUPPORT_AGENT, False),
+        (Role.DEMO_READONLY, False),
+    ],
+)
+@pytest.mark.parametrize(
+    ("tool", "arguments"),
+    [
+        ("get_customer_profile", {"customer_id": PROFILE_ID}),
+        ("search_customers", {"cif_number": "4000012345"}),
+    ],
+)
+async def test_a_call_is_flagged_when_it_shows_personal_data_the_role_would_not_see_masked(
+    role: Role, unmasked: bool, tool: str, arguments: dict[str, Any]
+) -> None:
+    api = profile_core()
+
+    await call(api, tool, arguments, token=access_token(role))
+
+    [record] = audits(api)
+    assert record["pii_unmasked"] is unmasked
+
+
+@pytest.mark.parametrize(
+    ("role", "unmasked"), [(Role.COMPLIANCE_OFFICER, True), (Role.ANALYST, False)]
+)
+async def test_reading_the_profile_as_a_resource_is_flagged_the_same_way(
+    role: Role, unmasked: bool
+) -> None:
+    api = profile_core()
+
+    async with Client(gateway(api, access_token(role))) as client:
+        await client.read_resource(f"customer://{PROFILE_ID}")
+
+    [record] = audits(api)
+    assert record["pii_unmasked"] is unmasked
+
+
+async def test_a_call_that_is_refused_shows_nothing_and_is_not_flagged() -> None:
+    api = profile_core()
+    token = access_token(Role.COMPLIANCE_OFFICER, scopes=frozenset())
+
+    await call(api, "get_customer_profile", {"customer_id": PROFILE_ID}, token=token)
+
+    [record] = audits(api)
+    assert (record["outcome"], record["pii_unmasked"]) == ("denied", False)

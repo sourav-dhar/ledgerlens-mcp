@@ -19,8 +19,8 @@ from kosha_domain.vocabulary import (
     Segment,
 )
 from mcp_gateway.errors import InvalidArgumentError
-from mcp_gateway.masking import BirthDate, Email, Mobile, mask
-from mcp_gateway.runtime import core_api, principal
+from mcp_gateway.masking import BirthDate, Email, Mobile
+from mcp_gateway.runtime import core_api, masked_view, principal
 from mcp_gateway.tools.common import READ_ONLY, CustomerId, View
 
 
@@ -117,7 +117,7 @@ async def search_customers(
             "limit": limit,
         },
     )
-    return mask(found, caller.scopes)
+    return await masked_view(ctx, found, caller.scopes)
 
 
 async def read_customer_profile(ctx: Context, customer_id: str) -> CustomerProfile:
@@ -126,7 +126,7 @@ async def read_customer_profile(ctx: Context, customer_id: str) -> CustomerProfi
     profile = await core_api(ctx).get(
         caller.signed_as(), f"/v1/customers/{customer_id}", CustomerProfile
     )
-    return mask(profile, caller.scopes)
+    return await masked_view(ctx, profile, caller.scopes)
 
 
 async def get_customer_profile(ctx: Context, customer_id: CustomerId) -> CustomerProfile:

@@ -16,8 +16,7 @@ from pydantic import Field
 
 from kosha_domain.lifecycles import AmlAlertStatus
 from kosha_domain.vocabulary import Severity, Typology
-from mcp_gateway.masking import mask
-from mcp_gateway.runtime import core_api, cursors, principal
+from mcp_gateway.runtime import core_api, cursors, masked_view, principal
 from mcp_gateway.tools.common import READ_ONLY, AlertId, CustomerId, View
 from mcp_gateway.tools.payments import Transaction
 
@@ -124,14 +123,16 @@ async def list_aml_alerts(
             sub=caller.sub,
         )
     )
-    return mask(AlertQueue(items=page.items, next_cursor=next_cursor), caller.scopes)
+    return await masked_view(
+        ctx, AlertQueue(items=page.items, next_cursor=next_cursor), caller.scopes
+    )
 
 
 async def get_aml_alert(ctx: Context, alert_id: AlertId) -> AmlAlert:
     """One AML alert: the rule and thresholds it fired on, and the Transactions it cites."""
     caller = await principal(ctx)
     alert = await core_api(ctx).get(caller.signed_as(), f"/v1/aml/alerts/{alert_id}", AmlAlert)
-    return mask(alert, caller.scopes)
+    return await masked_view(ctx, alert, caller.scopes)
 
 
 def register(mcp: FastMCP) -> None:
