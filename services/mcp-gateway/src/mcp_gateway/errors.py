@@ -15,7 +15,8 @@ import uuid
 from enum import StrEnum
 from typing import ClassVar, override
 
-from fastmcp.exceptions import ToolError, ValidationError
+from fastmcp.exceptions import ResourceError, ToolError, ValidationError
+from fastmcp.resources.base import ResourceResult
 from fastmcp.server.middleware import CallNext, Middleware, MiddlewareContext
 from fastmcp.tools.base import ToolResult
 from mcp import types as mt
@@ -167,7 +168,11 @@ def _result(body: ErrorBody) -> ToolResult:
 
 
 class ErrorResults(Middleware):
-    """Outermost tool middleware: every failure becomes a structured error result."""
+    """Outermost middleware: every failure becomes a structured error.
+
+    A tool call answers with an error result. A resource read has no such thing, so it fails
+    the request with the same body as the error's message.
+    """
 
     @override
     async def on_call_tool(
@@ -199,3 +204,34 @@ class ErrorResults(Middleware):
             )
             body = ErrorBody(code=ErrorCode.INTERNAL, message=INTERNAL_MESSAGE, trace_id=trace_id)
         return _result(body)
+
+    @override
+    async def on_read_resource(
+        self,
+        context: MiddlewareContext[mt.ReadResourceRequestParams],
+        call_next: CallNext[mt.ReadResourceRequestParams, ResourceResult],
+    ) -> ResourceResult:
+        trace_id = uuid.uuid4().hex
+        if context.fastmcp_context is not None:
+            await context.fastmcp_context.set_state(TRACE_ID, trace_id, serializable=False)
+        try:
+            return await call_next(context)
+        except GatewayError as exc:
+            body = ErrorBody(
+                code=exc.code,
+                message=exc.message,
+                trace_id=trace_id,
+                retry_after_s=exc.retry_after_s,
+                dependency=exc.dependency,
+            )
+        except ValidationError as exc:
+            body = ErrorBody(
+                code=ErrorCode.INVALID_ARGUMENT, message=_describe(exc), trace_id=trace_id
+            )
+        except (ToolError, ResourceError):
+            logger.error(  # noqa: TRY400
+                "resource %s failed unexpectedly; trace_id=%s", context.message.uri, trace_id
+            )
+            body = ErrorBody(code=ErrorCode.INTERNAL, message=INTERNAL_MESSAGE, trace_id=trace_id)
+        payload = {"error": body.model_dump(mode="json", exclude_none=True)}
+        raise ResourceError(json.dumps(payload))

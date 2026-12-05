@@ -15,7 +15,9 @@ import logging
 import time
 from collections.abc import Mapping
 from typing import Any, override
+from urllib.parse import urlsplit
 
+from fastmcp.resources.base import ResourceResult
 from fastmcp.server.context import Context
 from fastmcp.server.middleware import CallNext, Middleware, MiddlewareContext
 from fastmcp.tools.base import ToolResult
@@ -54,6 +56,29 @@ class Audit(Middleware):
         context: MiddlewareContext[mt.CallToolRequestParams],
         call_next: CallNext[mt.CallToolRequestParams, ToolResult],
     ) -> ToolResult:
+        return await self._audited(
+            context, call_next, name=context.message.name, arguments=context.message.arguments
+        )
+
+    @override
+    async def on_read_resource(
+        self,
+        context: MiddlewareContext[mt.ReadResourceRequestParams],
+        call_next: CallNext[mt.ReadResourceRequestParams, ResourceResult],
+    ) -> ResourceResult:
+        uri = str(context.message.uri)
+        return await self._audited(
+            context, call_next, name=f"resource:{urlsplit(uri).scheme}", arguments={"uri": uri}
+        )
+
+    async def _audited[P, R](
+        self,
+        context: MiddlewareContext[P],
+        call_next: CallNext[P, R],
+        *,
+        name: str,
+        arguments: dict[str, Any] | None,
+    ) -> R:
         ctx = context.fastmcp_context
         started = time.monotonic()
         trail = Trail()
@@ -67,28 +92,29 @@ class Audit(Middleware):
             raise
         finally:
             if ctx is not None:
-                await self._record(ctx, context.message, trail, code, started)
+                await self._write(ctx, name, arguments, trail, code=code, started=started)
 
-    async def _record(
+    async def _write(
         self,
         ctx: Context,
-        call: mt.CallToolRequestParams,
+        name: str,
+        arguments: dict[str, Any] | None,
         trail: Trail,
+        *,
         code: ErrorCode | None,
         started: float,
     ) -> None:
-        arguments: dict[str, Any] | None = call.arguments
         try:
             who = await self._who(ctx)
             if who is None:
-                logger.warning("no verified identity to record the call to %s for", call.name)
+                logger.warning("no verified identity to record the call to %s for", name)
                 return
             actor, client_id, roles = who
             record = AuditRecord(
                 audit_id=new_id(IdPrefix.AUDIT_RECORD),
                 client_id=client_id,
                 roles=roles,
-                tool_name=call.name,
+                tool_name=name,
                 args_hash=args_hash(arguments),
                 resource_ids=resource_ids(arguments),
                 pii_unmasked=trail.pii_unmasked,
@@ -102,7 +128,7 @@ class Audit(Middleware):
                     SignedPrincipal(actor, None), "/v1/audit", record, AuditReceipt
                 )
         except Exception:
-            logger.exception("audit write failed for the call to %s", call.name)
+            logger.exception("audit write failed for the call to %s", name)
 
     async def _who(self, ctx: Context) -> tuple[str, str, list[str]] | None:
         """Actor, client and Roles of the caller: the principal `Authorize` resolved, or, for
