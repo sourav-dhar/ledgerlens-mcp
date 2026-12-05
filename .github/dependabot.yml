@@ -31,3 +31,7 @@ updates:
     schedule: { interval: weekly, day: monday }
     cooldown: { default-days: 7 }
     commit-message: { prefix: "build(compose)" }
+    ignore:
+      # LocalStack 2026.x and later refuse to start without a paid auth token; 4.14 is the
+      # last free line, so this image stays pinned until the local DynamoDB moves elsewhere.
+      - dependency-name: "localstack/localstack"
