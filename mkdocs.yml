@@ -118,6 +118,7 @@ nav:
       - 0018 Access tokens verified by FastMCP JWT: adr/0018-access-tokens-verified-by-fastmcp-jwt-with-a-token-use-check.md
   - Plans:
       - plans/CHANGELOG.md
+      - v1.2 A tool to list a Customer's Accounts: plans/v1.2-list-accounts-tool.md
       - v1.1 System-design hardening: plans/v1.1-system-design-hardening.md
       - v1.0 Architecture: plans/v1.0-architecture.md
       - v0.2 Data model & corpus: plans/v0.2-data-model-and-corpus.md
