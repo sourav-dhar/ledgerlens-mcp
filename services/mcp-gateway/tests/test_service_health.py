@@ -93,13 +93,19 @@ async def _rate_limiter_seen_over_http(
     return health["rate_limiter"], health["status"]
 
 
-async def test_a_shared_store_that_is_down_is_reported_not_just_logged() -> None:
+async def test_a_shared_store_that_is_down_is_reported_not_just_logged(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("AWS_DEFAULT_REGION", "eu-north-1")  # a table means a boto3 client
     mode, status = await _rate_limiter_seen_over_http(DownStore(), rate_limit_table="kosha-rl")
 
     assert (mode, status) == ("degraded", "degraded")
 
 
-async def test_a_healthy_shared_store_is_reported_as_shared() -> None:
+async def test_a_healthy_shared_store_is_reported_as_shared(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("AWS_DEFAULT_REGION", "eu-north-1")  # a table means a boto3 client
     mode, status = await _rate_limiter_seen_over_http(InMemoryStore(), rate_limit_table="kosha-rl")
 
     assert (mode, status) == ("shared", "ok")
