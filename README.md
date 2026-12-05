@@ -198,19 +198,19 @@ Replicate the whole project on a laptop. You need [**uv**](https://docs.astral.s
 ```bash
 # 1. Get the code and every workspace package
 git clone https://github.com/sourav-dhar/ledgerlens-mcp && cd ledgerlens-mcp
-uv sync --all-packages                      # Python 3.13 + all dependencies, locked
-uv run pre-commit install --install-hooks   # format, lint, types, secret scan, commit-message check
+uv sync --all-packages                      # Python 3.13 + all locked dependencies
+uv run pre-commit install --install-hooks   # format, lint, types, secrets, commit message
 
 # 2. Prove your checkout is healthy (what CI runs on every push)
 uv run poe check                            # ruff + pyright --strict + fast tests
-uv run poe test-all                         # + integration tests on real Postgres and DynamoDB (Docker)
+uv run poe test-all                         # + integration tests (real Postgres, DynamoDB)
 
 # 3. Run the whole stack with an identity provider configured
-uv run poe up-e2e                           # gateway :8700 · core API :8701 · screening sim :8702 · DynamoDB :4566
-uv run poe seed                             # migrate, load 5,000 Customers (about 3 min), prove the ledger balances
+uv run poe up-e2e                           # gateway :8700 · core API :8701 · sim :8702 · DynamoDB :4566
+uv run poe seed                             # migrate, load 5,000 Customers (~3 min), reconcile the ledger
 
 # 4. Exercise it end to end, against the real containers
-uv run poe test-e2e                         # every tool and Role, limits, shedding, fail-soft, audit
+uv run poe test-e2e                         # every tool and Role, limits, shedding, fail-soft
 
 # 5. Read the docs site locally, and stop the stack
 uv run poe docs                             # http://127.0.0.1:8000
