@@ -16,7 +16,7 @@ services/core-api/src/core_api/
 │   └── rls.py             # Caller; one set_config round trip: role, read-only, timeout, context
 ├── schemas/               # response models: the HTTP contract, snapshot-tested
 ├── routers/
-│   ├── customers.py       # /v1/customers
+│   ├── customers.py       # /v1/customers, /v1/customers/{id}/accounts
 │   ├── accounts.py        # /v1/accounts, /v1/accounts/{id}/transactions
 │   ├── transactions.py    # /v1/transactions/{id}
 │   ├── insights.py        # /v1/accounts/{id}/insights

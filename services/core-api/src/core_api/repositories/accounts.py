@@ -10,6 +10,7 @@ from psycopg import sql
 from core_api.db import Connection
 from core_api.repositories.patterns import contains
 from core_api.schemas.accounts import (
+    AccountListItem,
     AccountSummary,
     Card,
     KeysetPosition,
@@ -29,6 +30,14 @@ _ACCOUNT = """
            interest_rate_bps, overdraft_limit_paise, nominee_registered, last_txn_at
     FROM core.accounts
     WHERE account_id = %s
+"""
+
+_CUSTOMER_ACCOUNTS = """
+    SELECT account_id, account_number, ifsc, product_code, status, opened_at, closed_at,
+           ledger_balance_paise, available_balance_paise, last_txn_at
+    FROM core.accounts
+    WHERE customer_id = %s
+    ORDER BY opened_at, account_id
 """
 
 _CARDS = """
@@ -149,6 +158,10 @@ class AccountRepository:
             "SELECT 1 AS found FROM core.accounts WHERE account_id = %s", [account_id]
         )
         return await cursor.fetchone() is not None
+
+    async def for_customer(self, customer_id: str) -> list[AccountListItem]:
+        rows = await (await self._conn.execute(_CUSTOMER_ACCOUNTS, [customer_id])).fetchall()
+        return [AccountListItem.model_validate(row) for row in rows]
 
     async def summary(self, account_id: str) -> AccountSummary | None:
         row = await (await self._conn.execute(_ACCOUNT, [account_id])).fetchone()

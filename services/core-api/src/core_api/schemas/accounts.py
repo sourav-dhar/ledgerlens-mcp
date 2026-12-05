@@ -43,6 +43,26 @@ class Vpa(BaseModel):
     created_at: datetime
 
 
+class AccountListItem(BaseModel):
+    """One of a Customer's Accounts: enough to tell them apart and pick one to open."""
+
+    account_id: str
+    account_number: str
+    ifsc: str
+    product_code: ProductCode
+    status: AccountStatus
+    opened_at: datetime
+    closed_at: datetime | None
+    ledger_balance_paise: int
+    available_balance_paise: int
+    last_txn_at: datetime | None
+
+
+class AccountList(BaseModel):
+    accounts: list[AccountListItem]
+    """Oldest first, closed Accounts included."""
+
+
 class AccountSummary(BaseModel):
     account_id: str
     customer_id: str

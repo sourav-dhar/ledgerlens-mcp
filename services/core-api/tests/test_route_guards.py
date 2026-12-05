@@ -70,7 +70,7 @@ async def client() -> AsyncIterator[AsyncClient]:
 
 
 def test_the_guards_see_every_data_route() -> None:
-    assert len(DATA_ROUTES) == 16
+    assert len(DATA_ROUTES) == 17
     assert all(m in {"GET", "POST"} for m, _ in DATA_ROUTES)
 
 

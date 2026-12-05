@@ -41,7 +41,7 @@ Delivered in phases; each phase lands as one reviewed pull request with green CI
 |---|---|---|
 | **P0** | Repository, uv workspace, CI/CD, hardened Docker image, design docs, ADRs | ✅ [v0.2.0](https://github.com/sourav-dhar/ledgerlens-mcp/releases/tag/v0.2.0) |
 | **P1** | Deterministic synthetic data generator, PostgreSQL schema and migrations | ✅ Domain, schema, generator, loader and `poe seed` merged; the full 5,000-Customer dataset loads in about 3 minutes (10.7M rows) and the ledger reconciles |
-| **P2** | Core Banking API: customers, accounts, ledger, KYC, AML, disputes | ✅ 16 routes behind signed internal requests, idempotent writes, PAN envelope encryption; failure matrix green (release pending with v0.3.0) |
+| **P2** | Core Banking API: customers, accounts, ledger, KYC, AML, disputes | ✅ 17 routes behind signed internal requests, idempotent writes, PAN envelope encryption; failure matrix green (release pending with v0.3.0) |
 | **P3** | MCP gateway: tools, resources, prompts, OAuth, masking, audit | ✅ 15 of 16 tools (`screen_entity` joins in P4), customer and knowledge-base resources, three investigation prompts, JWT verification with RFC 9728 discovery, per-principal and per-client rate limits shared in DynamoDB, load shedding, an audit record per call and role-aware masking. The exit run, every tool and Role, the limits and a LocalStack outage against the real containers, runs in CI |
 | P4 | Resilience toolkit, chaos mode, screening vendor simulator | |
 | P5 | SOP corpus, SQS ingestion pipeline, hybrid retrieval, RAG evals | |

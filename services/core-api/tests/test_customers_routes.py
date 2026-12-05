@@ -68,3 +68,18 @@ async def test_a_valid_request_without_a_database_is_unavailable(client: AsyncCl
     assert response.status_code == 503
     assert response.headers["Retry-After"] == "1"
     assert response.json()["error"]["code"] == "unavailable"
+
+
+async def test_a_malformed_customer_id_is_refused_on_the_accounts_route_too(
+    client: AsyncClient,
+) -> None:
+    response = await client.get(f"/v1/customers/{new_id(IdPrefix.ACCOUNT)}/accounts")
+
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "invalid_argument"
+
+
+async def test_listing_accounts_without_a_database_is_unavailable(client: AsyncClient) -> None:
+    response = await client.get(f"/v1/customers/{new_id(IdPrefix.CUSTOMER)}/accounts")
+
+    assert response.status_code == 503
