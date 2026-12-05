@@ -1,0 +1,109 @@
+"""`get_service_health` reports what this instance knows about its dependencies (LLD §6)."""
+
+import time
+from typing import Any
+
+import httpx
+import pytest
+from fastmcp import Client
+from gateway_harness import SETTINGS, FakeCoreApi, access_token, core_api_error, gateway
+from gateway_http import call, serve
+from identity_provider import FakeIdentityProvider
+
+from kosha_domain.ids import IdPrefix, new_id
+from mcp_gateway.ratelimit import (
+    BucketState,
+    BucketStore,
+    InMemoryStore,
+    Limit,
+    Policy,
+    RateLimiter,
+    StoreUnavailableError,
+)
+
+pytestmark = pytest.mark.anyio
+
+CUSTOMER_ID = new_id(IdPrefix.CUSTOMER)
+
+
+async def _health(client: Client[Any]) -> dict[str, Any]:
+    result = await client.call_tool("get_service_health", {})
+    assert result.structured_content is not None
+    return result.structured_content
+
+
+async def test_a_fresh_instance_reports_core_api_closed_and_with_no_latency_yet() -> None:
+    async with Client(gateway(FakeCoreApi(), access_token())) as client:
+        health = await _health(client)
+
+    assert health["status"] == "ok"
+    assert health["dependencies"] == [
+        {"name": "core-api", "breaker_state": "closed", "latency_ms": None}
+    ]
+
+
+async def test_an_open_breaker_makes_the_gateway_degraded() -> None:
+    core = FakeCoreApi({f"GET /v1/customers/{CUSTOMER_ID}": core_api_error(503, "unavailable")})
+    settings = SETTINGS.model_copy(update={"core_api_breaker_window": 2})
+    async with Client(gateway(core, access_token(), settings=settings)) as client:
+        for _ in range(2):
+            failed = await client.call_tool(
+                "get_customer_profile", {"customer_id": CUSTOMER_ID}, raise_on_error=False
+            )
+            assert failed.is_error
+        health = await _health(client)
+
+    assert health["status"] == "degraded"
+    [core_api] = health["dependencies"]
+    assert (core_api["name"], core_api["breaker_state"]) == ("core-api", "open")
+
+
+async def test_latency_appears_once_core_api_has_answered() -> None:
+    core = FakeCoreApi({"GET /v1/customers": httpx.Response(200, json={"customers": []})})
+    async with Client(gateway(core, access_token())) as client:
+        found = await client.call_tool("search_customers", {"name": "Ravi"}, raise_on_error=False)
+        assert not found.is_error, found.content
+        health = await _health(client)
+
+    [core_api] = health["dependencies"]
+    assert isinstance(core_api["latency_ms"], int)
+    assert core_api["latency_ms"] >= 0
+
+
+class DownStore(InMemoryStore):
+    """A shared store that cannot be reached."""
+
+    async def get(self, key: str) -> BucketState | None:  # noqa: ARG002 (the store's own signature)
+        msg = "the store is down"
+        raise StoreUnavailableError(msg)
+
+
+async def _rate_limiter_seen_over_http(
+    store: BucketStore, rate_limit_table: str | None = None
+) -> tuple[str, str]:
+    idp = FakeIdentityProvider()
+    limiter = RateLimiter(
+        store, Policy(principal=Limit(60, 20), client=Limit(300, 100)), clock=time.time
+    )
+    async with serve(idp, limiter=limiter, rate_limit_table=rate_limit_table) as http:
+        response = await call(http, "get_service_health", {}, idp.token())
+    health = response.json()["result"]["structuredContent"]
+    return health["rate_limiter"], health["status"]
+
+
+async def test_a_shared_store_that_is_down_is_reported_not_just_logged() -> None:
+    mode, status = await _rate_limiter_seen_over_http(DownStore(), rate_limit_table="kosha-rl")
+
+    assert (mode, status) == ("degraded", "degraded")
+
+
+async def test_a_healthy_shared_store_is_reported_as_shared() -> None:
+    mode, status = await _rate_limiter_seen_over_http(InMemoryStore(), rate_limit_table="kosha-rl")
+
+    assert (mode, status) == ("shared", "ok")
+
+
+async def test_no_shared_store_by_design_is_per_instance_and_not_a_fault() -> None:
+    mode, status = await _rate_limiter_seen_over_http(InMemoryStore())
+
+    assert (mode, status) == ("per_instance", "ok")

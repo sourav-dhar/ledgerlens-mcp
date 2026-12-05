@@ -476,3 +476,45 @@ async def test_a_429_that_persists_reaches_the_caller_as_unavailable_with_the_wa
         await _api(Script(limited), attempts=1).get(STAFF, "/v1/things/t1", Thing)
 
     assert (raised.value.dependency, raised.value.retry_after_s) == (CORE_API, 3.0)
+
+
+# --------------------------------------------------------------- latency, for get_service_health
+
+
+def _timed(durations_s: list[float]) -> CoreApi:
+    """A client whose requests take the given times on a clock the handler moves by hand."""
+    now = 1000.0
+    pending = list(durations_s)
+
+    def clock() -> float:
+        return now
+
+    def handler(_: httpx.Request) -> httpx.Response:
+        nonlocal now
+        now += pending.pop(0)
+        return httpx.Response(200, json={"thing_id": "t1"})
+
+    http = httpx.AsyncClient(transport=httpx.MockTransport(handler), base_url="http://core-api")
+    policies = _policies()
+    return CoreApi(
+        http, signing_key=KEY, reads=policies.reads, writes=policies.writes, monotonic=clock
+    )
+
+
+async def test_latency_is_the_median_of_the_latest_successful_attempts() -> None:
+    api = _timed([0.1, 0.3, 0.2])
+    assert api.latency_ms() is None
+
+    for _ in range(3):
+        await api.get(STAFF, "/v1/things/t1", Thing)
+
+    assert api.latency_ms() == 200
+
+
+async def test_an_attempt_that_failed_says_nothing_about_how_fast_core_api_is() -> None:
+    api = _api(Script(_error(503, "unavailable")), attempts=1)
+
+    with pytest.raises(DependencyUnavailableError):
+        await api.get(STAFF, "/v1/things/t1", Thing)
+
+    assert api.latency_ms() is None

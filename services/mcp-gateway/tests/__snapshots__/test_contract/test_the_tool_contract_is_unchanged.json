@@ -1815,7 +1815,7 @@
       "openWorldHint": false,
       "readOnlyHint": true
     },
-    "description": "Report gateway status and the circuit-breaker state of each downstream dependency.",
+    "description": "Report gateway status, each dependency's breaker state and latency, and rate limiting.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {},
@@ -1833,9 +1833,20 @@
                 "enum": [
                   "closed",
                   "open",
-                  "half_open"
+                  "half_open",
+                  "forced_open"
                 ],
                 "type": "string"
+              },
+              "latency_ms": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               },
               "name": {
                 "type": "string"
@@ -1843,11 +1854,21 @@
             },
             "required": [
               "name",
-              "breaker_state"
+              "breaker_state",
+              "latency_ms"
             ],
             "type": "object"
           },
           "type": "array"
+        },
+        "rate_limiter": {
+          "enum": [
+            "shared",
+            "degraded",
+            "per_instance",
+            "off"
+          ],
+          "type": "string"
         },
         "service": {
           "type": "string"
@@ -1867,7 +1888,8 @@
         "status",
         "service",
         "version",
-        "dependencies"
+        "dependencies",
+        "rate_limiter"
       ],
       "type": "object"
     },

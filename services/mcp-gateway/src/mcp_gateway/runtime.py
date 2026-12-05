@@ -20,6 +20,7 @@ from mcp_gateway.auth.scopes import Scope
 from mcp_gateway.clients.core_api import CORE_API, CoreApi
 from mcp_gateway.cursors import Cursors
 from mcp_gateway.errors import DependencyUnavailableError, InternalError
+from mcp_gateway.health import Dependency, InstanceHealth
 from mcp_gateway.masking import mask, reveals_anything
 from mcp_gateway.resilience import core_api_policies
 from mcp_gateway.settings import Settings, split_keys
@@ -43,28 +44,38 @@ class Runtime:
     """``None`` until an internal signing key is configured."""
     cursors: Cursors | None = None
     """``None`` until cursor keys are configured."""
+    health: InstanceHealth | None = None
+    """What `get_service_health` reports; filled in as the instance starts."""
 
 
-def _runtime(settings: Settings, http: httpx.AsyncClient) -> Runtime:
+def _runtime(settings: Settings, http: httpx.AsyncClient, health: InstanceHealth) -> Runtime:
     key, cursor_keys = settings.internal_signing_key, settings.cursor_keys
     policies = core_api_policies(settings)
-    return Runtime(
-        core_api=None
+    client = (
+        None
         if key is None
         else CoreApi(
             http,
             signing_key=key.get_secret_value().encode(),
             reads=policies.reads,
             writes=policies.writes,
-        ),
+        )
+    )
+    health.dependencies[CORE_API] = Dependency(
+        breaker=policies.breaker,
+        latency_ms=(lambda: None) if client is None else client.latency_ms,
+    )
+    return Runtime(
+        core_api=client,
         cursors=None
         if cursor_keys is None
         else Cursors([k.encode() for k in split_keys(cursor_keys.get_secret_value())]),
+        health=health,
     )
 
 
 def lifespan(
-    settings: Settings, transport: httpx.AsyncBaseTransport | None = None
+    settings: Settings, health: InstanceHealth, transport: httpx.AsyncBaseTransport | None = None
 ) -> Callable[[FastMCP[Any]], AbstractAsyncContextManager[dict[str, Any]]]:
     """Open the instance's client to core-api for as long as the server runs."""
 
@@ -76,7 +87,7 @@ def lifespan(
         async with httpx.AsyncClient(
             base_url=settings.core_api_url, transport=transport, timeout=timeout
         ) as http:
-            yield {RUNTIME: _runtime(settings, http)}
+            yield {RUNTIME: _runtime(settings, http, health)}
 
     return run
 
@@ -87,6 +98,14 @@ def _the_runtime(ctx: Context) -> Runtime:
         msg = "the gateway's runtime was not started"
         raise InternalError(msg)
     return runtime
+
+
+def health(ctx: Context) -> InstanceHealth:
+    report = _the_runtime(ctx).health
+    if report is None:
+        msg = "the gateway's health report was not set up"
+        raise InternalError(msg)
+    return report
 
 
 def core_api(ctx: Context) -> CoreApi:

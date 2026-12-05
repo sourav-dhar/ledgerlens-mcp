@@ -12,7 +12,9 @@ bulkhead, attempt cap and attempts, and share one breaker for core-api.
 """
 
 import logging
+import statistics
 import time
+from collections import deque
 from collections.abc import Callable, Generator, Mapping, Sequence
 from dataclasses import dataclass
 from http import HTTPStatus
@@ -42,6 +44,8 @@ REPLAYED = "Idempotent-Replayed"
 
 type QueryValue = str | int | bool | Sequence[str]
 type QueryParams = Mapping[str, QueryValue | None]
+
+_LATENCY_WINDOW = 20
 
 _TRANSIENT_STATUSES = frozenset({HTTPStatus.SERVICE_UNAVAILABLE, HTTPStatus.GATEWAY_TIMEOUT})
 
@@ -220,12 +224,21 @@ class CoreApi:
         reads: Policy,
         writes: Policy,
         clock: Callable[[], float] = time.time,
+        monotonic: Callable[[], float] = time.monotonic,
     ) -> None:
         self._http = http
         self._key = signing_key
         self._reads = reads
         self._writes = writes
         self._clock = clock
+        self._monotonic = monotonic
+        self._latencies_s: deque[float] = deque(maxlen=_LATENCY_WINDOW)
+
+    def latency_ms(self) -> int | None:
+        """Median duration of the latest successful attempts, or ``None`` before the first."""
+        if not self._latencies_s:
+            return None
+        return round(statistics.median(self._latencies_s) * 1000)
 
     async def get[M: BaseModel](
         self, principal: Principal, path: str, model: type[M], *, params: QueryParams | None = None
@@ -275,6 +288,7 @@ class CoreApi:
             }
 
         async def attempt() -> httpx.Response:
+            started = self._monotonic()
             try:
                 response = await self._http.request(
                     method, path, params=params, content=content, headers=headers, auth=auth
@@ -282,6 +296,7 @@ class CoreApi:
             except httpx.TransportError as exc:
                 raise _Failure(_from_transport(exc), retry=_is_transient(exc)) from exc
             if response.is_success:
+                self._latencies_s.append(self._monotonic() - started)
                 return response
             error = _from_response(response)
             if response.status_code == HTTPStatus.TOO_MANY_REQUESTS:
