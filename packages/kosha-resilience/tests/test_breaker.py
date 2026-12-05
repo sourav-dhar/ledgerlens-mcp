@@ -423,3 +423,43 @@ async def test_a_cancelled_probe_gives_its_slot_back() -> None:
     assert circuit.state is BreakerState.HALF_OPEN
     await _run(circuit, "sss")  # a leaked slot would refuse the third probe and wedge it
     assert circuit.state is BreakerState.CLOSED
+
+
+async def test_a_closed_breaker_has_nothing_to_wait_for() -> None:
+    assert breaker().reopens_in_s() == 0.0
+
+
+async def test_an_open_breaker_says_how_long_until_it_lets_a_probe_through() -> None:
+    clock = FakeClock()
+    circuit = breaker(clock)
+    await _run(circuit, "sfsf")
+    assert circuit.reopens_in_s() == 15.0
+
+    clock.advance(4.0)
+
+    assert circuit.reopens_in_s() == 11.0
+
+
+async def test_a_breaker_that_may_probe_again_has_nothing_to_wait_for() -> None:
+    clock = FakeClock()
+    circuit = breaker(clock)
+    await _run(circuit, "sfsf")
+
+    clock.advance(15.0)
+
+    assert circuit.state is BreakerState.HALF_OPEN
+    assert circuit.reopens_in_s() == 0.0
+
+
+async def test_a_forced_open_breaker_says_to_ask_again_after_the_override_cache_interval() -> None:
+    clock = FakeClock()
+    override = FakeOverride()
+    circuit = breaker(clock, override)
+    override.forced = True
+    with pytest.raises(CircuitOpen):
+        await circuit.call(succeed)
+    assert circuit.state is BreakerState.FORCED_OPEN
+
+    clock.advance(2.0)
+
+    assert circuit.reopens_in_s() == 5.0  # the flag is cached 5 s, so lifting it shows by then
