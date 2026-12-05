@@ -1,5 +1,6 @@
 """Application factory."""
 
+import logging
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from random import SystemRandom
@@ -13,6 +14,8 @@ from screening_sim.errors import install_error_handlers
 from screening_sim.health import router as health_router
 from screening_sim.screening import build_router
 from screening_sim.settings import Settings
+
+logger = logging.getLogger("screening_sim")
 
 
 def _utc_now() -> datetime:
@@ -40,6 +43,12 @@ def create_app(
     install_error_handlers(app)
     app.include_router(health_router)
     app.include_router(build_router(clock, chaos, sleep, random))
-    if app.state.settings.chaos_admin_enabled:
+    settings = app.state.settings
+    if settings.chaos_admin_enabled and settings.aws_lambda_function_name:
+        logger.warning(
+            "CHAOS_ADMIN_ENABLED is ignored on Lambda: each instance would hold its own knobs "
+            "and nothing authenticates the caller. Use the gateway's signed chaos header."
+        )
+    elif settings.chaos_admin_enabled:
         app.include_router(build_admin_router(chaos))
     return app

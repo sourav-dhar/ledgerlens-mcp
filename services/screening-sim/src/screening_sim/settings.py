@@ -20,3 +20,5 @@ class Settings(BaseSettings):
     port: int = 8002
     log_level: Literal["critical", "error", "warning", "info", "debug"] = "info"
     chaos_admin_enabled: bool = False
+    # Set by the Lambda runtime itself; its presence is how the service knows it is deployed.
+    aws_lambda_function_name: str | None = None

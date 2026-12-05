@@ -273,3 +273,37 @@ async def test_a_latency_too_big_for_a_float_is_a_400_not_a_500() -> None:
 
     assert response.status_code == 400
     assert response.json()["error"]["code"] == "invalid_argument"
+
+
+async def test_on_lambda_the_admin_stays_unmounted_even_when_enabled(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    # Each Lambda instance would hold its own knobs and nothing authenticates the caller, so the
+    # switch is refused there; deployed drills use the gateway's signed chaos header instead.
+    monkeypatch.setenv("CHAOS_ADMIN_ENABLED", "true")
+    monkeypatch.setenv("AWS_LAMBDA_FUNCTION_NAME", "kosha-screening-sim")
+    with caplog.at_level("WARNING", logger="screening_sim"):
+        app = create_app()
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        responses = [
+            await client.get("/admin/chaos"),
+            await client.put("/admin/chaos", json={"error_rate": 1.0}),
+        ]
+        screened = await client.post("/v1/screen", json=NAME)
+
+    assert [r.status_code for r in responses] == [404, 404]
+    assert screened.status_code == 200
+    [warning] = [r for r in caplog.records if r.levelname == "WARNING"]
+    assert "CHAOS_ADMIN_ENABLED" in warning.getMessage()
+    assert "Lambda" in warning.getMessage()
+
+
+async def test_on_lambda_without_the_switch_there_is_nothing_to_warn_about(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.delenv("CHAOS_ADMIN_ENABLED", raising=False)
+    monkeypatch.setenv("AWS_LAMBDA_FUNCTION_NAME", "kosha-screening-sim")
+    with caplog.at_level("WARNING", logger="screening_sim"):
+        create_app()
+
+    assert caplog.records == []
