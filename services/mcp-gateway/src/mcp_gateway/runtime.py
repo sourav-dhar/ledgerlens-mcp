@@ -19,7 +19,7 @@ from pydantic import BaseModel
 from mcp_gateway.auth.principal import Principal
 from mcp_gateway.auth.scopes import Scope
 from mcp_gateway.breaker_override import DynamoDbOverride
-from mcp_gateway.chaos import ChaosTransport, Effects
+from mcp_gateway.chaos import ChaosTransport, Effects, Target
 from mcp_gateway.clients.core_api import CORE_API, CoreApi
 from mcp_gateway.cursors import Cursors
 from mcp_gateway.errors import DependencyUnavailableError, InternalError
@@ -109,7 +109,9 @@ def lifespan(
         wire = transport
         if settings.chaos_enabled:
             wire = ChaosTransport(
-                transport or httpx.AsyncHTTPTransport(), target=CORE_API, effects=chaos_effects
+                transport or httpx.AsyncHTTPTransport(),
+                target=Target.CORE_API,
+                effects=chaos_effects,
             )
         async with httpx.AsyncClient(
             base_url=settings.core_api_url, transport=wire, timeout=timeout

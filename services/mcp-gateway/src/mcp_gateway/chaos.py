@@ -18,6 +18,8 @@ from enum import StrEnum
 
 import httpx
 
+from kosha_domain.signing import MIN_KEY_BYTES
+
 HEADER = "X-Kosha-Chaos"
 VERSION = "v1"
 
@@ -43,6 +45,8 @@ class Refusal(StrEnum):
 
     NO_KEY = "no_key"
     NOT_OPERATOR = "not_operator"
+    NOT_MACHINE_CLIENT = "not_machine_client"
+    CLIENT_MISMATCH = "client_mismatch"
     MALFORMED = "malformed"
     BAD_SIGNATURE = "bad_signature"
     UNSUPPORTED_VERSION = "unsupported_version"
@@ -55,8 +59,11 @@ class Refusal(StrEnum):
 
 MAX_LIFETIME_S = 15 * 60
 MAX_LATENCY_MS = 60_000
-_FIELDS = frozenset({"target", "fault", "ms", "p", "exp"})
-_REQUIRED = frozenset({"target", "fault", "exp"})
+MAX_NUMBER_CHARS = 20
+"""Longer than any honest ``exp`` or ``ms``: a longer whole number is refused unread, because
+``int()`` raises on thousands of digits (Python's own limit) and so would break the call."""
+_FIELDS = frozenset({"client", "target", "fault", "ms", "p", "exp"})
+_REQUIRED = frozenset({"client", "target", "fault", "exp"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -67,6 +74,7 @@ class ArmedFault:
     fault: Fault
     ms: int
     p: float
+    expires: int
 
 
 ARMED: ContextVar[ArmedFault | None] = ContextVar("kosha_chaos_armed", default=None)
@@ -82,6 +90,9 @@ class Effects:
 
 
 def _signature(key: bytes, payload: str) -> str:
+    if len(key) < MIN_KEY_BYTES:  # an empty key would let anyone sign
+        msg = f"a chaos key must be at least {MIN_KEY_BYTES} bytes"
+        raise ValueError(msg)
     digest = hmac.new(key, payload.encode(), hashlib.sha256).digest()
     return base64.urlsafe_b64encode(digest).rstrip(b"=").decode()
 
@@ -98,7 +109,8 @@ def _fields(payload: str) -> dict[str, str] | None:
 
 
 def _whole(text: str) -> int | None:
-    return int(text) if text.isascii() and text.isdecimal() else None
+    ok = text.isascii() and text.isdecimal() and len(text) <= MAX_NUMBER_CHARS
+    return int(text) if ok else None
 
 
 class _Refused(Exception):  # noqa: N818 (a verdict, not a failure)
@@ -114,8 +126,9 @@ def _enum[E: StrEnum](kind: type[E], text: str, reason: Refusal) -> E:
         raise _Refused(reason) from None
 
 
-def _verified(value: str, key: bytes) -> dict[str, str]:
-    """The header's fields once its signature, checked in constant time, and its version hold."""
+def _verified(value: str, key: bytes, client_id: str) -> dict[str, str]:
+    """The header's fields once its signature, checked in constant time, its version and the
+    client it was minted for hold."""
     payload, sep, given = value.rpartition(";sig=")
     if not sep:
         raise _Refused(Refusal.MALFORMED)
@@ -126,6 +139,8 @@ def _verified(value: str, key: bytes) -> dict[str, str]:
     fields = _fields(payload)
     if fields is None:
         raise _Refused(Refusal.MALFORMED)
+    if fields["client"] != client_id:
+        raise _Refused(Refusal.CLIENT_MISMATCH)
     return fields
 
 
@@ -133,7 +148,7 @@ def _arm(fields: dict[str, str], *, now: float) -> ArmedFault:
     expires = _whole(fields["exp"])
     millis = _whole(fields.get("ms", "0"))
     try:
-        p = float(fields.get("p", "1"))
+        p = float(fields.get("p", "1"))  # however long, a float is inf or fine, never an error
     except ValueError:
         raise _Refused(Refusal.BAD_NUMBER) from None
     if expires is None or millis is None or millis > MAX_LATENCY_MS or not 0 <= p <= 1:
@@ -144,14 +159,18 @@ def _arm(fields: dict[str, str], *, now: float) -> ArmedFault:
         raise _Refused(Refusal.TOO_FAR_AHEAD)
     target = _enum(Target, fields["target"], Refusal.UNKNOWN_TARGET)
     fault = _enum(Fault, fields["fault"], Refusal.UNKNOWN_FAULT)
-    return ArmedFault(target, fault, millis, p)
+    return ArmedFault(target, fault, millis, p, expires)
 
 
-def parse(value: str, key: bytes, *, now: float) -> ArmedFault | Refusal:
-    """The fault ``value`` arms, or why it must be ignored. The signature is checked before
-    any field is believed."""
+def parse(value: str, key: bytes, *, now: float, client_id: str) -> ArmedFault | Refusal:
+    """The fault ``value`` arms for the verified caller ``client_id``, or why it must be
+    ignored. The signature is checked before any field is believed.
+
+    Raises:
+        ValueError: if ``key`` is too short to sign with (a misconfiguration, not a header).
+    """
     try:
-        return _arm(_verified(value, key), now=now)
+        return _arm(_verified(value, key, client_id), now=now)
     except _Refused as refused:
         return refused.reason
 
@@ -163,7 +182,7 @@ class ChaosTransport(httpx.AsyncBaseTransport):
         self,
         inner: httpx.AsyncBaseTransport,
         *,
-        target: str,
+        target: Target,
         effects: Effects | None = None,
     ) -> None:
         self._inner = inner
@@ -192,8 +211,10 @@ class ChaosTransport(httpx.AsyncBaseTransport):
                 raise httpx.ConnectError(msg, request=request)
             case Fault.LOST:
                 response = await self._inner.handle_async_request(request)
-                await response.aread()  # the request was delivered and the answer produced
-                await response.aclose()
+                try:
+                    await response.aread()  # the request was delivered and the answer produced
+                finally:
+                    await response.aclose()
                 msg = "the answer was lost (injected by chaos)"
                 raise httpx.ReadTimeout(msg, request=request)
 

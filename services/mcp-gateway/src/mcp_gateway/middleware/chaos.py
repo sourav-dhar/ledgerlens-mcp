@@ -10,6 +10,7 @@ from fastmcp.server.middleware import CallNext, Middleware, MiddlewareContext
 from fastmcp.tools.base import ToolResult
 from mcp import types as mt
 
+from kosha_domain.signing import MIN_KEY_BYTES
 from mcp_gateway import chaos
 from mcp_gateway.auth.principal import Principal
 from mcp_gateway.runtime import PRINCIPAL
@@ -25,6 +26,9 @@ class ChaosStage(Middleware):
         operators: Collection[str],
         clock: Callable[[], float] = time.time,
     ) -> None:
+        if key is not None and len(key) < MIN_KEY_BYTES:
+            msg = f"a chaos key must be at least {MIN_KEY_BYTES} bytes"
+            raise ValueError(msg)
         self._key = key
         self._operators = frozenset(operators)
         self._clock = clock
@@ -35,22 +39,41 @@ class ChaosStage(Middleware):
         """The fault ``value`` arms, or ``None`` (and a warning saying why) if it is ignored."""
         ctx = context.fastmcp_context
         principal = None if ctx is None else await ctx.get_state(PRINCIPAL)
-        client_id = principal.client_id if isinstance(principal, Principal) else None
+        who = principal if isinstance(principal, Principal) else None
+        tool = context.message.name
         outcome: chaos.ArmedFault | chaos.Refusal
         if self._key is None:
             outcome = chaos.Refusal.NO_KEY
-        elif client_id not in self._operators:
+        elif who is None or who.client_id not in self._operators:
             outcome = chaos.Refusal.NOT_OPERATOR
+        elif who.sub != who.client_id:  # a person signed in through that client
+            outcome = chaos.Refusal.NOT_MACHINE_CLIENT
         else:
-            outcome = chaos.parse(value, self._key, now=self._clock())
+            try:
+                outcome = chaos.parse(value, self._key, now=self._clock(), client_id=who.client_id)
+            except Exception:  # a chaos header must never be able to fail a call
+                outcome = chaos.Refusal.MALFORMED
+        client_id, sub = (None, None) if who is None else (who.client_id, who.sub)
         if isinstance(outcome, chaos.Refusal):
             logger.warning(
-                "chaos header ignored: reason=%s client_id=%s tool=%s",
+                "chaos header ignored: reason=%s client_id=%s sub=%s tool=%s",
                 outcome.value,
                 client_id,
-                context.message.name,
+                sub,
+                tool,
             )
             return None
+        logger.warning(
+            "chaos fault armed: client_id=%s sub=%s tool=%s target=%s fault=%s ms=%d p=%s exp=%d",
+            client_id,
+            sub,
+            tool,
+            outcome.target.value,
+            outcome.fault.value,
+            outcome.ms,
+            outcome.p,
+            outcome.expires,
+        )
         return outcome
 
     @override

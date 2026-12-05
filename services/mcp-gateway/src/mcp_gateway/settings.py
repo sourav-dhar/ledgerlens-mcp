@@ -114,13 +114,23 @@ class Settings(BaseSettings):
             raise ValueError(msg)
         return self
 
-    @field_validator("internal_signing_key", "cursor_keys", "chaos_key")
+    @field_validator("internal_signing_key", "cursor_keys")
     @classmethod
     def _keys_are_long_enough(cls, value: SecretStr | None) -> SecretStr | None:
         if value is not None and any(
             len(key.encode()) < MIN_KEY_BYTES for key in split_keys(value.get_secret_value())
         ):
             msg = f"each key must be at least {MIN_KEY_BYTES} bytes"
+            raise ValueError(msg)
+        return value
+
+    @field_validator("chaos_key")
+    @classmethod
+    def _chaos_key_is_one_long_key(cls, value: SecretStr | None) -> SecretStr | None:
+        """The whole value is the key: no list, no trimming, and nothing short, so an empty
+        ``CHAOS_KEY=`` stops the gateway starting instead of letting anyone sign."""
+        if value is not None and len(value.get_secret_value().encode()) < MIN_KEY_BYTES:
+            msg = f"the chaos key must be at least {MIN_KEY_BYTES} bytes"
             raise ValueError(msg)
         return value
 

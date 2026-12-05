@@ -82,7 +82,7 @@ async def _tool(
         http,
         tool,
         arguments,
-        idp.token(role, client_id=OPERATOR),
+        idp.token(role, sub=OPERATOR, client_id=OPERATOR),
         None if header is None else {HEADER: header},
     )
     body: dict[str, Any] = response.json()["result"]
