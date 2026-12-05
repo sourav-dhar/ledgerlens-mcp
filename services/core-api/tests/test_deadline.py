@@ -11,8 +11,10 @@ from signed import TEST_KEY, SignedAs
 
 from core_api.app import create_app
 from core_api.db import Caller
+from core_api.deadline import request_deadline
 from core_api.settings import Settings
 from kosha_domain.ids import IdPrefix, new_id
+from kosha_resilience import Deadline
 
 pytestmark = pytest.mark.anyio
 
@@ -24,6 +26,7 @@ class SpyDatabase:
 
     def __init__(self) -> None:
         self.units_of_work = 0
+        self.seen: list[Deadline | None] = []
 
     @asynccontextmanager
     async def unit_of_work(
@@ -31,6 +34,7 @@ class SpyDatabase:
     ) -> AsyncGenerator[None]:
         del caller, read_only
         self.units_of_work += 1
+        self.seen.append(request_deadline.get())
         raise RuntimeError("the spy database serves no queries")
         yield
 
@@ -118,3 +122,18 @@ async def test_a_deadline_too_near_to_do_any_work_is_refused(
 
     assert response.status_code == 504
     assert spy.units_of_work == 0
+
+
+async def test_the_database_layer_sees_each_requests_own_deadline(
+    client: AsyncClient, spy: SpyDatabase
+) -> None:
+    header = in_ms(5_000)
+    for headers in ({}, {DEADLINE: header}):
+        with pytest.raises(RuntimeError, match="spy database"):
+            await client.get(CUSTOMER, headers=headers)
+
+    without, with_header = spy.seen
+    assert with_header is not None
+    assert with_header.at == int(header) / 1000
+    assert without is None
+    assert request_deadline.get() is None
