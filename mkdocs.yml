@@ -90,6 +90,7 @@ nav:
           - Data model: architecture/lld/data-model.md
           - Data generator: architecture/lld/datagen.md
           - Resilience: architecture/lld/resilience.md
+          - Screening vendor simulator: architecture/lld/screening-sim.md
           - RAG pipeline: architecture/lld/rag-pipeline.md
           - Async messaging: architecture/lld/async-messaging.md
           - Security: architecture/lld/security.md
