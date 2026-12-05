@@ -20,6 +20,11 @@ class ApiError(Exception):
         self.message = message
 
 
+class InvalidArgumentError(ApiError):
+    status_code = 400
+    code = "invalid_argument"
+
+
 class UnavailableError(ApiError):
     status_code = 503
     code = "unavailable"
@@ -44,6 +49,8 @@ async def _invalid_argument(_: Request, exc: Exception) -> JSONResponse:
     if not isinstance(exc, RequestValidationError):  # registered for it only
         raise exc
     first = exc.errors()[0]
+    if first["type"] == "json_invalid":
+        return _respond(400, "invalid_argument", "the request body is not valid JSON", {})
     where = ".".join(str(part) for part in first["loc"] if part != "body")
     message = f"{where}: {first['msg']}" if where else str(first["msg"])
     return _respond(400, "invalid_argument", message, {})

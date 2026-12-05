@@ -1,5 +1,6 @@
 """Name normalisation and similarity scoring."""
 
+import unicodedata
 from difflib import SequenceMatcher
 from typing import Final, Literal
 
@@ -21,8 +22,15 @@ class Match(BaseModel):
 
 
 def normalise(name: str) -> str:
-    """Casefold, drop punctuation, collapse whitespace."""
-    kept = "".join(ch for ch in name.casefold() if ch.isalnum() or ch.isspace())
+    """Make spellings of one name comparable.
+
+    Compatibility-decompose (full-width letters become plain ones, accents split off as
+    combining marks), casefold, then keep only letters, digits and whitespace: that drops the
+    marks along with the punctuation. The result is empty when the name has neither letters
+    nor digits.
+    """
+    decomposed = unicodedata.normalize("NFKD", name).casefold()
+    kept = "".join(ch for ch in decomposed if ch.isalnum() or ch.isspace())
     return " ".join(kept.split())
 
 

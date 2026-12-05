@@ -18,6 +18,7 @@
           },
           "latency_ms": {
             "default": 0,
+            "maximum": 60000.0,
             "minimum": 0.0,
             "title": "Latency Ms",
             "type": "integer"

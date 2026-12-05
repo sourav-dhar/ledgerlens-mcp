@@ -9,7 +9,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, StringConstraints
 
 from screening_sim.chaos import ChaosState
-from screening_sim.errors import UnavailableError
+from screening_sim.errors import InvalidArgumentError, UnavailableError
 from screening_sim.matching import Decision, Match, decide, find_matches, normalise
 
 HANG_SECONDS: Final = 3600
@@ -20,7 +20,7 @@ _ERRORS: dict[int | str, dict[str, Any]] = {
 
 
 class ScreenRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", strict=True)
 
     name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 
@@ -46,6 +46,9 @@ def build_router(
         responses=_ERRORS,
     )
     async def screen(body: ScreenRequest) -> ScreenResponse:
+        normalised = normalise(body.name)
+        if not normalised:
+            raise InvalidArgumentError("name has no letters or digits")
         knobs = chaos.knobs
         if knobs.latency_ms:
             await sleep(knobs.latency_ms / 1000)
@@ -54,7 +57,7 @@ def build_router(
         elif random() < knobs.error_rate:
             raise UnavailableError("the screening vendor is unavailable")
         matches = find_matches(body.name)
-        digest = hashlib.sha256(normalise(body.name).encode()).hexdigest()[:10]
+        digest = hashlib.sha256(normalised.encode()).hexdigest()[:10]
         return ScreenResponse(
             vendor_ref=f"VND-{digest}",
             decision=decide(matches),

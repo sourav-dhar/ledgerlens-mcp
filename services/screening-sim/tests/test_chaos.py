@@ -77,8 +77,22 @@ async def test_put_defaults_the_knobs_it_leaves_out() -> None:
         {"error_rate": -0.1},
         {"hang": "perhaps"},
         {"latency": 5},
+        {"latency_ms": 60_001},
+        {"latency_ms": "5"},
+        {"hang": "yes"},
+        {"error_rate": "0.5"},
     ],
-    ids=["negative-latency", "rate-above-one", "rate-below-zero", "hang-not-bool", "unknown-knob"],
+    ids=[
+        "negative-latency",
+        "rate-above-one",
+        "rate-below-zero",
+        "hang-not-bool",
+        "unknown-knob",
+        "latency-over-a-minute",
+        "latency-as-string",
+        "hang-as-yes",
+        "rate-as-string",
+    ],
 )
 async def test_put_rejects_knobs_out_of_range(payload: dict[str, object]) -> None:
     async with serve() as client:
@@ -240,3 +254,22 @@ async def test_reset_restores_normal_screening() -> None:
     assert failing.status_code == 503
     assert healed.status_code == 200
     assert sleeps.seconds == []
+
+
+async def test_the_longest_latency_is_a_minute_and_an_integer_rate_is_a_rate() -> None:
+    async with serve() as client:
+        response = await client.put("/admin/chaos", json={"latency_ms": 60_000, "error_rate": 1})
+
+    assert response.status_code == 200
+    assert response.json() == {"latency_ms": 60_000, "error_rate": 1.0, "hang": False}
+
+
+async def test_a_latency_too_big_for_a_float_is_a_400_not_a_500() -> None:
+    body = b'{"latency_ms": 1' + b"0" * 400 + b"}"
+    async with serve() as client:
+        response = await client.put(
+            "/admin/chaos", content=body, headers={"Content-Type": "application/json"}
+        )
+
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == "invalid_argument"
