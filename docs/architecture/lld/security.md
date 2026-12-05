@@ -55,6 +55,8 @@ flowchart LR
 | **E**levation of privilege | Prompt-injected agent calls write tools | Write tools need separate scopes, idempotency keys and confirmation; KB tools are read-only |
 | **E**levation of privilege | SQL injection via filters | Parameterised SQL only; `ruff` + `bandit` rules ban string-built SQL |
 
+The chaos stage's machine-identity check (`sub` equals `client_id`) leans on how FastMCP names the client: it takes `client_id` from the token's `client_id` claim, then `azp`, then `sub`. A token carrying neither `client_id` nor `azp` would therefore pass the check as its own client; Cognito access tokens always carry `client_id`, so this cannot happen with the identity provider in use.
+
 ## 3. Identity and access
 
 | Principal | Mechanism | Grants |

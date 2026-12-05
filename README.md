@@ -224,6 +224,9 @@ async with Client(
 | `AUDIT_TIMEOUT_S` | `1.0` | The longest a call waits for its audit record |
 | `CURSOR_KEYS` | unset | Comma-separated keys that sign pagination cursors |
 | `MACHINE_CLIENT_ROLES` | `{}` | A JSON map from service client to Role |
+| `CHAOS_ENABLED` | `false` | Honour signed fault-injection headers; off, the gateway has no chaos stage at all |
+| `CHAOS_KEY` | unset | The key those headers are signed with: unset, or at least 32 bytes. **Not empty**: an empty value stops startup even with chaos disabled, so compose and IaC must omit the variable |
+| `CHAOS_OPERATOR_CLIENTS` | empty | Comma-separated client-credentials clients (each also needs a `MACHINE_CLIENT_ROLES` entry) that may arm a fault |
 | `JWT_ALLOW_INSECURE_JWKS` | `false` | **Local only:** accept a plain-http JWKS (the e2e stack needs it; a deployment never sets it) |
 
 </details>
