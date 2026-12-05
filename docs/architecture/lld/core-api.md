@@ -225,5 +225,5 @@ Plan v1.0 §8 lists the failures every tool must survive. `core-api`'s share is 
 | Rate limited | Enforced by the gateway on the verified client | P3 |
 | Idempotent replay, conflict, concurrent duplicate | `200` replay, `409` conflict; duplicates serialise on the key and the Transaction row | `test_disputes_api.py`, `test_reviews_api.py` |
 | Illegal state transition | `409 conflict` from the schema's lifecycle triggers | `test_database.py` |
-| OpenAI outage → degraded | Search is full-text only until P5 (`retrieval: "full_text"`) | P5 |
+| OpenAI outage → degraded | Search answers full text with `degraded: true, degraded_reason: "embeddings_unavailable"` (test: an embedder that refuses) | ✅ P5 |
 | Prompt-injection content in KB results | Returned as data; handling is the gateway's and the agents' | P5 |

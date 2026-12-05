@@ -20,7 +20,7 @@ flowchart LR
 
 *Notice: the queue absorbs bursts and OpenAI rate limits; a document that keeps failing lands in the DLQ instead of blocking the others.*
 
-**Built so far (P5 slices 1 and 2):** the corpus; parse, chunk and upsert; and the queue path above, emulated in LocalStack: `poe corpus-upload` puts `corpus/` in the bucket, its notifications feed `kosha-ingest`, and the `ingest-worker` container consumes it with the same `Consumer.handle` the Lambda handler (`ingest_worker.handler.handler`) calls. `poe corpus-load` ingests `corpus/` directly (85 files in about four seconds) and is what `poe seed` and CI use. The embed step, with the OpenAI client and its quota, comes in slice 3; until then chunks are stored with `embedding = NULL`, which full-text search does not need.
+**Built (P5 slices 1 to 3):** the corpus; parse, chunk, embed and upsert; the queue path above, emulated in LocalStack (`poe corpus-upload` puts `corpus/` in the bucket, its notifications feed `kosha-ingest`, and the `ingest-worker` container consumes it with the same `Consumer.handle` the Lambda handler calls); and hybrid search (§2). `poe corpus-load` ingests and embeds `corpus/` directly and is what `poe seed` and CI use. Locally and in PR CI, embeddings come from `embeddings-sim`, which replays vectors recorded once from OpenAI ([ADR 0021](../../adr/0021-ci-embeddings-replay-vectors-recorded-from-openai.md)); the client is `kosha-embeddings` (resilience §1 and §6 layer 6).
 
 | Step | Detail |
 |---|---|
@@ -96,10 +96,10 @@ LIMIT $4;
 | Vector distance | Cosine (`<=>`), HNSW with `SET LOCAL hnsw.ef_search = 80` |
 | Filtered HNSW | `SET LOCAL hnsw.iterative_scan = relaxed_order` so department filters do not starve results (pgvector ≥ 0.8) |
 | Superseded versions | Excluded by `d.status = 'effective'`; `get_document` can still fetch a specific version |
-| Degraded mode | When embedding fails, `vector_hits` is replaced by an empty set and the response carries `degraded: true` |
+| Degraded mode | When the query cannot be embedded (breaker open, quota or daily cap spent, budget too short, OpenAI failing), the full-text half runs alone and the response carries `degraded: true, degraded_reason: "embeddings_unavailable"` |
 | Result shape | `doc_code`, `title`, `version`, `effective_date`, `section_path`, `content`, `score`, `citation` (`kb://compliance/CMP-SOP-004#4.2`) |
 | RLS | Every row in every CTE passes the `kb.chunks` policy, so the ceiling cannot be bypassed by a query bug |
-| Until P5 | `GET /v1/kb/search` runs the `text_hits` half alone and answers `retrieval: "full_text"`; vector hits and RRF join it once ingestion embeds the corpus, and the field becomes `hybrid` |
+| As built (P5) | `GET /v1/kb/search` embeds the query and runs the query above (`retrieval: "hybrid"`); a test pins the fusion with literal scores (2/61, 1/62 + 1/63, 1/62). A chunk without a vector is never a vector hit. Without an embedder configured it answers full text, not degraded |
 | Hidden documents | `GET /v1/kb/documents/{doc_code}` answers the same `404` for a document above the ceiling as for a missing one, so callers cannot probe for what they may not read |
 
 ## 3. Classification ceiling

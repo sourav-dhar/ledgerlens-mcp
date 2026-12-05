@@ -137,8 +137,8 @@ jobs:
           enable-cache: true
       - name: Install workspace
         run: uv sync --locked --all-packages
-      - name: Start the database and LocalStack
-        run: docker compose up -d --wait db localstack
+      - name: Start the database, LocalStack and the embeddings simulator
+        run: docker compose up -d --wait db localstack embeddings-sim
       - name: Migrate, load a tenth of the dataset, and ingest the corpus
         run: |
           uv run poe migrate
@@ -190,7 +190,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        service: [core-api, mcp-gateway, screening-sim, ingest-worker]
+        service: [core-api, mcp-gateway, screening-sim, ingest-worker, embeddings-sim]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
