@@ -22,7 +22,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 from ingest_worker.prepare import MAX_FILE_BYTES, PreparedDocument, UnreadableDocument
 from ingest_worker.sandbox import ReadDeadline, prepare_isolated
 from ingest_worker.settings import POLL_WAIT_S
-from ingest_worker.store import ingest, seen
+from ingest_worker.store import ingest, needs_write, seen
 
 if TYPE_CHECKING:
     from mypy_boto3_s3.client import S3Client
@@ -157,6 +157,9 @@ class Consumer:
     connect: Callable[[], psycopg.Connection]
     backoff_base_s: int = 30
     read: Callable[[bytes, str, float | None], PreparedDocument] = prepare_isolated
+    embed: Callable[[PreparedDocument], Sequence[Sequence[float]]] | None = None
+    """One vector per chunk (``embedding.ChunkEmbedder``); asked only when a write is due.
+    Without it, documents are stored for full-text search alone."""
     """How a downloaded file is read: in a memory- and time-limited child process, because the
     bucket's files are untrusted. Tests of the queue logic may read in-process."""
 
@@ -220,12 +223,18 @@ class Consumer:
                 # The read may use what the invocation has left, less time to write the result.
                 wall_s = (remaining_ms() - WRITE_RESERVE_MS) / 1000 if remaining_ms else None
                 prepared = self.read(data, found.key.rsplit("/", 1)[-1], wall_s)
+                vectors = (
+                    self.embed(prepared)
+                    if self.embed is not None and needs_write(conn, prepared)
+                    else None
+                )
                 outcome = ingest(
                     conn,
                     prepared,
                     s3_uri=f"s3://{found.bucket}/{found.key}",
                     event_id=found.event_id,
                     is_current=lambda found=found: self._current(found),
+                    vectors=vectors,
                 )
             logger.info("%s %s (%s)", outcome.value, found.key, found.event_id)
 

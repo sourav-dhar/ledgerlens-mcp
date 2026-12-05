@@ -6,6 +6,7 @@ requires-python = ">=3.13,<3.14"
 dependencies = [
     "boto3>=1.44.19",
     "kosha-domain",
+    "kosha-embeddings",
     "markdown-it-py>=4",
     "pdfplumber>=0.11",
     "psycopg[binary]>=3.3.9",
@@ -28,3 +29,4 @@ module-name = "ingest_worker"
 
 [tool.uv.sources]
 kosha-domain = { workspace = true }
+kosha-embeddings = { workspace = true }

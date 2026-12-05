@@ -62,6 +62,14 @@ class WorkerSettings(BaseSettings):
     ingest_dlq_url: str | None = None
     """Its dead-letter queue; required to redrive."""
     backoff_base_s: int = Field(default=30, ge=1)
+    embeddings_base_url: str | None = None
+    """OpenAI's API (``https://api.openai.com/v1``) when deployed, the local simulator in the
+    stack. Unset, documents are stored without vectors, for full-text search alone."""
+    openai_api_key: SecretStr | None = None
+    """From Secrets Manager when deployed; the simulator accepts any value."""
+    embedding_tokens_per_day: int = Field(default=5_000_000, ge=0)
+    """The daily cap on tokens embedded, shared with core-api (about US$0.65 a day at
+    text-embedding-3-large's price)."""
     heartbeat_path: Path = Path("/tmp/ingest-worker.heartbeat")  # noqa: S108 (a tmpfs locally)
     """Touched after each poll round; the container's health check reads its age."""
 

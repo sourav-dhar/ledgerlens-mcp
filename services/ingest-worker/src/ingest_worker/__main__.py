@@ -16,7 +16,7 @@ import os
 import sys
 import time
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -24,9 +24,10 @@ import psycopg
 from botocore.exceptions import BotoCoreError, ClientError
 
 from ingest_worker.consumer import Consumer, poll, redrive
-from ingest_worker.prepare import UnreadableDocument, prepare
+from ingest_worker.embedding import from_settings
+from ingest_worker.prepare import PreparedDocument, UnreadableDocument, prepare
 from ingest_worker.settings import CONNECT_TIMEOUT_S, MissingSettings, WorkerSettings, clients
-from ingest_worker.store import Outcome, ingest
+from ingest_worker.store import Outcome, ingest, needs_write
 
 if TYPE_CHECKING:
     from mypy_boto3_s3.client import S3Client
@@ -41,7 +42,13 @@ def _say(message: str) -> None:
     sys.stdout.flush()
 
 
-def load(conn: psycopg.Connection, folder: Path) -> Counter[str]:
+def load(
+    conn: psycopg.Connection,
+    folder: Path,
+    embed: Callable[[PreparedDocument], Sequence[Sequence[float]]] | None = None,
+) -> Counter[str]:
+    """Ingest every corpus file under ``folder``; with ``embed``, each document that needs a
+    write is embedded first (a document already stored with its vectors costs nothing)."""
     counts: Counter[str] = Counter()
     for path in _files(folder):
         key = path.relative_to(folder).as_posix()
@@ -51,7 +58,9 @@ def load(conn: psycopg.Connection, folder: Path) -> Counter[str]:
             _say(str(exc))
             counts["unreadable"] += 1
             continue
-        counts[ingest(conn, prepared, s3_uri=f"s3://{BUCKET}/{key}").value] += 1
+        vectors = embed(prepared) if embed is not None and needs_write(conn, prepared) else None
+        outcome = ingest(conn, prepared, s3_uri=f"s3://{BUCKET}/{key}", vectors=vectors)
+        counts[outcome.value] += 1
     return counts
 
 
@@ -87,6 +96,7 @@ def _poll(settings: WorkerSettings, *, retry_s: float = 5) -> None:
         queue_url=queue_url,
         connect=lambda: psycopg.connect(database_url, connect_timeout=CONNECT_TIMEOUT_S),
         backoff_base_s=settings.backoff_base_s,
+        embed=from_settings(settings, database_url),
     )
     while True:  # the queue may not exist yet, as when LocalStack restarts
         try:
@@ -152,7 +162,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     if not url:
         sys.exit("DATABASE_URL is not set")
     with psycopg.connect(url) as conn:
-        counts = load(conn, args.folder)
+        counts = load(conn, args.folder, from_settings(WorkerSettings(), url))
     loaded = (Outcome.INGESTED, Outcome.REPLACED, Outcome.UNCHANGED)
     summary = ", ".join(f"{counts[o.value]} {o.value}" for o in loaded)
     unreadable = counts["unreadable"]

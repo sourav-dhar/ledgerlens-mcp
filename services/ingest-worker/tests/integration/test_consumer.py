@@ -19,6 +19,7 @@ from localstack_container import MAX_RECEIVES, IngestQueue
 
 from ingest_worker.consumer import Consumer, lambda_event, poll, redrive
 from ingest_worker.handler import _consumer, handler  # pyright: ignore[reportPrivateUsage]
+from ingest_worker.prepare import PreparedDocument
 
 if TYPE_CHECKING:
     from mypy_boto3_s3.client import S3Client
@@ -345,3 +346,25 @@ async def test_a_redelivered_event_is_recognised_before_its_object_is_read(
 
     assert result == {"batchItemFailures": []}
     assert await _search(api, "safou") == ["CMP-SOP-986"]
+
+
+def _fixed_vectors(prepared: PreparedDocument) -> list[list[float]]:
+    return [[0.25] + [0.0] * 1023 for _ in prepared.chunks]
+
+
+async def test_each_chunk_is_embedded_on_its_way_in(
+    pipeline: Pipeline, api_database_url: str
+) -> None:
+    pipeline.consumer.embed = _fixed_vectors
+    pipeline.upload("compliance/CMP-SOP-985@1.0.md", corpus_file("CMP-SOP-985", "abiu"))
+
+    result = pipeline.consumer.handle(pipeline.receive())
+
+    assert result == {"batchItemFailures": []}
+    with psycopg.connect(api_database_url) as conn:
+        counted = conn.execute(
+            "SELECT count(*), count(embedding) FROM kb.chunks c JOIN kb.documents d"
+            " USING (doc_id) WHERE d.doc_code = 'CMP-SOP-985'"
+        ).fetchone()
+    assert counted is not None
+    assert counted[0] == counted[1] > 0

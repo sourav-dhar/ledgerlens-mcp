@@ -13,8 +13,8 @@ import pytest
 from corpus_files import corpus_file
 from httpx import AsyncClient
 
-from ingest_worker.prepare import prepare
-from ingest_worker.store import Outcome, ingest
+from ingest_worker.prepare import PreparedDocument, prepare
+from ingest_worker.store import Outcome, ingest, needs_write
 
 pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 
@@ -191,3 +191,43 @@ def test_two_ingests_of_one_document_code_take_turns(
         assert not done.wait(0.5)  # waits while another ingest of the code holds the lock
     worker.join(timeout=5)
     assert done.is_set()
+
+
+def _vectors(prepared: PreparedDocument, value: float = 0.5) -> list[list[float]]:
+    return [[value] + [0.0] * 1023 for _ in prepared.chunks]
+
+
+def _embedded(writer: psycopg.Connection, doc_code: str) -> tuple[int, int]:
+    """(chunks, chunks with a vector) of the effective version. Vectors are not served by
+    any route, so they are counted here."""
+    found = writer.execute(
+        "SELECT count(*), count(c.embedding) FROM kb.chunks c JOIN kb.documents d USING (doc_id)"
+        " WHERE d.doc_code = %s AND d.status = 'effective'",
+        [doc_code],
+    ).fetchone()
+    writer.rollback()
+    assert found is not None
+    return int(found[0]), int(found[1])
+
+
+def test_each_chunk_is_stored_with_its_vector(writer: psycopg.Connection) -> None:
+    prepared = prepare(corpus_file("CMP-SOP-941", "wampee"), "CMP-SOP-941@1.0.md")
+
+    ingest(writer, prepared, s3_uri="s3://k/941", vectors=_vectors(prepared))
+
+    chunks, embedded = _embedded(writer, "CMP-SOP-941")
+    assert chunks == embedded == len(prepared.chunks)
+
+
+def test_a_document_stored_without_vectors_is_rewritten_with_them(
+    writer: psycopg.Connection,
+) -> None:
+    prepared = prepare(corpus_file("CMP-SOP-942", "ziziphus"), "CMP-SOP-942@1.0.md")
+    ingest(writer, prepared, s3_uri="s3://k/942")
+    assert needs_write(writer, prepared)
+
+    outcome = ingest(writer, prepared, s3_uri="s3://k/942", vectors=_vectors(prepared))
+
+    assert outcome is Outcome.REPLACED
+    assert _embedded(writer, "CMP-SOP-942")[1] == len(prepared.chunks)
+    assert not needs_write(writer, prepared)
