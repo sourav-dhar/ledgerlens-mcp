@@ -1,15 +1,45 @@
 """Application factory."""
 
+from collections.abc import Awaitable, Callable
+from datetime import UTC, datetime
+from random import SystemRandom
+
+import anyio
 from fastapi import FastAPI
 
 from screening_sim import __version__
+from screening_sim.chaos import ChaosState, build_admin_router
+from screening_sim.errors import install_error_handlers
 from screening_sim.health import router as health_router
+from screening_sim.screening import build_router
 from screening_sim.settings import Settings
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def _utc_now() -> datetime:
+    return datetime.now(UTC)
+
+
+_dice = SystemRandom()
+
+
+def _roll() -> float:
+    return _dice.random()
+
+
+def create_app(
+    settings: Settings | None = None,
+    *,
+    clock: Callable[[], datetime] = _utc_now,
+    sleep: Callable[[float], Awaitable[None]] = anyio.sleep,
+    random: Callable[[], float] = _roll,
+) -> FastAPI:
     """Build the ASGI app. Tests pass explicit settings; production reads the environment."""
     app = FastAPI(title="Kosha Screening Vendor Simulator", version=__version__)
     app.state.settings = settings or Settings()
+    chaos = ChaosState()
+    install_error_handlers(app)
     app.include_router(health_router)
+    app.include_router(build_router(clock, chaos, sleep, random))
+    if app.state.settings.chaos_admin_enabled:
+        app.include_router(build_admin_router(chaos))
     return app

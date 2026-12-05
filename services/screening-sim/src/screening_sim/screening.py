@@ -1,0 +1,65 @@
+"""The screening endpoint."""
+
+import hashlib
+from collections.abc import Awaitable, Callable
+from datetime import datetime
+from typing import Annotated, Any, Final
+
+from fastapi import APIRouter
+from pydantic import BaseModel, ConfigDict, StringConstraints
+
+from screening_sim.chaos import ChaosState
+from screening_sim.errors import UnavailableError
+from screening_sim.matching import Decision, Match, decide, find_matches, normalise
+
+HANG_SECONDS: Final = 3600
+_ERRORS: dict[int | str, dict[str, Any]] = {
+    400: {"description": "Invalid argument"},
+    503: {"description": "The vendor is unavailable (chaos); retry shortly"},
+}
+
+
+class ScreenRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+
+
+class ScreenResponse(BaseModel):
+    vendor_ref: str
+    decision: Decision
+    matches: list[Match]
+    screened_at: datetime
+
+
+def build_router(
+    clock: Callable[[], datetime],
+    chaos: ChaosState,
+    sleep: Callable[[float], Awaitable[None]],
+    random: Callable[[], float],
+) -> APIRouter:
+    router = APIRouter(prefix="/v1", tags=["screening"])
+
+    @router.post(
+        "/screen",
+        summary="Screen a name against the sanctions and PEP lists",
+        responses=_ERRORS,
+    )
+    async def screen(body: ScreenRequest) -> ScreenResponse:
+        knobs = chaos.knobs
+        if knobs.latency_ms:
+            await sleep(knobs.latency_ms / 1000)
+        if knobs.hang:
+            await sleep(HANG_SECONDS)  # cancelled by the caller's timeout long before it returns
+        elif random() < knobs.error_rate:
+            raise UnavailableError("the screening vendor is unavailable")
+        matches = find_matches(body.name)
+        digest = hashlib.sha256(normalise(body.name).encode()).hexdigest()[:10]
+        return ScreenResponse(
+            vendor_ref=f"VND-{digest}",
+            decision=decide(matches),
+            matches=matches,
+            screened_at=clock(),
+        )
+
+    return router
