@@ -10,7 +10,10 @@ from psycopg.rows import DictRow, dict_row
 from psycopg_pool import AsyncConnectionPool
 
 from core_api.db.rls import CONTEXT_SQL, Caller, context_params
+from core_api.deadline import MARGIN_S, request_deadline
+from core_api.errors import DeadlineExceededError
 from core_api.settings import Settings
+from kosha_resilience import DeadlineExceeded
 
 type Connection = AsyncConnection[DictRow]
 
@@ -79,7 +82,19 @@ class Database:
 
         Commits when the block exits normally and rolls back when it raises. Read-only
         work runs in a ``READ ONLY`` transaction, so a read route cannot write by mistake.
+
+        The statement timeout is the configured cap, or what the request's deadline leaves
+        once the response margin is kept back, whichever is shorter.
         """
+        timeout_ms = self._statement_timeout_ms
+        if (deadline := request_deadline.get()) is not None:
+            try:
+                budget_s = deadline.attempt_timeout(
+                    cap_s=self._statement_timeout_ms / 1000, margin_s=MARGIN_S
+                )
+            except DeadlineExceeded:
+                raise DeadlineExceededError("the request deadline has passed") from None
+            timeout_ms = max(1, int(budget_s * 1000))  # 0 would mean no timeout at all
         async with self._pool.connection() as conn, conn.transaction():
             await conn.execute(
                 CONTEXT_SQL,
@@ -87,7 +102,7 @@ class Database:
                     caller,
                     role=self._role,
                     read_only=read_only,
-                    statement_timeout_ms=self._statement_timeout_ms,
+                    statement_timeout_ms=timeout_ms,
                 ),
             )
             yield conn
