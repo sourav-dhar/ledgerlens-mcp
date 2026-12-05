@@ -83,6 +83,21 @@ class CircuitBreaker:
         self._settle()
         return self._state
 
+    def reopens_in_s(self) -> float:
+        """How long until this breaker may let a call through, for a caller to tell its own.
+
+        An open breaker admits probes once ``open_for_s`` has passed since it opened; a forced
+        one is read again after the override cache interval, so that is when lifting the
+        flag shows. A closed or half-open breaker has nothing to wait for.
+        """
+        match self.state:
+            case BreakerState.OPEN:
+                return max(0.0, self._opened_at + self._open_for_s - self._clock())
+            case BreakerState.FORCED_OPEN:
+                return self._override_ttl_s
+            case _:
+                return 0.0
+
     def _settle(self) -> None:
         """Apply the one transition that happens by itself, with time: open to half-open."""
         if self._state is BreakerState.OPEN and self._clock() - self._opened_at >= self._open_for_s:
