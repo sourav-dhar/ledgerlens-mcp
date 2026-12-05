@@ -60,7 +60,7 @@ TOOL_BUDGET_S: Mapping[str, float] = MappingProxyType(
         "list_aml_alerts": 5.0,
         # Embeds the query with a paid downstream, then searches (resilience LLD §2: 8 s).
         "search_knowledge_base": 8.0,
-        # The vendor: two attempts of up to 1.5 s.
+        # The vendor: up to two attempts of 1.5 s (the second only after a fast failure).
         "screen_entity": 3.0,
         # Writes: two attempts of up to 4 s, the second only with the original key.
         "raise_dispute": 8.0,

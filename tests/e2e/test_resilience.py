@@ -245,3 +245,24 @@ async def test_the_vendor_breaker_opens_when_the_vendor_fails_and_closes_when_it
         )
     assert (await screen(caller(Role.ANALYST)))["status"] == "completed"
     assert breaker_state(await health(caller(Role.ANALYST)), "screening-sim") == "closed"
+
+
+@pytest.mark.parametrize(("client_timeout_ms", "refused"), [("400", True), ("2000", False)])
+async def test_a_call_with_too_little_time_is_refused_before_anyone_is_asked(
+    caller: CallerFactory, client_timeout_ms: str, refused: bool
+) -> None:
+    who = caller(Role.ANALYST)
+    headers = {
+        **MCP_HEADERS,
+        "Authorization": f"Bearer {who.token}",
+        "X-Client-Timeout-Ms": client_timeout_ms,
+    }
+    async with httpx.AsyncClient() as http:
+        answer = await http.post(
+            f"{GATEWAY}/mcp", headers=headers, json=rpc_body("get_service_health")
+        )
+
+    result = answer.json()["result"]
+    assert result["isError"] is refused  # under 450 ms there is nothing to ask anyone in
+    if refused:
+        assert result["structuredContent"]["error"]["code"] == "deadline_exceeded"

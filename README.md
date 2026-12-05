@@ -16,7 +16,7 @@ AI agents connect to LedgerLens to investigate **customers, payments, KYC and AM
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/stats-dark.svg">
-  <img src="docs/assets/stats.svg" alt="By the numbers: 17 tools, 4 Roles and 9 scopes, 1,325 tests plus 91 end to end, 99% coverage, 10.7 million seeded rows, 18 decisions" width="100%">
+  <img src="docs/assets/stats.svg" alt="By the numbers: 17 tools, 4 Roles and 9 scopes, 1,706 tests plus 99 end to end, 99% coverage, 10.7 million seeded rows, 20 decisions" width="100%">
 </picture>
 
 ---
@@ -35,7 +35,7 @@ AI agents connect to LedgerLens to investigate **customers, payments, KYC and AM
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/architecture-dark.svg">
-  <img src="docs/assets/architecture.svg" alt="Architecture: MCP clients call the FastMCP gateway, which makes HMAC-signed calls to the FastAPI core API over PostgreSQL; DynamoDB holds rate-limit buckets; the screening simulator and ingestion pipeline are planned" width="100%">
+  <img src="docs/assets/architecture.svg" alt="Architecture: MCP clients call the FastMCP gateway, which makes HMAC-signed calls to the FastAPI core API over PostgreSQL; DynamoDB holds rate-limit buckets; the screening simulator is built and ingestion is planned" width="100%">
 </picture>
 
 | Component | Responsibility | Built with |
@@ -56,7 +56,7 @@ AI agents connect to LedgerLens to investigate **customers, payments, KYC and AM
   <img src="docs/assets/pipeline.svg" alt="One tool call passes nine gates: load shed, authenticate, rate limit, authorize, chaos, deadline, tool, mask and audit. Each gate refuses with its own status, and a refused request never reaches the next gate" width="100%">
 </picture>
 
-Each gate has a test over the real HTTP transport, and the [end-to-end suite](tests/e2e/) exercises them against the real containers, chaos and the deadline included. The design is in [`docs/architecture/lld/mcp-gateway.md`](docs/architecture/lld/mcp-gateway.md).
+Each gate has a test over the real HTTP transport, and the [end-to-end suite](tests/e2e/) exercises them against the real containers, chaos and the deadline included (a call with too little time is refused before core-api is asked). The design is in [`docs/architecture/lld/mcp-gateway.md`](docs/architecture/lld/mcp-gateway.md).
 
 ---
 
@@ -137,7 +137,7 @@ Every call that shows personal data a masked view would hide is flagged `pii_unm
 <summary><strong>Resilience</strong> (what happens when a dependency is slow, down, or lied to)</summary>
 
 - **One budget per call.** The tool's budget, shortened by the client's `X-Client-Timeout-Ms` and never lengthened, becomes an absolute deadline. core-api is sent it less a hop margin, keeps a margin of its own, and sets its database statement timeout from what is left. A call with too little left is refused before anyone is asked.
-- **Retries that cannot pile up.** Full jitter, a `Retry-After` as a floor, and a budget of one retry per ten successes, so retries add at most a tenth of the load. A write is retried only with its original idempotency key.
+- **Retries that cannot pile up.** Full jitter, a `Retry-After` as a floor, and a budget of one retry per ten successes, so retries add about a tenth of the load. A write is retried only with its original idempotency key.
 - **Breakers per dependency**, with a window, three half-open probes and an operator flag in DynamoDB that forces one open across every instance. A timeout the caller's short budget caused says nothing about the dependency, so it never opens one ([ADR 0020](docs/adr/0020-a-failure-the-callers-budget-caused-is-no-outcome-of-the-dependency.md)).
 - **Degrade, don't fail.** `screen_entity` answers `deferred`, not an error, when the vendor cannot be asked; `get_service_health` reports each breaker, its latency, and whether rate limiting is shared or has silently fallen back to per-instance.
 - **Proved by breaking things.** A signed chaos header ([ADR 0019](docs/adr/0019-chaos-operators-are-allow-listed-machine-clients-not-a-role.md)) injects latency, errors, timeouts, resets and a response lost after the commit. The end-to-end suite shows that write committed once and replayed on retry, a vendor failing until its breaker opened and healing until it closed, and an operator forcing one open.
@@ -226,6 +226,8 @@ async with Client(
 
 | Variable | Default | Meaning |
 |---|---|---|
+| `SCREENING_SIM_URL` | `http://127.0.0.1:8002` | Where the screening vendor (or its simulator) is; compose sets it to the simulator |
+| `BREAKER_OVERRIDE_TABLE` | unset | The DynamoDB table of `breaker#<dependency>` flags an operator sets to force a breaker open; unset, the rate-limit table is used |
 | `CORE_API_URL`, `INTERNAL_SIGNING_KEY` | `http://127.0.0.1:8001`, unset | Where core-api is, and the key requests to it are signed with (at least 32 bytes) |
 | `JWT_ISSUER`, `JWT_JWKS_URI`, `PUBLIC_URL` | unset | The identity provider: all three or none. With none, every tool call is refused (`unauthenticated`) |
 | `JWT_AUDIENCE` | unset | The required `aud`; unset for Cognito access tokens, which carry none unless resource binding is on |
@@ -249,7 +251,7 @@ async with Client(
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/roadmap-dark.svg">
-  <img src="docs/assets/roadmap.svg" alt="Roadmap: phases 0 to 3 shipped, phase 4 next, phases 5 to 8 planned" width="100%">
+  <img src="docs/assets/roadmap.svg" alt="Roadmap: phases 0 to 4 shipped, phase 5 next, phases 6 to 8 planned" width="100%">
 </picture>
 
 | Phase | Scope | Status |
@@ -272,10 +274,10 @@ The plan and its amendments are in [`docs/plans/`](docs/plans/CHANGELOG.md).
 
 ```text
 services/      core-api (FastAPI) · mcp-gateway (FastMCP) · screening-sim (FastAPI)
-packages/      kosha-domain (money, IDs, lifecycles, validators, signing, vault) · kosha-datagen (synthetic data)
+packages/      kosha-domain (money, IDs, lifecycles, validators, signing, vault) · kosha-datagen (synthetic data) · kosha-resilience (deadline, retry, breaker, bulkhead, policy)
 tests/         e2e (the running stack) · support (shared fixtures: Postgres, LocalStack, identity provider)
 docker/        one multi-stage image recipe for every service (Lambda Web Adapter) · LocalStack init
-docs/          plans · architecture (HLD + 10 LLDs) · ADRs · diagrams · MkDocs site · README figures
+docs/          plans · architecture (HLD + 11 LLDs) · ADRs · diagrams · MkDocs site · README figures
 scripts/       Mermaid checker · README figure generator
 .github/       CI (lint, types, tests, integration, e2e, images, scans), docs and release workflows · Dependabot
 compose.yaml   the local stack · compose.e2e.yaml adds an identity provider for the end-to-end tests
@@ -290,7 +292,7 @@ Contributions are welcome: bug reports, design discussion and pull requests. The
 **Workflow**
 
 1. **Read first.** Start with the relevant [design doc](docs/architecture/index.md), the [ADRs](docs/adr/index.md) (a rejected option stays rejected unless a new ADR supersedes it) and the [glossary](GLOSSARY.md), and use its terms in code, tests and commit messages.
-2. **Branch** from an up-to-date `main`: `feat/p4-<slug>` for a feature, `fix/<slug>` for a fix. `main` is protected, so changes reach it only through pull requests with every check green.
+2. **Branch** from an up-to-date `main`: `feat/pN-<slug>` for a feature, `fix/<slug>` for a fix. `main` is protected, so changes reach it only through pull requests with every check green.
 3. **Test first.** Write a failing test through the public interface, make it pass with the smallest change, then refactor. Each tool ships with its failure matrix: auth, scopes, masking per role, bad input, not found, timeouts, rate limit and idempotency.
 4. **Keep the gates green** before you push: `uv run poe check` (ruff, `pyright --strict` at zero errors, pytest with warnings as errors) and, if you touched a database or AWS adapter, `uv run poe test-all`. Coverage is gated at 90% per package.
 5. **Commit** as [Conventional Commits](https://www.conventionalcommits.org): `type(scope): summary`, where the scope is a service (`mcp-gateway`, `core-api`) or `docker`, `compose`, `plans`, `adr` or `ci`. The body says why. One logical change per commit.
@@ -317,9 +319,9 @@ Found a vulnerability? Please read [`SECURITY.md`](SECURITY.md) and report it pr
 |---|---|
 | [Docs site](https://sourav-dhar.github.io/ledgerlens-mcp/) | Everything below, rendered, with search |
 | [High-level design](docs/architecture/hld.md) | Context, containers, the request lifecycle, SLOs and failure handling |
-| [Low-level designs](docs/architecture/index.md) | `mcp-gateway`, `core-api`, data model, resilience, security, RAG pipeline, async messaging, observability, deployment, datagen |
-| [Decisions](docs/adr/index.md) | Eighteen ADRs: why Lambda over Fargate, why HMAC between services, why one Role per principal, and more |
-| [Plans](docs/plans/CHANGELOG.md) | v1.0 architecture, v1.1 system-design hardening, v1.2 account listing |
+| [Low-level designs](docs/architecture/index.md) | `mcp-gateway`, `core-api`, `screening-sim`, data model, resilience, security, RAG pipeline, async messaging, observability, deployment, datagen |
+| [Decisions](docs/adr/index.md) | Twenty ADRs: why Lambda over Fargate, why HMAC between services, why one Role per principal, and more |
+| [Plans](docs/plans/CHANGELOG.md) | v1.0 architecture, v1.1 system-design hardening, v1.2 account listing, v1.3 where the worker recovery rows live |
 | [Glossary](GLOSSARY.md) | The domain language, with the synonyms to retire |
 | [HANDOFF](HANDOFF.md) and [MEMORY](MEMORY.md) | Where the build stands, and the lessons learned along the way |
 

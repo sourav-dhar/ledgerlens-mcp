@@ -352,7 +352,7 @@ STAGES = [
     ("3", "Rate limit", ["two buckets", "weighted"], "429", 0),
     ("4", "Authorize", ["Role and scope", "per tool"], "forbidden", 0),
     ("5", "Chaos", ["fault injection"], "—", 5),
-    ("6", "Deadline", ["request budget"], "timeout", 5),
+    ("6", "Deadline", ["request budget"], "deadline", 5),
     ("7", "Tool", ["validate input", "call core-api"], "bad input", 0),
     ("8", "Mask", ["per Role", "PII rules"], "—", 0),
     ("9", "Audit", ["every call", "hash, not args"], "—", 0),
