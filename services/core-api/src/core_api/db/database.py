@@ -1,15 +1,15 @@
 """The connection pool and the unit of work: the only place a transaction is opened."""
 
 from collections.abc import AsyncGenerator
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 from typing import Self
 
 import psycopg
 from psycopg import AsyncConnection
 from psycopg.rows import DictRow, dict_row
-from psycopg_pool import AsyncConnectionPool
+from psycopg_pool import AsyncConnectionPool, PoolTimeout
 
-from core_api.budget import is_spent, request_deadline, statement_timeout_ms
+from core_api.budget import MARGIN_S, is_spent, request_deadline, statement_timeout_ms
 from core_api.db.rls import CONTEXT_SQL, Caller, context_params
 from core_api.errors import DeadlineExceededError
 from core_api.settings import Settings
@@ -82,15 +82,31 @@ class Database:
         Commits when the block exits normally and rolls back when it raises. Read-only
         work runs in a ``READ ONLY`` transaction, so a read route cannot write by mistake.
 
-        The statement timeout is the configured cap, or what the request's deadline leaves
-        once the response margin is kept back, whichever is shorter.
+        A request deadline governs the whole unit. A spent one takes no connection; the wait
+        for a connection ends with the deadline (a wait cut short by it is a deadline error,
+        not an exhausted pool); and the statement timeout, measured once the connection is
+        in hand, is the configured cap or what the deadline then leaves less the response
+        margin, whichever is shorter, so pool wait and connect time count against the budget.
         """
-        timeout_ms = self._statement_timeout_ms
-        if (deadline := request_deadline.get()) is not None:
+        deadline = request_deadline.get()
+        wait_s = self._pool.timeout
+        if deadline is not None:
             if is_spent(deadline):
                 raise DeadlineExceededError("the request deadline has passed")
-            timeout_ms = statement_timeout_ms(deadline, cap_ms=timeout_ms)
-        async with self._pool.connection() as conn, conn.transaction():
+            wait_s = min(wait_s, deadline.remaining() - MARGIN_S)
+        async with AsyncExitStack() as stack:
+            try:
+                conn = await stack.enter_async_context(self._pool.connection(timeout=wait_s))
+            except PoolTimeout:
+                if deadline is not None and wait_s < self._pool.timeout:
+                    raise DeadlineExceededError(
+                        "the request deadline passed waiting for a connection"
+                    ) from None
+                raise
+            await stack.enter_async_context(conn.transaction())
+            timeout_ms = self._statement_timeout_ms
+            if deadline is not None:
+                timeout_ms = statement_timeout_ms(deadline, cap_ms=timeout_ms)
             await conn.execute(
                 CONTEXT_SQL,
                 context_params(
