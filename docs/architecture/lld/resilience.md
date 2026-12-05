@@ -24,7 +24,7 @@ Per-dependency defaults (all overridable in settings):
 |---|---|---|---|---|---|
 | `core-api` (reads) | 2.0 s | 3 | 32 | 20 calls / 50% | 15 s |
 | `core-api` (writes) | 4.0 s | 2, same `Idempotency-Key` (a retry after a lost response replays the stored one) | 16 | 20 calls / 50% | 15 s |
-| `screening-sim` | 1.5 s | 2, on connect errors, timeouts, `502`, `503`, `504` only | 8 | 10 calls / 50% | 30 s |
+| `screening-sim` | 1.5 s | 2, on connect errors, timeouts, `502`, `503`, `504` only (never after a connection broke mid-request: the vendor may already have screened); a `429` is a deferral, not a retry | 8 | 10 calls / 50% | 30 s |
 | OpenAI embeddings | 2.0 s | 2 | 8 | 10 calls / 50% | 30 s |
 | PostgreSQL | statement timeout 3 s, pool wait 0.5 s | 1 | pool max 2 | n/a | n/a |
 
@@ -122,7 +122,7 @@ Each layer stops a different kind of excess, so no single one has to be perfect 
 | 3 | Fair share per principal | Gateway, **after** JWT validation | `(client_id, sub)` | 60 tokens/min, burst 20 | `429` + `Retry-After` | P3 |
 | 4 | Ceiling per client | Gateway, same request | `client_id` | 300 tokens/min, burst 100 | `429` + `Retry-After` | P3 |
 | 5 | Cost weights | Gateway | Tool | Tokens per call, below | Fewer calls per minute for costly tools | P3 |
-| 6 | Outbound quotas | Client side, per downstream | Dependency | OpenAI: the account's RPM/TPM and a daily spend cap; `screening-sim`: 5 req/s, burst 5 (an in-memory token bucket per instance, one token per screening, returned if the call never reaches the vendor) | Degrade (`full_text`, `deferred` with `reason: rate_limited` and the wait for a token); never queue | `screening-sim` ✅ (P4); OpenAI P5 |
+| 6 | Outbound quotas | Client side, per downstream | Dependency | OpenAI: the account's RPM/TPM and a daily spend cap; `screening-sim`: 5 screenings per second per instance, burst 5 (an in-memory token bucket, one token per screening, retries not charged, returned if the call never reaches the vendor; an open breaker is answered before the bucket is asked) | Degrade (`full_text`, `deferred` with `reason: rate_limited` and the wait for a token); never queue | `screening-sim` ✅ (P4); OpenAI P5 |
 | 7 | Concurrency ceilings | Lambda reserved concurrency; SQS event-source maximum concurrency | Function | Gateway 20; `core-api` 10; each worker 2 | Throttled invocations; SQS keeps the backlog | P6 |
 | 8 | Connection budget | `core-api` pool, `statement_timeout` | Instance | 2 connections; 3 s per statement | `503` / `504` (built in P2) | ✅ |
 

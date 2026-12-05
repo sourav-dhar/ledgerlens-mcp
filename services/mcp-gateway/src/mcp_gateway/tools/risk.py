@@ -142,28 +142,48 @@ async def get_aml_alert(ctx: Context, alert_id: AlertId) -> AmlAlert:
 
 
 class ScreeningMatch(View):
-    list_source: ListSource
-    matched_name: str
-    match_score: float
-    """How close the vendor judges the match, 0 to 1."""
+    list_source: ListSource = Field(description="The watch list the name matched.")
+    matched_name: str = Field(description="The name as the list holds it.")
+    match_score: float = Field(description="How close the vendor judges the match, 0 to 1.")
 
 
 class Screening(View):
-    status: Literal["completed", "deferred"]
-    """``completed``: the vendor answered. ``deferred``: it could not be asked now, nothing
-    was screened and nothing was recorded; ask again after ``retry_after_s``."""
-    decision: ScreeningDecision | None = None
-    """Set when completed. ``potential_match`` and ``true_match`` need a human's review."""
-    matches: list[ScreeningMatch] = Field(default_factory=list[ScreeningMatch])
-    """Set when completed: the watch-list entries the name matched, if any."""
-    vendor_ref: str | None = None
-    screened_at: datetime | None = None
-    retry_after_s: float | None = None
-    """Set when deferred: how long to wait before asking again."""
-    reason: DeferralReason | None = None
-    """Set when deferred: ``vendor_unavailable`` (it failed or timed out), ``circuit_open``
-    (it has been failing, so it is not being asked), ``rate_limited`` (the gateway's own
-    quota toward it is used up) or ``busy`` (too many screenings are in flight)."""
+    status: Literal["completed", "deferred"] = Field(
+        description=(
+            "`completed`: the vendor answered. `deferred`: it could not be asked now, nothing "
+            "was screened and nothing was recorded; ask again after `retry_after_s`. A deferred "
+            "name is not a cleared one."
+        )
+    )
+    decision: ScreeningDecision | None = Field(
+        default=None,
+        description=(
+            "Set when completed. `potential_match` and `true_match` need a human's review."
+        ),
+    )
+    matches: list[ScreeningMatch] = Field(
+        default_factory=list[ScreeningMatch],
+        description="Set when completed: the watch-list entries the name matched, if any.",
+    )
+    vendor_ref: str | None = Field(
+        default=None, description="Set when completed: the vendor's reference for this screening."
+    )
+    screened_at: datetime | None = Field(
+        default=None, description="Set when completed: when the vendor screened the name, in UTC."
+    )
+    retry_after_s: float | None = Field(
+        default=None,
+        description="Set when deferred: how many seconds to wait before asking again.",
+    )
+    reason: DeferralReason | None = Field(
+        default=None,
+        description=(
+            "Set when deferred. `vendor_unavailable`: the vendor failed or timed out. "
+            "`circuit_open`: it has been failing, so it is not being asked until `retry_after_s`. "
+            "`rate_limited`: the quota for asking it is used up. `busy`: too many screenings "
+            "are in flight."
+        ),
+    )
 
 
 SCREENING = ToolAnnotations(

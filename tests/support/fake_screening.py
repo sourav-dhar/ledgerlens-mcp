@@ -32,11 +32,12 @@ TRUE_MATCH: dict[str, Any] = {
 }
 
 
-def unavailable() -> httpx.Response:
+def unavailable(retry_after: str | None = "1") -> httpx.Response:
+    headers = {} if retry_after is None else {"Retry-After": retry_after}
     return httpx.Response(
         503,
         json={"error": {"code": "unavailable", "message": "the vendor is busy"}},
-        headers={"Retry-After": "1"},
+        headers=headers,
     )
 
 

@@ -19,6 +19,7 @@ from fake_screening import (
     rejected,
     unavailable,
 )
+from fake_time import FakeClock
 from fastmcp import Client
 from fastmcp.server.auth import AccessToken
 from gateway_harness import SETTINGS, FakeCoreApi, access_token, gateway
@@ -53,7 +54,9 @@ async def _ok(
     *,
     settings: Settings = SETTINGS,
 ) -> dict[str, Any]:
-    result = await _call(vendor, access_token(Role.ANALYST), args or {"name": "Ravi Kumar"})
+    result = await _call(
+        vendor, access_token(Role.ANALYST), args or {"name": "Ravi Kumar"}, settings=settings
+    )
     assert not result.is_error, result.content
     content: dict[str, Any] = result.structured_content
     return content
@@ -180,7 +183,10 @@ async def test_the_vendor_rejecting_a_name_is_an_invalid_argument() -> None:
     )
 
     body = result.structured_content["error"]
-    assert (body["code"], body["message"]) == ("invalid_argument", "the name has no letters")
+    assert (body["code"], body["message"]) == (
+        "invalid_argument",
+        "the screening vendor rejected the name",  # its own words, free text, go no further
+    )
 
 
 async def test_a_vendor_that_fails_once_is_retried_and_the_answer_is_completed() -> None:
@@ -234,13 +240,13 @@ async def test_once_the_breaker_opens_the_vendor_is_not_asked_at_all() -> None:
         "deferred",
         "circuit_open",
     )
-    assert third.structured_content["retry_after_s"] == 30.0
+    assert 29 <= third.structured_content["retry_after_s"] <= 30  # what is left of the 30 s
     assert len(vendor.requests) == asked
 
 
 async def test_an_empty_outbound_quota_defers_with_the_wait_for_a_token() -> None:
     vendor = FakeScreeningSim()
-    settings = SETTINGS.model_copy(update={"screening_rate_per_s": 0.5, "screening_burst": 2})
+    settings = SETTINGS.model_copy(update={"screening_rate_per_s": 0.01, "screening_burst": 2})
     server = gateway(FakeCoreApi(), access_token(), settings=settings, screening_transport=vendor)
     async with Client(server) as client:
         await client.call_tool("screen_entity", {"name": "a"})
@@ -251,7 +257,8 @@ async def test_an_empty_outbound_quota_defers_with_the_wait_for_a_token() -> Non
     assert third.structured_content is not None
     assert third.structured_content["status"] == "deferred"
     assert third.structured_content["reason"] == "rate_limited"
-    assert 1.9 <= third.structured_content["retry_after_s"] <= 2.0  # 1 token at 0.5 per second
+    # One token at 0.01 a second is 100 s, less what the first two calls took: a few ms.
+    assert 99 <= third.structured_content["retry_after_s"] <= 100
     assert len(vendor.requests) == 2
 
 
@@ -335,3 +342,102 @@ async def test_the_vendor_is_never_sent_the_signature_or_deadline_headers() -> N
 
     names = {name.lower() for name in vendor.requests[0].headers}
     assert names.isdisjoint({"x-request-deadline", "x-kosha-actor", "x-kosha-signature"})
+
+
+def _breaker_state_after(server_health: dict[str, Any]) -> str:
+    [_, vendor] = server_health["dependencies"]
+    state: str = vendor["breaker_state"]
+    return state
+
+
+async def test_a_vendor_that_recovers_is_asked_again_once_the_breaker_lets_probes_through() -> None:
+    clock = FakeClock()
+    vendor = FakeScreeningSim(*[unavailable()] * 4, httpx.Response(200, json=CLEAR))
+    settings = SETTINGS.model_copy(update={"screening_breaker_window": 2})
+    server = gateway(
+        FakeCoreApi(),
+        access_token(),
+        settings=settings,
+        screening_transport=vendor,
+        screening_clock=clock,
+    )
+    async with Client(server) as client:
+        for _ in range(2):  # two failed screenings, each after its retry: the breaker opens
+            await client.call_tool("screen_entity", {"name": "Ravi Kumar"})
+        refused = await client.call_tool("screen_entity", {"name": "Ravi Kumar"})
+        assert refused.structured_content is not None
+        assert refused.structured_content["reason"] == "circuit_open"
+
+        clock.advance(30.0)
+        probes = [await client.call_tool("screen_entity", {"name": "Ravi Kumar"}) for _ in range(3)]
+        health = await client.call_tool("get_service_health", {})
+
+    assert [p.structured_content["status"] for p in probes if p.structured_content] == [
+        "completed"
+    ] * 3
+    assert health.structured_content is not None
+    assert _breaker_state_after(health.structured_content) == "closed"
+
+
+async def test_a_vendor_error_is_a_deferral_and_counts_against_its_breaker() -> None:
+    vendor = FakeScreeningSim(httpx.Response(500))
+    settings = SETTINGS.model_copy(update={"screening_breaker_window": 2})
+    server = gateway(FakeCoreApi(), access_token(), settings=settings, screening_transport=vendor)
+    async with Client(server) as client:
+        answers = [
+            await client.call_tool("screen_entity", {"name": "Ravi Kumar"}) for _ in range(3)
+        ]
+
+    reasons = [a.structured_content["reason"] for a in answers if a.structured_content]
+    assert reasons == ["vendor_unavailable", "vendor_unavailable", "circuit_open"]
+    assert len(vendor.requests) == 2  # a 500 is not repeated, and the third call never left
+
+
+async def test_a_vendor_that_limits_the_gateway_is_a_deferral_with_its_wait() -> None:
+    vendor = FakeScreeningSim(httpx.Response(429, headers={"Retry-After": "7"}))
+
+    result = await _ok(vendor)
+
+    assert (result["status"], result["reason"], result["retry_after_s"]) == (
+        "deferred",
+        "rate_limited",
+        7.0,
+    )
+    assert len(vendor.requests) == 1
+
+
+async def test_a_gateway_the_vendor_does_not_know_is_a_defect_not_a_deferral() -> None:
+    result = await _call(
+        FakeScreeningSim(httpx.Response(401)), access_token(Role.ANALYST), {"name": "Ravi Kumar"}
+    )
+
+    assert result.is_error
+    assert result.structured_content["error"]["code"] == "internal"
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [{"decision": "maybe"}, {"vendor_ref": "not-a-ref"}, {"screened_at": "2026-12-05T10:15:00"}],
+)
+async def test_an_answer_outside_the_contract_is_internal_and_never_shown(
+    changes: dict[str, Any],
+) -> None:
+    result = await _call(
+        FakeScreeningSim(httpx.Response(200, json={**CLEAR, **changes})),
+        access_token(Role.ANALYST),
+        {"name": "Ravi Kumar"},
+    )
+
+    assert result.structured_content["error"]["code"] == "internal"
+    assert "maybe" not in json.dumps(result.structured_content)
+
+
+async def test_a_match_score_the_vendor_made_up_is_not_passed_on() -> None:
+    match = {**POTENTIAL_MATCH["matches"][0], "match_score": 1.7}
+    result = await _call(
+        FakeScreeningSim(httpx.Response(200, json={**POTENTIAL_MATCH, "matches": [match]})),
+        access_token(Role.ANALYST),
+        {"name": "Ravi Kumar"},
+    )
+
+    assert result.structured_content["error"]["code"] == "internal"

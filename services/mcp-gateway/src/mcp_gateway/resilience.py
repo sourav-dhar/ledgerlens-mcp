@@ -75,6 +75,7 @@ def screening_policy(
     *,
     clock: Callable[[], float] = time.time,
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+    override: Callable[[], Awaitable[bool]] | None = None,
 ) -> Policy:
     """The policy for the screening vendor: its own breaker, bulkhead and attempts."""
     return Policy(
@@ -86,6 +87,8 @@ def screening_policy(
             open_for_s=settings.screening_breaker_open_for_s,
             clock=clock,
             is_failure=vendor_counts_as_failure,
+            override=override,
+            override_ttl_s=settings.breaker_override_ttl_s,
         ),
         retrier=Retrier(
             max_attempts=settings.screening_attempts,

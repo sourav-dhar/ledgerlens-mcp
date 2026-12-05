@@ -11,6 +11,7 @@ models, so a canned payload cannot drift from the real contract.
 
 import json
 import time
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from typing import Any
 
@@ -55,17 +56,26 @@ def access_token(
     )
 
 
+async def no_sleep(_: float) -> None:
+    """The pause between the vendor's attempts, which no test waits for."""
+
+
 def gateway(
     transport: httpx.AsyncBaseTransport,
     token: AccessToken | None,
     *,
     settings: Settings = SETTINGS,
     screening_transport: httpx.AsyncBaseTransport | None = None,
+    screening_breaker_override: Callable[[], Awaitable[bool]] | None = None,
+    screening_clock: Callable[[], float] = time.time,
 ) -> FastMCP:
     return create_server(
         settings,
         core_api_transport=transport,
         screening_transport=screening_transport,
+        screening_breaker_override=screening_breaker_override,
+        screening_sleep=no_sleep,
+        screening_clock=screening_clock,
         token_source=lambda: token,
     )
 

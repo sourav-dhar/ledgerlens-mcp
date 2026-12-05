@@ -11,7 +11,7 @@ from contextlib import asynccontextmanager
 from typing import Any
 
 import httpx
-from gateway_harness import FakeCoreApi
+from gateway_harness import FakeCoreApi, no_sleep
 from httpx import ASGITransport, AsyncClient, Response
 from identity_provider import AUDIENCE, ISSUER, JWKS_URI, PUBLIC_URL, FakeIdentityProvider
 from signed import TEST_KEY
@@ -58,6 +58,7 @@ async def serve(
         settings,
         core_api_transport=core_api or FakeCoreApi(),
         screening_transport=screening,
+        screening_sleep=no_sleep,
         jwks_client=idp.client(),
         chaos_effects=chaos_effects,
     )

@@ -1,5 +1,7 @@
 """MCP server definition: the pipeline, and every tool, resource and prompt."""
 
+import asyncio
+import time
 from collections.abc import Awaitable, Callable
 
 import httpx
@@ -52,6 +54,9 @@ def create_server(
     breaker_override: Callable[[], Awaitable[bool]] | None = None,
     chaos_effects: Effects | None = None,
     screening_transport: httpx.AsyncBaseTransport | None = None,
+    screening_breaker_override: Callable[[], Awaitable[bool]] | None = None,
+    screening_sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+    screening_clock: Callable[[], float] = time.time,
 ) -> FastMCP:
     """Build the MCP server with every tool registered.
 
@@ -60,7 +65,9 @@ def create_server(
     wrap the real ones, as the chaos stage does), the third supplies the identity JWT
     verification would, and the fourth fetches the identity provider's key set.
     ``chaos_effects`` replaces what an injected fault sleeps and rolls with, so a test neither
-    waits nor gambles.
+    waits nor gambles. ``breaker_override`` and ``screening_breaker_override`` stand in for the
+    operator's force-open flags, and ``screening_sleep`` and ``screening_clock`` for the pause
+    between the vendor's attempts and the time its breaker reads.
     """
     settings = settings or Settings()
     instance_health = health.InstanceHealth(rate_limits_shared=bool(settings.rate_limit_table))
@@ -76,6 +83,9 @@ def create_server(
             breaker_override=breaker_override,
             chaos_effects=chaos_effects,
             screening_transport=screening_transport,
+            screening_breaker_override=screening_breaker_override,
+            screening_sleep=screening_sleep,
+            screening_clock=screening_clock,
         ),
         mask_error_details=True,
         strict_input_validation=True,
