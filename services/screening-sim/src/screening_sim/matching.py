@@ -4,7 +4,7 @@ import unicodedata
 from difflib import SequenceMatcher
 from typing import Final, Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from screening_sim.watchlists import WATCHLISTS, ListSource
 
@@ -18,7 +18,7 @@ Decision = Literal["clear", "potential_match", "true_match"]
 class Match(BaseModel):
     list_source: ListSource
     matched_name: str
-    match_score: float
+    match_score: float = Field(ge=0.0, le=1.0)
 
 
 def normalise(name: str) -> str:

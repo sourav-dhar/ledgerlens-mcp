@@ -10,7 +10,7 @@ from fastapi import FastAPI
 
 from screening_sim import __version__
 from screening_sim.chaos import ChaosState, build_admin_router
-from screening_sim.errors import install_error_handlers
+from screening_sim.errors import document_errors_truthfully, install_error_handlers
 from screening_sim.health import router as health_router
 from screening_sim.screening import build_router
 from screening_sim.settings import Settings
@@ -41,6 +41,7 @@ def create_app(
     app.state.settings = settings or Settings()
     chaos = ChaosState()
     install_error_handlers(app)
+    document_errors_truthfully(app)
     app.include_router(health_router)
     app.include_router(build_router(clock, chaos, sleep, random))
     settings = app.state.settings
