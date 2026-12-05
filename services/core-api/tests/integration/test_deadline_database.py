@@ -7,8 +7,8 @@ from contextlib import contextmanager
 import pytest
 from psycopg import errors
 
+from core_api.budget import request_deadline
 from core_api.db import Caller, Database
-from core_api.deadline import request_deadline
 from core_api.errors import DeadlineExceededError, from_database_error
 from core_api.settings import Settings
 from kosha_resilience import Deadline
