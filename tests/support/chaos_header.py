@@ -29,11 +29,13 @@ def chaos_header(
     target: str = "core-api",
     ms: str = "0",
     p: str = "1",
-    exp: int | None = None,
+    exp: int | str | None = None,
+    client: str = OPERATOR,
     version: str = "v1",
     key: str = CHAOS_KEY,
 ) -> str:
-    """A signed header value; every field is a string so a test can send nonsense."""
+    """A signed header value minted for ``client``; every field is a string so a test can send
+    nonsense. ``exp`` defaults to five minutes from when the header is made."""
     expires = exp if exp is not None else int(time.time()) + 300
-    payload = f"{version};target={target};fault={fault};ms={ms};p={p};exp={expires}"
+    payload = f"{version};client={client};target={target};fault={fault};ms={ms};p={p};exp={expires}"
     return sign(payload, key)

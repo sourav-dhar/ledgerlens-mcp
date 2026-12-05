@@ -5,18 +5,25 @@ tool failing without core-api having been asked; a header that is not honoured s
 call succeeding exactly as it would without one.
 """
 
+import hmac
 import logging
 import time
+from collections.abc import Callable
+from functools import partial
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from chaos_header import CHAOS_KEY, HEADER, OPERATOR, chaos_header
+from chaos_header import CHAOS_KEY, HEADER, OPERATOR, chaos_header, sign
 from gateway_harness import FakeCoreApi
 from gateway_http import call, serve
 from httpx import AsyncClient
 from identity_provider import FakeIdentityProvider
 
 from core_api.schemas.customers import CustomerSearchResult
+from mcp_gateway import chaos
+from mcp_gateway.middleware.chaos import ChaosStage
+from mcp_gateway.settings import Settings
 
 pytestmark = pytest.mark.anyio
 
@@ -38,13 +45,20 @@ def core() -> FakeCoreApi:
 
 
 async def _search(
-    http: AsyncClient, idp: FakeIdentityProvider, header: str | None, client_id: str = OPERATOR
+    http: AsyncClient,
+    idp: FakeIdentityProvider,
+    header: str | None,
+    *,
+    client_id: str = OPERATOR,
+    sub: str | None = None,
 ) -> dict[str, Any]:
+    """Search as ``client_id``; unless told otherwise the caller is the client itself, as a
+    client-credentials token is."""
     result = await call(
         http,
         "search_customers",
         {"name": "Ravi"},
-        idp.token(client_id=client_id),
+        idp.token(client_id=client_id, sub=sub or client_id),
         headers=None if header is None else {HEADER: header},
     )
     body: dict[str, Any] = result.json()["result"]
@@ -62,69 +76,104 @@ async def test_an_operators_signed_header_arms_the_fault(
     assert core.requests == []  # the fault struck before core-api was asked
 
 
-def _tampered(header: str) -> str:
-    return header.replace("fault=error", "fault=latency")
+OTHER_KEY = "another-key-" + "z" * 24
+DIGITS = "9" * 5000
+
+
+def _tampered() -> str:
+    return chaos_header().replace("fault=error", "fault=latency")
+
+
+def _unsigned() -> str:
+    return chaos_header().rsplit(";sig=", 1)[0]
+
+
+def _without_client() -> str:
+    return sign(f"v1;target=core-api;fault=error;exp={int(time.time()) + 300}")
+
+
+def _expired() -> str:
+    return chaos_header(exp=int(time.time()) - 1)
+
+
+def _too_far_ahead() -> str:
+    return chaos_header(exp=int(time.time()) + 16 * 60)
+
+
+type Make = Callable[[], str]
+"""Headers are made inside the test, so none depends on when the module was imported."""
+
+
+def _case(
+    make: Make,
+    reason: str | None,
+    id_: str,
+    *,
+    settings: dict[str, Any] | None = None,
+    client_id: str = OPERATOR,
+    sub: str | None = None,
+) -> Any:
+    return pytest.param(settings or {}, make, client_id, sub, reason, id=id_)
 
 
 NOT_HONOURED = [
-    pytest.param({"chaos_enabled": False}, chaos_header(), OPERATOR, None, id="chaos-disabled"),
-    pytest.param(
-        {"chaos_enabled": False},
-        chaos_header(key="another-key-" + "z" * 24),
-        OPERATOR,
-        None,  # a disabled gateway has no chaos stage to notice, let alone note, an attempt
-        id="chaos-disabled-bad-signature",
+    _case(chaos_header, None, "chaos-disabled", settings={"chaos_enabled": False}),
+    # A disabled gateway has no chaos stage to notice, let alone note, an attempt.
+    _case(
+        partial(chaos_header, key=OTHER_KEY),
+        None,
+        "chaos-disabled-bad-signature",
+        settings={"chaos_enabled": False},
     ),
-    pytest.param({"chaos_key": None}, chaos_header(), OPERATOR, "no_key", id="no-key"),
-    pytest.param({}, chaos_header(), "console", "not_operator", id="client-not-listed"),
-    pytest.param(
-        {}, chaos_header(key="another-key-" + "z" * 24), OPERATOR, "bad_signature", id="wrong-key"
+    _case(chaos_header, "no_key", "no-key", settings={"chaos_key": None}),
+    _case(chaos_header, "not_operator", "client-not-listed", client_id="console"),
+    _case(
+        partial(chaos_header, client="console"),
+        "not_machine_client",
+        "operator-client-with-a-person-behind-it",
+        sub="staff-0042",
     ),
-    pytest.param({}, _tampered(chaos_header()), OPERATOR, "bad_signature", id="tampered-field"),
-    pytest.param({}, chaos_header().rsplit(";sig=", 1)[0], OPERATOR, "malformed", id="unsigned"),
-    pytest.param({}, "gibberish", OPERATOR, "malformed", id="not-a-header"),
-    pytest.param({}, chaos_header(exp=int(time.time()) - 1), OPERATOR, "expired", id="expired"),
-    pytest.param(
-        {},
-        chaos_header(exp=int(time.time()) + 16 * 60),
-        OPERATOR,
-        "too_far_ahead",
-        id="too-far-ahead",
+    _case(partial(chaos_header, key=OTHER_KEY), "bad_signature", "wrong-key"),
+    _case(_tampered, "bad_signature", "tampered-field"),
+    _case(_unsigned, "malformed", "unsigned"),
+    _case(lambda: "gibberish", "malformed", "not-a-header"),
+    _case(_without_client, "malformed", "no-client-field"),
+    _case(
+        partial(chaos_header, client="other-ops"), "client_mismatch", "minted-for-another-client"
     ),
-    pytest.param(
-        {}, chaos_header(target="openai"), OPERATOR, "unknown_target", id="not-a-dependency"
-    ),
-    pytest.param(
-        {}, chaos_header(target="nowhere"), OPERATOR, "unknown_target", id="unknown-target"
-    ),
-    pytest.param({}, chaos_header("explode"), OPERATOR, "unknown_fault", id="unknown-fault"),
-    pytest.param(
-        {}, chaos_header("latency", ms="soon"), OPERATOR, "bad_number", id="ms-not-a-number"
-    ),
-    pytest.param({}, chaos_header("latency", ms="60001"), OPERATOR, "bad_number", id="ms-too-big"),
-    pytest.param({}, chaos_header(p="1.5"), OPERATOR, "bad_number", id="p-above-one"),
-    pytest.param({}, chaos_header(p="nan"), OPERATOR, "bad_number", id="p-nan"),
-    pytest.param(
-        {}, chaos_header(version="v2"), OPERATOR, "unsupported_version", id="wrong-version"
-    ),
+    _case(_expired, "expired", "expired"),
+    _case(_too_far_ahead, "too_far_ahead", "too-far-ahead"),
+    _case(partial(chaos_header, target="openai"), "unknown_target", "not-a-dependency"),
+    _case(partial(chaos_header, target="nowhere"), "unknown_target", "unknown-target"),
+    _case(partial(chaos_header, "explode"), "unknown_fault", "unknown-fault"),
+    _case(partial(chaos_header, "latency", ms="soon"), "bad_number", "ms-not-a-number"),
+    _case(partial(chaos_header, "latency", ms="60001"), "bad_number", "ms-too-big"),
+    _case(partial(chaos_header, p="1.5"), "bad_number", "p-above-one"),
+    _case(partial(chaos_header, p="nan"), "bad_number", "p-nan"),
+    _case(partial(chaos_header, version="v2"), "unsupported_version", "wrong-version"),
+    _case(partial(chaos_header, exp=DIGITS), "bad_number", "expiry-of-5000-digits"),
+    _case(partial(chaos_header, "latency", ms=DIGITS), "bad_number", "ms-of-5000-digits"),
+    _case(partial(chaos_header, p=DIGITS), "bad_number", "p-of-5000-digits"),
 ]
 
 
-@pytest.mark.parametrize(("settings", "header", "client_id", "reason"), NOT_HONOURED)
+@pytest.mark.parametrize(("settings", "make", "client_id", "sub", "reason"), NOT_HONOURED)
 async def test_a_header_that_is_not_honoured_is_ignored_and_noted(
     *,
     idp: FakeIdentityProvider,
     core: FakeCoreApi,
     caplog: pytest.LogCaptureFixture,
     settings: dict[str, Any],
-    header: str,
+    make: Make,
     client_id: str,
+    sub: str | None,
     reason: str | None,
 ) -> None:
     caplog.set_level(logging.WARNING)
+    header = make()
 
     async with serve(idp, core_api=core, **{**ENABLED, **settings}) as http:
-        result = await _search(http, idp, header, client_id)
+        result = await _search(http, idp, header, client_id=client_id, sub=sub)
 
     assert not result["isError"]  # the call went through exactly as without the header
     assert len(core.requests) == 1
@@ -134,5 +183,97 @@ async def test_a_header_that_is_not_honoured_is_ignored_and_noted(
     else:
         [line] = noted
         assert f"reason={reason}" in line
+        assert f"client_id={client_id}" in line
+        assert f"sub={sub or client_id}" in line
+        assert "tool=search_customers" in line
     assert CHAOS_KEY not in caplog.text
     assert header.rsplit(";sig=", 1)[-1] not in caplog.text
+
+
+async def test_an_operator_may_use_a_header_minted_for_it_among_several_listed(
+    idp: FakeIdentityProvider, core: FakeCoreApi
+) -> None:
+    listed: dict[str, Any] = {**ENABLED, "chaos_operator_clients": f"other-ops, {OPERATOR}"}
+    async with serve(idp, core_api=core, **listed) as http:
+        result = await _search(http, idp, chaos_header("error", client=OPERATOR))
+
+    assert result["isError"]
+
+
+async def test_an_honoured_fault_is_traced_with_who_armed_what(
+    idp: FakeIdentityProvider, core: FakeCoreApi, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.WARNING)
+    exp = int(time.time()) + 120
+    header = chaos_header("latency", ms="250", p="0.5", exp=exp)
+
+    async with serve(idp, core_api=core, **ENABLED) as http:
+        await _search(http, idp, header)
+
+    [line] = [r.getMessage() for r in caplog.records if "chaos" in r.getMessage()]
+    assert line == (
+        f"chaos fault armed: client_id={OPERATOR} sub={OPERATOR} tool=search_customers "
+        f"target=core-api fault=latency ms=250 p=0.5 exp={exp}"
+    )
+    assert CHAOS_KEY not in caplog.text
+    assert header.rsplit(";sig=", 1)[-1] not in caplog.text
+
+
+async def test_a_chaos_header_can_never_fail_the_call_whatever_goes_wrong_with_it(
+    idp: FakeIdentityProvider,
+    core: FakeCoreApi,
+    caplog: pytest.LogCaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def broken(*_: object, **__: object) -> chaos.ArmedFault:
+        raise RuntimeError
+
+    monkeypatch.setattr(chaos, "parse", broken)
+    caplog.set_level(logging.WARNING)
+
+    async with serve(idp, core_api=core, **ENABLED) as http:
+        result = await _search(http, idp, chaos_header())
+
+    assert not result["isError"]
+    assert "reason=malformed" in caplog.text
+
+
+async def test_the_signature_is_compared_with_compare_digest(
+    idp: FakeIdentityProvider, core: FakeCoreApi, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    header = chaos_header()
+    signature = header.rsplit(";sig=", 1)[1].encode()
+    compared: list[tuple[bytes, bytes]] = []
+
+    def compare(a: bytes, b: bytes) -> bool:
+        compared.append((a, b))
+        return hmac.compare_digest(a, b)
+
+    monkeypatch.setattr(chaos, "hmac", SimpleNamespace(new=hmac.new, compare_digest=compare))
+
+    async with serve(idp, core_api=core, **ENABLED) as http:
+        await _search(http, idp, header)
+
+    assert compared == [(signature, signature)]  # the one it computed, and the one it was sent
+
+
+@pytest.mark.parametrize("key", ["", ",", "   ", " , ", "k" * 31])
+def test_a_chaos_key_that_is_empty_or_short_stops_the_gateway_starting(key: str) -> None:
+    with pytest.raises(ValueError, match="at least 32 bytes"):
+        Settings.model_validate({"chaos_key": key})
+
+
+def test_a_chaos_key_is_one_key_not_a_list() -> None:
+    assert Settings.model_validate({"chaos_key": "k" * 40 + ",x"}).chaos_key is not None
+
+
+def test_a_stage_will_not_be_built_with_a_key_too_short_to_sign_with() -> None:
+    with pytest.raises(ValueError, match="at least 32 bytes"):
+        ChaosStage(key=b"", operators=[OPERATOR])
+
+
+def test_a_header_signed_with_no_key_is_not_honoured_by_a_verifier_given_no_key() -> None:
+    header = chaos_header(key="")
+
+    with pytest.raises(ValueError, match="at least 32 bytes"):
+        chaos.parse(header, b"", now=time.time(), client_id=OPERATOR)
