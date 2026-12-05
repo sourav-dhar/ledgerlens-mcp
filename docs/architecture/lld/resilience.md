@@ -58,6 +58,8 @@ The deadline is an absolute UTC timestamp (not a duration), so clock time spent 
 
 On the wire it is `X-Request-Deadline`: a plain integer count of epoch milliseconds, already reduced by the hop margin. The header comes from the network, so anything else (missing, empty, non-digits, zero, more than 16 digits) means no deadline and never fails the request. A spent budget, or one smaller than the margin, starts nothing: `DeadlineExceeded` (`kosha_resilience.deadline`).
 
+`core-api` honours the header in an ASGI middleware: under 100 ms of budget after its 100 ms margin it answers `504 deadline_exceeded` before touching the database (the probes are exempt), otherwise the transaction's `statement_timeout` is `min(remaining - 100 ms, 3 s)` ([core-api LLD §2a](core-api.md)).
+
 ## 3. Retry with full jitter and a budget
 
 Delay before attempt `n` (n ≥ 1):

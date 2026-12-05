@@ -10,6 +10,7 @@ services/core-api/src/core_api/
 ├── settings.py
 ├── deps.py                # Caller from the gateway's signed headers (ADR 0013); Database
 ├── errors.py              # ApiError family, database-error mapping, one error body
+├── deadline.py            # X-Request-Deadline: ASGI middleware + the context variable the unit of work reads
 ├── health.py              # /healthz (liveness), /readyz (database at the shipped revision)
 ├── db/
 │   ├── database.py        # Database: AsyncConnectionPool (min 0, max 2) + unit_of_work
@@ -62,10 +63,21 @@ Every unit of work opens with one statement that sets, transaction-locally (`set
 |---|---|---|
 | `role` | `kosha_app` | Grants, `forbid_change()` and row-level security apply even when the login role is the owner (locally, a superuser) |
 | `transaction_read_only` | `on` for reads | A read route cannot write by mistake |
-| `statement_timeout` | `DB_STATEMENT_TIMEOUT_MS` (3 s) | A runaway query answers `504` instead of holding the connection |
+| `statement_timeout` | `min(remaining - 100 ms, DB_STATEMENT_TIMEOUT_MS)`; the 3 s cap alone when the request carries no deadline (§2a) | A runaway query answers `504` instead of holding the connection, and never outlives the caller |
 | `kosha.actor`, `kosha.kb_ceiling` | From the `X-Kosha-Actor` and `X-Kosha-Kb-Ceiling` headers, once their signature verifies (ADR 0013) | Audit and knowledge-base RLS; no ceiling means no KB rows |
 
 Because each setting ends with the transaction, a pooled connection never carries one caller's identity into another's request.
+
+### 2a. The request deadline
+
+The gateway sends `X-Request-Deadline` (epoch milliseconds, already less its 150 ms hop margin; resilience LLD §2). `DeadlineMiddleware` (`deadline.py`) is a pure ASGI middleware, so the value reaches the handlers through a `ContextVar` and no route signature carries it:
+
+- **Unusable or missing header:** no deadline; the request behaves exactly as without the feature. The header comes from the network and never fails a request.
+- **Under 100 ms of budget left after the 100 ms response margin:** the middleware answers `504 deadline_exceeded` itself, before routing, authentication or the database, so a request nobody is waiting for costs nothing.
+- **Otherwise:** `unit_of_work` sets `statement_timeout` to `min(remaining - 100 ms, 3 s)` in the same single `set_config` round trip (floored at 1 ms, since 0 would disable it). A budget that runs out between the middleware and the unit of work answers `504` before a connection is taken.
+- **Probes:** `/healthz` and `/readyz` bypass the middleware, so an orchestrator is never told a healthy instance is late.
+
+A statement the shortened timeout cancels raises `QueryCanceled`, which `from_database_error` already maps to `504 deadline_exceeded`.
 
 ## 3. Transaction boundaries
 
@@ -185,7 +197,7 @@ Errors share one body, `{"error": {"code": "...", "message": "..."}}`; `code` is
 | `409` | `conflict` | Idempotency conflict, illegal state transition (`check_violation` from a `*_lifecycle` trigger) or a change to append-only history (`restrict_violation`) |
 | `422` | | Reserved for FastAPI request parsing errors, mapped to `invalid_argument` by the gateway |
 | `503` | `unavailable` | Pool exhausted, database unreachable or not configured (`Retry-After: 1`) |
-| `504` | `deadline_exceeded` | `statement_timeout` cancelled the query |
+| `504` | `deadline_exceeded` | `statement_timeout` cancelled the query, or the request's `X-Request-Deadline` had already passed on arrival (§2a) |
 
 Any other database error is a defect and answers `500`.
 
@@ -206,6 +218,7 @@ Plan v1.0 §8 lists the failures every tool must survive. `core-api`'s share is 
 | Oversized result | Every list is capped (`limit` ≤ 100, KB ≤ 20); the gateway also caps bytes | `test_*_routes.py` |
 | Tampered cursor | Keyset positions are plain values: half a position or a malformed ID is `400`; signing and tamper checks are the gateway's (P3) | `test_accounts_routes.py`, `test_aml_insights_routes.py` |
 | Downstream timeout | `statement_timeout` → `504 deadline_exceeded` | `test_database.py` |
+| Deadline spent or short | `504 deadline_exceeded` before the database, or a `statement_timeout` shortened to the budget (§2a) | `test_deadline.py`; `integration/test_deadline_database.py` |
 | Database pool exhausted or unreachable | `503 unavailable`, `Retry-After: 1` | Every route: `test_route_guards.py`; pool: `test_database.py` |
 | Downstream 5xx, breaker open | `core-api` has no HTTP downstream yet; breakers belong to the gateway | P4 |
 | Rate limited | Enforced by the gateway on the verified client | P3 |
