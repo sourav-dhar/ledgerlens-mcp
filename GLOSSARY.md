@@ -230,6 +230,22 @@ _Avoid_: Visibility, access level
 The single version of a Document currently in force; earlier versions are superseded.
 _Avoid_: Latest version (a draft can be later)
 
+**Chunk**:
+A passage of a Document stored for retrieval: one section, or a piece of a long one, with its section path.
+_Avoid_: Snippet, fragment
+
+**Section path**:
+Where a Chunk sits in its Document: ancestors by number and the innermost heading in full, joined by ›, as in `4 › 4.2 Enhanced Due Diligence`. A citation names its innermost number (`kb://compliance/CMP-SOP-004#4.2`).
+_Avoid_: Breadcrumb, anchor
+
+**Ingestion**:
+The only way a Document reaches the knowledge base: parse, chunk, embed and upsert, as the `kosha_ingest` database role.
+_Avoid_: Import, seeding (the seed loader never writes the knowledge base)
+
+**Working day**:
+Every day except Sundays, the second and fourth Saturdays, and public holidays on the Partner Bank's holiday list. A rule that counts days another way (calendar days, or a regulator's own definition) says so.
+_Avoid_: Business day
+
 ## Resilience
 
 **Chaos operator**:
