@@ -229,3 +229,9 @@ _Avoid_: Visibility, access level
 **Effective version**:
 The single version of a Document currently in force; earlier versions are superseded.
 _Avoid_: Latest version (a draft can be later)
+
+## Resilience
+
+**Chaos operator**:
+A machine client named in `CHAOS_OPERATOR_CLIENTS` whose token may mint signed `X-Kosha-Chaos` headers to inject latency, errors, timeouts or dropped responses into its own calls, in environments where chaos is enabled.
+_Avoid_: Chaos user, tester, admin (a Staff member is never a chaos operator)

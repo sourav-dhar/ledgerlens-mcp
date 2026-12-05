@@ -8,6 +8,8 @@ Machine- and account-specific context lives in `CLAUDE.local.md` (gitignored). R
 
 One phase (or one feature) per session, so context stays small.
 
+- **Worktree first:** make the worktree (`git worktree add ../ledgerlens-mcp-<slug> -b <branch> origin/main`) as the session's first command and do all work there. Two sessions can share the checkout, and work left uncommitted in it has been lost once. Commit a scaffold early. From a worktree, set `COMPOSE_PROJECT_NAME=ledgerlens-mcp` for compose.
+
 - **Open:** read `HANDOFF.md` (current state, exact next steps) and `MEMORY.md` (lessons learned). Branch from an up-to-date `main` as `feat/pN-<slug>` or `fix/<slug>`.
 - **Close:** update the README so it shows what now exists (the progress table, tools, quick-start commands, and the `FACTS` in `scripts/readme_assets.py`, then `uv run poe readme-assets` to regenerate its figures), rewrite `HANDOFF.md` for the next session, add new lessons to `MEMORY.md`, open a PR, wait for green CI, rebase-merge. Merge the release-please PR when a release is due.
 - `main` is protected by a ruleset: changes reach it only through pull requests with all CI checks green.
