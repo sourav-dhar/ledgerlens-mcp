@@ -1,0 +1,130 @@
+- id: rsk-01
+  question: "A customer's UPI transfer was debited on Monday 1 December 2025 and the beneficiary never got it. The money went back to the customer on Friday 5 December. What compensation do we owe, and does she need to claim it?"
+  kind: edge_case
+  expected:
+    - { doc_code: RSK-SOP-003, section: "5.4" }
+    - { doc_code: RSK-SOP-003, section: "7" }
+  answer: "The TAT is T+1 (Tuesday 2 December), so the reversal was 3 days late: 3 x ₹100 = ₹300, credited suo moto without any claim."
+  min_classification: internal
+
+- id: rsk-02
+  question: "ATM took ₹5,000 from a customer on Friday 5 December 2025 and gave no cash; the reversal only landed on Friday 12 December. What do we pay on top?"
+  kind: edge_case
+  expected:
+    - { doc_code: RSK-SOP-003, section: "5.4" }
+    - { doc_code: RSK-SOP-003, section: "7" }
+  answer: "ATM failures have a T+5 TAT (Wednesday 10 December), so the reversal was 2 days late: ₹200. The ₹100 is per day of delay, not per rupee of the amount."
+  min_classification: internal
+
+- id: rsk-03
+  question: "When working out T+1 for a failed UPI transfer, do Saturdays, Sundays and bank holidays count as days?"
+  kind: version_trap
+  expected:
+    - { doc_code: RSK-SOP-003, section: "3" }
+  answer: "Yes. Version 2.0 counts calendar days because the RBI circular defines T as a calendar date; the superseded v1.4 counted working days (Monday to Friday excluding holidays), which under-paid compensation over weekends."
+  min_classification: internal
+
+- id: rsk-04
+  question: "A UPI transfer was debited on Friday 5 December 2025 and not credited; the funds were reversed on Wednesday 10 December. How many rupees of compensation, and would the answer have been different under the old SOP?"
+  kind: version_trap
+  expected:
+    - { doc_code: RSK-SOP-003, section: "5.4" }
+  answer: "Under v2.0 the T+1 date is Saturday 6 December and the delay is 4 calendar days, so ₹400. The superseded v1.4 counted working days (T+1 = Monday 8 December, delay Tuesday and Wednesday = 2 days), which gave ₹200."
+  min_classification: internal
+
+- id: rsk-05
+  question: "What is the refund deadline and the daily compensation for a UPI merchant payment where we debited the customer but the merchant never confirmed?"
+  kind: table_lookup
+  expected:
+    - { doc_code: RSK-SOP-003, section: "5.2" }
+  answer: "Row 4b: auto-reversal by T+5, then ₹100 per day beyond T+5 (a UPI transfer to an individual, row 4a, is T+1)."
+  min_classification: internal
+
+- id: rsk-06
+  question: "What is the most a customer can be made to bear on a third-party-breach fraud on a sole proprietor's current account with an average balance of ₹10 lakh, if reported late but inside the limited-liability window?"
+  kind: table_lookup
+  expected:
+    - { doc_code: RSK-SOP-002, section: "5.3" }
+  answer: "₹10,000 per transaction (Table 1: a current account of an individual with average balance or limit up to ₹25 lakh). Any other current account is capped at ₹25,000, and a BSBD account at ₹5,000."
+  min_classification: internal
+
+- id: rsk-07
+  question: "The bank's SMS for an unauthorised ₹18,000 debit reached a savings customer on Thursday 3 December 2026 and the home branch works Monday to Friday. She reported on Wednesday 9 December. What is her liability?"
+  kind: edge_case
+  expected:
+    - { doc_code: RSK-SOP-002, section: "5.3" }
+  answer: "Day 1 is Friday 4 December (the date of receipt is excluded), so Wednesday 9 December is working day 4: liability is the lower of ₹18,000 and the ₹10,000 savings cap = ₹10,000. A report by Tuesday 8 December would have meant zero liability."
+  min_classification: internal
+
+- id: rsk-08
+  question: "A customer lost ₹20,000 to a fraud on 12 January 2027 and reported it to us and on 1930 two days later. What compensation does she get and who funds it?"
+  kind: edge_case
+  expected:
+    - { doc_code: RSK-SOP-002, section: "5.4" }
+  answer: "The small-value compensation scheme pays 85% of ₹20,000 = ₹17,000 (below the ₹25,000 cap): RBI ₹13,000 (65%), the customer's bank ₹2,000 (10%) and the beneficiary bank ₹2,000 (10%)."
+  min_classification: internal
+
+- id: rsk-09
+  question: "How soon must we tell the RBI about a cyber incident, and what did we used to say?"
+  kind: version_trap
+  expected:
+    - { doc_code: RSK-SOP-007, section: "5.4" }
+  answer: "Within 6 hours of detection, on DAKSH, with a proactive CERT-In notification (v2.0, from the Directions of 31 July 2026). The superseded v1.1 said only 'promptly' with no hour limit; the 6-hour CERT-In clock is the same in both."
+  min_classification: confidential
+
+- id: rsk-10
+  question: "From what fraud amount do we have to report a case to the police, and was that always the rule?"
+  kind: version_trap
+  expected:
+    - { doc_code: RSK-POL-001, section: "4.5" }
+  answer: "Version 2.0 applies the Directions' advice that frauds of ₹1 lakh or more be reported to law enforcement mandatorily (a ₹60,000 fraud still needs an FMR within 14 days). The superseded v1.0 set no amount and left LEA reporting to Fraud Operations case by case."
+  min_classification: confidential
+
+- id: rsk-11
+  question: "We placed a mule-account debit hold on Friday 5 February 2027 at 17:30 and the customer has no mobile number or email on file. When must we tell her?"
+  kind: edge_case
+  expected:
+    - { doc_code: RSK-PBK-004, section: "7.3" }
+  answer: "By the end of the next working day, Monday 8 February 2027. A customer with a digital contact on record is told promptly; the 7-day explanation window then runs to 15 February 2027 on Kosha's reading."
+  min_classification: confidential
+
+- id: rsk-12
+  question: "Hold placed on day 0, we reported it to the police on day 10 and heard nothing back. On which day is the hold removed?"
+  kind: edge_case
+  expected:
+    - { doc_code: RSK-PBK-004, section: "7.5" }
+  answer: "The 30 calendar days run from the reference (day 10, to day 40), so the hold is removed on day 31 after the reference, i.e. day 41 from the hold, provided EDD is satisfactory; otherwise it continues under the inoperative-account instructions."
+  min_classification: confidential
+
+- id: rsk-13
+  question: "A cloud vendor spotted a breach at 10:00 on Wednesday 12 August 2026 but only told us at 13:00. By when do the RBI and CERT-In reports each fall due?"
+  kind: edge_case
+  expected:
+    - { doc_code: RSK-SOP-007, section: "5.5" }
+  answer: "The RBI report is due 6 hours after the vendor's detection, 16:00; the CERT-In report 6 hours after Kosha was brought to notice, 19:00."
+  min_classification: confidential
+
+- id: rsk-14
+  question: "A customer says her phone lost signal and then ₹32,000 left her account in two debits after she'd shared an OTP; she called us in between. Which runbook do we follow and who decides what she bears?"
+  kind: cross_reference
+  expected:
+    - { doc_code: RSK-RBK-005, section: "6.3" }
+    - { doc_code: RSK-SOP-002, section: "5.3" }
+  answer: "Run the Account Takeover Response Runbook (RSK-RBK-005) to contain, then the Head of Disputes decides under RSK-SOP-002: for a customer who shared an OTP, she bears loss until her report and the bank bears loss after it."
+  min_classification: internal
+
+- id: rsk-15
+  question: "In a 30-day month the app was down for 150 minutes. Which tolerance does that breach?"
+  kind: edge_case
+  expected:
+    - { doc_code: RSK-POL-008, section: "6" }
+    - { doc_code: RSK-POL-008, section: "4.2" }
+  answer: "Availability is 1 - 150/43,200 = 99.65%: below the 99.7% tolerance but above the 99.5% limit, so the CTO informs the Chief Risk Officer within 2 working days and files an action plan within 10."
+  min_classification: restricted
+
+- id: rsk-16
+  question: "How many days after a transaction can a Visa or RuPay debit-card chargeback be filed with the network?"
+  kind: out_of_scope
+  expected: []
+  answer: "Not covered: the Disputes SOP defers to the card network's own rules and states no filing window."
+  min_classification: internal

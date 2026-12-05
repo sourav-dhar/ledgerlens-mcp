@@ -1,0 +1,151 @@
+# Evaluation questions over the Company documents (CORP-*). Sections are from the effective versions.
+- id: corp-01
+  question: How often does the security team have to run a vulnerability scan on our internet-facing customer
+    systems, and how often a penetration test?
+  kind: version_trap
+  expected:
+  - doc_code: CORP-POL-003
+    section: '5.5'
+  answer: Vulnerability assessments at least every 6 months and penetration tests at least every 12 months
+    (version 2.0; the superseded version 1.0 allowed 12 months for both).
+  min_classification: confidential
+- id: corp-02
+  question: Does the CISO sit under the CTO?
+  kind: version_trap
+  expected:
+  - doc_code: CORP-POL-003
+    section: '3.2'
+  answer: No. Since version 2.0 of the Information Security Policy (1 September 2026) the CISO reports
+    to the Chief Executive Officer, has no reporting line to the CTO and carries no business targets;
+    version 1.0 had the CISO reporting to the CTO.
+  min_classification: confidential
+- id: corp-03
+  question: What recovery time and data-loss targets apply to the payments service if the primary site
+    fails?
+  kind: table_lookup
+  expected:
+  - doc_code: CORP-POL-004
+    section: '4'
+  answer: Payments (UPI, IMPS, NEFT initiation and status) are Tier 1 with an RTO of 2 hours and an RPO
+    of 5 minutes, which needs a documented reconciliation because it is not zero.
+  min_classification: confidential
+- id: corp-04
+  question: Who signs off the Grievance Redressal Policy and which version is current in the Board's register?
+  kind: table_lookup
+  expected:
+  - doc_code: CORP-POL-007
+    section: '3'
+  answer: The Customer Service Committee of the Board approves it; version 3.0, effective 2026-07-01,
+    is in force, owned by the Principal Nodal Officer (version 2.3 is superseded).
+  min_classification: restricted
+- id: corp-05
+  question: Is any board-approved policy overdue for review right now, and since when?
+  kind: edge_case
+  expected:
+  - doc_code: CORP-POL-007
+    section: '4'
+  answer: 'Yes, the Code of Conduct (CORP-POL-002 version 3.0): its 12-month review fell due on 2026-04-01,
+    making it 215 days overdue at 2 November 2026. It stays in force until re-approved.'
+  min_classification: restricted
+- id: corp-06
+  question: What is the most I can keep in gifts from one supplier across a financial year?
+  kind: table_lookup
+  expected:
+  - doc_code: CORP-POL-002
+    section: '5'
+  answer: Up to ₹2,000 per occasion and ₹5,000 in total from one giver per financial year (1 April to
+    31 March); anything above must be returned or surrendered, and a gift above ₹1,000 goes in the gift
+    register.
+  min_classification: internal
+- id: corp-07
+  question: A vendor that bid in our open tender sent me a ₹1,800 Diwali hamper. It is under the gift
+    limit, so can I keep it?
+  kind: edge_case
+  expected:
+  - doc_code: CORP-POL-002
+    section: '13.1'
+  answer: No. Any gift from a bidder is prohibited from the day the request for proposal is issued until
+    30 days after the contract is awarded, whatever the value; return it and tell the Company Secretary
+    within 2 working days.
+  min_classification: internal
+- id: corp-08
+  question: Our DR drill moved payments to the DR site at 10:00 and we switched back at 13:00. Does that
+    count as the half-yearly drill?
+  kind: edge_case
+  expected:
+  - doc_code: CORP-POL-004
+    section: '9.3'
+  answer: No. A drill must run from the DR site for a full working day, from the beginning-of-day run
+    to completion of the end-of-day run; three hours does not qualify and the drill is repeated.
+  min_classification: confidential
+- id: corp-09
+  question: I told the service desk at 14:30 that my laptop is missing. If the CISO decides it is a reportable
+    incident, when are the CERT-In and RBI reports due?
+  kind: cross_reference
+  expected:
+  - doc_code: CORP-GDL-005
+    section: '10.2'
+  - doc_code: CORP-POL-003
+    section: '6'
+  answer: Within 6 hours of the time Kosha first noticed, which is the time of the employee's report,
+    so by 20:30 IST the same day.
+  min_classification: internal
+- id: corp-10
+  question: A scan found a critical flaw in a library on Wednesday afternoon and the release is Thursday.
+    Can we ship?
+  kind: edge_case
+  expected:
+  - doc_code: CORP-POL-003
+    section: '8.1'
+  - doc_code: CORP-POL-003
+    section: '5.6'
+  answer: 'No by default: a release is blocked while a Critical finding is open in a component it ships.
+    Internet-facing Critical flaws must be fixed within 72 hours; the CISO may grant a written exception
+    with compensating controls for at most 14 days.'
+  min_classification: confidential
+- id: corp-11
+  question: How many controls does the ISO 27001:2022 Annex A we map to contain, and how are they grouped?
+  kind: fact
+  expected:
+  - doc_code: CORP-POL-003
+    section: '4'
+  answer: '93 controls in four themes: Organisational 37, People 8, Physical 14, Technological 34.'
+  min_classification: confidential
+- id: corp-12
+  question: Who chairs the IT Strategy Committee of the Board, and what rules apply to its membership?
+  kind: fact
+  expected:
+  - doc_code: CORP-GDL-001
+    section: '4'
+  answer: Imran Qadiri, an independent director, chairs it. It has at least 3 directors, the chair must
+    be independent with at least 7 years of IT experience, and it meets at least quarterly.
+  min_classification: public
+- id: corp-13
+  question: A savings account last had a customer-induced transaction on 10 February 2024. When is it
+    dormant and when is it inoperative?
+  kind: edge_case
+  expected:
+  - doc_code: CORP-GDL-006
+    section: '10.1'
+  answer: Dormant from 10 February 2025 (12 months without Customer-initiated activity); inoperative from
+    11 February 2026, after more than 24 months. Interest credits do not reset the clock, a standing instruction
+    does.
+  min_classification: public
+- id: corp-14
+  question: Is the Schedule of Charges one of the Board-approved policies?
+  kind: cross_reference
+  expected:
+  - doc_code: CORP-POL-007
+    section: '6'
+  - doc_code: CORP-GDL-001
+    section: '7.1'
+  answer: No. SLS-POL-001 is approved by the Executive Committee, which is a management committee and
+    not a Board committee, so it is not on the Board-approved Policy Register.
+  min_classification: public
+- id: corp-15
+  question: What is the salary band for a Level 3 support agent in Pune?
+  kind: out_of_scope
+  expected: []
+  answer: The company documents do not contain salary bands or pay scales, so this cannot be answered
+    from the library.
+  min_classification: public

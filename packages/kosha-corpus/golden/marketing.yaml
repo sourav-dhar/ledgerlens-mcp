@@ -1,0 +1,108 @@
+# Evaluation questions over the marketing documents (MKT-GDL-001, MKT-POL-002, MKT-SOP-003,
+# MKT-PBK-004, MKT-SOP-005, MKT-POL-006). Sections are from the effective versions.
+- id: mkt-01
+  question: "What line do we have to put on every account or card promotion about who provides the banking, and what do we use when there is no room, say in an SMS?"
+  kind: fact
+  expected:
+    - { doc_code: MKT-GDL-001, section: "3" }
+  answer: "The full line is 'Banking services are provided by Nilgiri Bank Limited. Kosha Financial Services Private Limited provides the app and support.' Where space is very short (an SMS or a 6-second video slot) use the short form 'A/c with Nilgiri Bank Ltd.'"
+  min_classification: public
+
+- id: mkt-02
+  question: "How many placeholders can we put in a promotional SMS template and how long can each one be?"
+  kind: version_trap
+  expected:
+    - { doc_code: MKT-SOP-005, section: "6.1" }
+  answer: "Under v2.0 (effective 19 October 2026) a template has 3 variables by default, each up to 30 characters; more than 3 needs a written justification by someone other than the approver, pre-tagged variable purposes and at least 30% fixed text. The superseded v1.0 allowed up to 5 variables as a Kosha house rule with no per-variable character limit and required 40% fixed text."
+  min_classification: internal
+
+- id: mkt-03
+  question: "A customer started a payment at 14:00 and the OTP only went out at 14:35 because of a retry. Can it still go on our transactional OTP template?"
+  kind: version_trap
+  expected:
+    - { doc_code: MKT-SOP-005, section: "7.2" }
+  answer: "No. Under v2.0 an OTP is transactional only if sent within 30 minutes of the Customer's initiation; at 35 minutes it is a service message and must go on the -S template. The superseded v1.0 set no time limit and would still have sent it on the transactional (KOSHAT) template."
+  min_classification: internal
+
+- id: mkt-04
+  question: "An influencer's reel about our salary account runs 90 seconds. For how long must the disclosure label be on screen?"
+  kind: table_lookup
+  expected:
+    - { doc_code: MKT-POL-006, section: "4.4" }
+  answer: "For one-third of the video length, which is 30 seconds. The tiers are 3 seconds for videos of 15 seconds or less, one-third of the length for more than 15 seconds and under 2 minutes, and the entire section mentioning Kosha for 2 minutes or more."
+  min_classification: internal
+
+- id: mkt-05
+  question: "Which header suffix do we use for a 'your statement is ready' message and which for a debit alert?"
+  kind: table_lookup
+  expected:
+    - { doc_code: MKT-SOP-005, section: "5.2" }
+  answer: "A statement-ready message is a service message and uses the -S header (for example KOSHAF-S); a debit alert is transactional and uses -T (KOSHAF-T). Promotional is -P and government is -G."
+  min_classification: internal
+
+- id: mkt-06
+  question: "The last batch of our 'offer ends today' festive SMS slipped past the promotional window. Can we push it out on the transactional header so it still reaches people?"
+  kind: edge_case
+  expected:
+    - { doc_code: MKT-PBK-004, section: "5" }
+    - { doc_code: MKT-SOP-005, section: "9.3" }
+  answer: "No. A message that misses the window is held and never re-sent under a different category, on a -T or -S header or on another sender's header. An 'ends today' message is dropped rather than carried to the next day. The last batch should start at least 60 minutes before the window closes. The documents do not state the window's hours."
+  min_classification: internal
+
+- id: mkt-07
+  question: "A Customer paid 3,000 rupees in our Diwali cashback offer, got the capped cashback, and then 1,500 was refunded. How much cashback do we take back?"
+  kind: edge_case
+  expected:
+    - { doc_code: MKT-PBK-004, section: "4.2" }
+  answer: "Rs 50. Cashback was 5% = Rs 150 capped at Rs 100; the reversal is proportional to the refund: 100 x 1,500 / 3,000 = Rs 50. If net spend after a refund falls below Rs 500 the whole cashback is reversed."
+  min_classification: internal
+
+- id: mkt-08
+  question: "A customer switched off promotional messages on 10 November. Can the January campaign ask them to opt back in on 8 January?"
+  kind: edge_case
+  expected:
+    - { doc_code: MKT-SOP-005, section: "8.2" }
+    - { doc_code: MKT-SOP-003, section: "5.4" }
+  answer: "No. Kosha may not seek consent again until 90 days after the revocation; 8 January is only 59 days later. The earliest date is 8 February. The campaign's consent-list check also excludes the Customer."
+  min_classification: internal
+
+- id: mkt-09
+  question: "We sent the fee-increase notice on 10 March and the creative says the new charges apply from 5 April. Is that allowed and where is it checked?"
+  kind: cross_reference
+  expected:
+    - { doc_code: MKT-SOP-003, section: "5.7" }
+    - { doc_code: MKT-POL-002, section: "4.7" }
+  answer: "No. A charge change needs at least 30 days' notice, so the earliest date the creative may state is 9 April; 5 April is only 26 days after the notice. Legal and Compliance checks the fee-notice clock at stage 2 of the campaign approval workflow before launch."
+  min_classification: internal
+
+- id: mkt-10
+  question: "A regulatory announcement has to reach customers today. How fast can a campaign be approved and what can it use?"
+  kind: fact
+  expected:
+    - { doc_code: MKT-SOP-003, section: "8" }
+    - { doc_code: MKT-SOP-003, section: "4" }
+  answer: "The emergency track gives 4 hours to final sign-off, with the Head of Marketing and the Chief Compliance Officer signing, and a full review filed within 2 business days of the send. It must use an already registered service or transactional template, never a promotional one."
+  min_classification: internal
+
+- id: mkt-11
+  question: "A customer says a 'Kosha Help Desk 24x7' account asked them for their OTP on Instagram. What do we do and by when?"
+  kind: edge_case
+  expected:
+    - { doc_code: MKT-POL-006, section: "4.5" }
+  answer: "Capture the profile and messages, report the account to the platform within 2 hours of verification, tell Fraud Operations and the CISO immediately, and post a pinned advisory within 4 hours saying Kosha never asks for OTP, PIN or CVV and pointing to the cyber-fraud helpline 1930. If the CISO deems it reportable to CERT-In the 6-hour clock runs from noticing."
+  min_classification: internal
+
+- id: mkt-12
+  question: "Between which hours can we send promotional SMS?"
+  kind: out_of_scope
+  expected: []
+  answer: "The marketing documents do not state the promotional hours; they say CRM reads the window configured on the DLT platform and TRAI's notified rules, and that the last batch starts at least 60 minutes before it closes. No figure should be given."
+  min_classification: internal
+
+- id: mkt-13
+  question: "Our Pongal header hasn't been used for 100 days. Is it still live?"
+  kind: version_trap
+  expected:
+    - { doc_code: MKT-SOP-005, section: "5.3" }
+  answer: "No. Under v2.0 a header or template unused for 90 days is deactivated automatically and CRM must request reactivation at least 10 business days before the first send. The superseded v1.0 left unused headers active until Kosha withdrew them, and the Head of CRM withdrew a header only after 12 months of non-use."
+  min_classification: internal
