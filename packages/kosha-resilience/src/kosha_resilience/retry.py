@@ -6,7 +6,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
 from kosha_resilience.deadline import Deadline
-from kosha_resilience.errors import AttemptTimeout
+from kosha_resilience.errors import AttemptTimeout, DeadlineExceeded
 
 
 @dataclass(frozen=True, slots=True)
@@ -67,6 +67,11 @@ class Retrier:
         self._sleep = sleep
         self._uniform = uniform
 
+    @property
+    def attempt_cap_s(self) -> float:
+        """The most one attempt may take when the budget does not shorten it."""
+        return self._attempt_cap_s
+
     async def run[T](
         self,
         call: Callable[[], Awaitable[T]],
@@ -82,7 +87,9 @@ class Retrier:
                     cap_s=self._attempt_cap_s, margin_s=self._margin_s
                 )
             try:
-                result = await self._attempt(call, timeout_s)
+                result = await self._attempt(
+                    call, timeout_s, budget_limited=timeout_s < self._attempt_cap_s
+                )
             except Exception as exc:
                 decision = classify(exc)
                 if decision is None or attempt >= self._max_attempts:
@@ -105,7 +112,17 @@ class Retrier:
         return jittered_s if asked_s is None else max(jittered_s, asked_s)
 
     @staticmethod
-    async def _attempt[T](call: Callable[[], Awaitable[T]], timeout_s: float) -> T:
+    async def _attempt[T](
+        call: Callable[[], Awaitable[T]], timeout_s: float, *, budget_limited: bool
+    ) -> T:
+        """One attempt, ended at ``timeout_s``.
+
+        If the cap set that limit, the dependency was given all the time it is meant to need and
+        did not answer: an ``AttemptTimeout``, evidence about the dependency. If the caller's
+        budget set it (less than the cap), not answering in that time says nothing about the
+        dependency, and is ``DeadlineExceeded`` like any other spent budget: no outcome for the
+        breaker, which a caller with a short budget could otherwise use to open it for everyone.
+        """
         scope = asyncio.timeout(timeout_s)
         try:
             async with scope:
@@ -114,4 +131,6 @@ class Retrier:
             if not scope.expired():
                 raise  # the call's own timeout, not ours: the caller classifies it as it is
             msg = f"no answer within {timeout_s:.3f} s"
+            if budget_limited:
+                raise DeadlineExceeded(msg) from exc
             raise AttemptTimeout(msg) from exc

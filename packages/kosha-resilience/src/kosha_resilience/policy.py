@@ -28,6 +28,11 @@ class Policy:
     def bulkhead(self) -> Bulkhead:
         return self._bulkhead
 
+    @property
+    def attempt_cap_s(self) -> float:
+        """The most one attempt may take when the budget does not shorten it."""
+        return self._retrier.attempt_cap_s
+
     async def execute[T](
         self,
         call: Callable[[], Awaitable[T]],

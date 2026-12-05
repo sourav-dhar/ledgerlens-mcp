@@ -260,10 +260,20 @@ async def test_an_attempt_that_hangs_is_cut_off_at_the_attempt_cap_and_can_be_re
     assert downstream.calls == 2
 
 
-async def test_an_attempt_gets_only_what_the_deadline_leaves_after_the_margin() -> None:
-    # 0.12 s remain and the margin is 0.1 s: the attempt may take 20 ms, not the 3600 s cap.
+async def test_a_timeout_the_budget_set_is_the_budgets_not_the_dependencys() -> None:
+    # 0.12 s remain and the margin is 0.1 s: the attempt may take 20 ms, not the 3600 s cap. That
+    # it did not finish in 20 ms says nothing about the dependency: the caller's budget ran out.
     deadline = Deadline.after(0.12, clock=FakeClock())
     retrier = Retrier(max_attempts=1, attempt_cap_s=3600.0, margin_s=0.1)
+
+    with pytest.raises(DeadlineExceeded):
+        await retrier.run(Scripted(HANG), classify=transient_or_timeout, deadline=deadline)
+
+
+async def test_a_timeout_the_attempt_cap_set_is_the_dependencys_even_under_a_deadline() -> None:
+    # Plenty of budget (10 s) and a 20 ms cap: the cap ended it, which is the dependency's doing.
+    deadline = Deadline.after(10.0, clock=FakeClock())
+    retrier = Retrier(max_attempts=1, attempt_cap_s=0.02, margin_s=0.1)
 
     with pytest.raises(AttemptTimeout):
         await retrier.run(Scripted(HANG), classify=transient_or_timeout, deadline=deadline)
