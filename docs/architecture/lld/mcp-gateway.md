@@ -11,7 +11,8 @@ services/mcp-gateway/src/mcp_gateway/
 ├── runtime.py           # lifespan: one core-api client per instance; typed accessors for tools
 ├── settings.py          # pydantic-settings; every timeout and limit is explicit
 ├── auth/
-│   ├── provider.py      # FastMCP Cognito / OAuth-proxy provider wiring
+│   ├── provider.py      # build_auth(settings): RemoteAuthProvider + RFC 9728 metadata, or none when no issuer is configured (ADR 0018)
+│   ├── verifier.py      # AccessTokenVerifier: FastMCP's JWTVerifier (JWKS, RS256, iss, exp, optional aud) + token_use == access
 │   ├── principal.py     # Principal(sub, client_id, role, scopes); one Role, scopes capped by it (ADR 0016)
 │   └── scopes.py        # Scope, Role, ROLE_SCOPES, ROLE_KB_CEILING, TOOL_SCOPES (plan §4, §6 below)
 ├── middleware/
@@ -64,7 +65,7 @@ flowchart LR
 | Order | Stage | Rejects with | Notes |
 |---|---|---|---|
 | 1 | Load shed | `503` + `Retry-After` | In-flight > `MAX_IN_FLIGHT` or no usable budget |
-| 2 | Authenticate | `401` + `WWW-Authenticate` with `resource_metadata` | JWKS cached 10 min, refreshed on unknown `kid` |
+| 2 | Authenticate | `401` + `WWW-Authenticate` with `resource_metadata` | RS256 only; `iss`, `exp`, `nbf`, `token_use = access`, `aud` when configured; JWKS cached 1 h, refetched on an unknown `kid` at most once per `JWKS_REFRESH_INTERVAL_S` ([ADR 0018](../../adr/0018-access-tokens-verified-by-fastmcp-jwt-with-a-token-use-check.md)) |
 | 3 | Rate limit | `429` + `Retry-After` | Token bucket keyed by the verified `client_id` (DynamoDB conditional update) |
 | 4 | Authorize | tool error `forbidden` (`403` semantics) | Scope from `TOOL_SCOPES`; KB ceiling from role |
 | 5 | Chaos | ignored if invalid | Only honoured when `CHAOS_ENABLED` and principal has the operator role |

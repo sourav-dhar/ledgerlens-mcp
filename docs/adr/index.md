@@ -21,3 +21,4 @@ Each record captures a decision that is hard to reverse, would surprise a newcom
 | [0015](0015-layered-rate-limits-weighted-and-fail-soft.md) | Rate limits are layered, weighted by tool cost, keyed on the verified principal, and fail soft |
 | [0016](0016-one-role-per-principal-scopes-capped-by-role.md) | Every principal acts in exactly one Role, and its token's scopes are capped by that Role |
 | [0017](0017-writes-confirmed-by-elicitation-in-either-protocol-era.md) | Writes are confirmed by elicitation in either protocol era; `confirm: true` only where the client cannot ask |
+| [0018](0018-access-tokens-verified-by-fastmcp-jwt-with-a-token-use-check.md) | Access tokens are verified with FastMCP's JWT verifier plus a `token_use` check; the audience is enforced when the issuer provides one |
