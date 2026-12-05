@@ -5,7 +5,8 @@ from collections.abc import Awaitable, Callable
 from datetime import datetime
 from typing import Annotated, Any, Final
 
-from fastapi import APIRouter
+import anyio
+from fastapi import APIRouter, Request
 from pydantic import BaseModel, ConfigDict, StringConstraints
 
 from screening_sim.chaos import ChaosState
@@ -17,6 +18,27 @@ _ERRORS: dict[int | str, dict[str, Any]] = {
     400: {"description": "Invalid argument"},
     503: {"description": "The vendor is unavailable (chaos); retry shortly"},
 }
+
+
+async def _hang(request: Request, sleep: Callable[[float], Awaitable[None]]) -> None:
+    """Wait for an hour, or until the client gives up, whichever comes first.
+
+    A hung request must not outlive its caller: under uvicorn the shutdown would wait for it.
+    (On Lambda the function timeout is the bound, and it is billed until then.)
+    """
+    async with anyio.create_task_group() as tasks:
+
+        async def sleeping() -> None:
+            await sleep(HANG_SECONDS)
+            tasks.cancel_scope.cancel()
+
+        async def watching() -> None:
+            while (await request.receive())["type"] != "http.disconnect":
+                pass
+            tasks.cancel_scope.cancel()
+
+        tasks.start_soon(sleeping)
+        tasks.start_soon(watching)
 
 
 class ScreenRequest(BaseModel):
@@ -45,7 +67,7 @@ def build_router(
         summary="Screen a name against the sanctions and PEP lists",
         responses=_ERRORS,
     )
-    async def screen(body: ScreenRequest) -> ScreenResponse:
+    async def screen(body: ScreenRequest, request: Request) -> ScreenResponse:
         normalised = normalise(body.name)
         if not normalised:
             raise InvalidArgumentError("name has no letters or digits")
@@ -53,7 +75,7 @@ def build_router(
         if knobs.latency_ms:
             await sleep(knobs.latency_ms / 1000)
         if knobs.hang:
-            await sleep(HANG_SECONDS)  # cancelled by the caller's timeout long before it returns
+            await _hang(request, sleep)
         elif random() < knobs.error_rate:
             raise UnavailableError("the screening vendor is unavailable")
         matches = find_matches(body.name)

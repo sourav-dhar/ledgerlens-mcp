@@ -46,3 +46,15 @@ def test_main_defaults_to_loopback(
 
     [(_, kwargs)] = uvicorn_run.calls
     assert (kwargs["host"], kwargs["port"]) == ("127.0.0.1", 8002)
+
+
+def test_main_bounds_the_graceful_shutdown(
+    monkeypatch: pytest.MonkeyPatch, uvicorn_run: FakeUvicornRun
+) -> None:
+    # A request hung on purpose must not hold the server up when it is told to stop.
+    monkeypatch.delenv("HOST", raising=False)
+
+    main()
+
+    [(_, kwargs)] = uvicorn_run.calls
+    assert kwargs["timeout_graceful_shutdown"] == 5
