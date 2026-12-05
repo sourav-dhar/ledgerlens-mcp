@@ -40,3 +40,6 @@ Thumbs.db
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# Browser-automation scratch (screenshots, snapshots)
+.playwright-mcp/

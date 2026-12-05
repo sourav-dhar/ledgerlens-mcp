@@ -59,6 +59,9 @@ ignore = ["PLR0913", "TRY003"]
 # The generator is distributions: its literals are probabilities, weights and amounts, and its
 # seeded random.Random is the point (reproducible synthetic data, never security).
 "packages/kosha-datagen/src/**" = ["PLR2004", "S311"]
+# The README asset generator is SVG markup in strings: long literal lines, many small
+# positional drawing arguments, and typographic dashes on purpose.
+"scripts/readme_assets.py" = ["E501", "PLR0917", "PLR2004", "RUF001"]
 # Command-line helpers report to the terminal.
 "scripts/**" = ["T201"]
 # Alembic revisions are named by number, and are loaded by path rather than imported.
@@ -120,5 +123,6 @@ up-e2e = { cmd = "docker compose -f compose.yaml -f compose.e2e.yaml up --build 
 test-e2e = { cmd = "pytest tests/e2e -m e2e", help = "End-to-end tests against the running stack (poe up-e2e first)" }
 down = { cmd = "docker compose -f compose.yaml -f compose.e2e.yaml down", help = "Stop the local stack, either flavour" }
 docs = { cmd = "mkdocs serve", help = "Preview the docs site" }
+readme-assets = { cmd = "python scripts/readme_assets.py", help = "Regenerate the README's animated SVGs (version, tool and ADR counts are read from the repo)" }
 docs-check = { cmd = "python scripts/check_mermaid.py", help = "Parse every Mermaid diagram with Mermaid's CLI (needs Node.js 20+)" }
 tunnel = { cmd = "ngrok http 8700", help = "Expose the local MCP gateway (dev only)" }
