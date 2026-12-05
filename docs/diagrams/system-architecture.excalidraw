@@ -1213,6 +1213,10 @@
      "type": "arrow"
     },
     {
+     "id": "a_mcp_sim",
+     "type": "arrow"
+    },
+    {
      "id": "a_mcp_ddb",
      "type": "arrow"
     }
@@ -1288,10 +1292,6 @@
      "type": "arrow"
     },
     {
-     "id": "a_core_sim",
-     "type": "arrow"
-    },
-    {
      "id": "a_core_rds",
      "type": "arrow"
     },
@@ -1355,8 +1355,8 @@
    "link": null,
    "type": "rectangle",
    "id": "sim",
-   "x": 840,
-   "y": 480,
+   "x": 1600,
+   "y": 25,
    "width": 230,
    "height": 70,
    "strokeColor": "#6741d9",
@@ -1367,7 +1367,7 @@
      "type": "text"
     },
     {
-     "id": "a_core_sim",
+     "id": "a_mcp_sim",
      "type": "arrow"
     }
    ],
@@ -1392,8 +1392,8 @@
    "link": null,
    "type": "text",
    "id": "sim_t",
-   "x": 884.6,
-   "y": 495.0,
+   "x": 1644.6,
+   "y": 40.0,
    "width": 140.8,
    "height": 40.0,
    "text": "screening-sim\nvendor simulator",
@@ -2302,19 +2302,23 @@
    "locked": false,
    "link": null,
    "type": "arrow",
-   "id": "a_core_sim",
-   "x": 955.0,
-   "y": 400,
-   "width": 0.0,
-   "height": 80,
+   "id": "a_mcp_sim",
+   "x": 1065.4,
+   "y": 180,
+   "width": 534.5999999999999,
+   "height": 120,
    "points": [
     [
      0.0,
      0
     ],
     [
-     0.0,
-     80
+     0.599999999999909,
+     -120
+    ],
+    [
+     534.5999999999999,
+     -120.0
     ]
    ],
    "strokeColor": "#1e1e1e",
@@ -2327,10 +2331,10 @@
    "lastCommittedPoint": null,
    "elbowed": false,
    "startBinding": {
-    "elementId": "core",
+    "elementId": "mcp",
     "fixedPoint": [
-     0.5,
-     1
+     0.98,
+     0
     ],
     "focus": 0,
     "gap": 4
@@ -2338,15 +2342,15 @@
    "endBinding": {
     "elementId": "sim",
     "fixedPoint": [
-     0.5,
-     0
+     0,
+     0.5
     ],
     "focus": 0,
     "gap": 4
    },
    "boundElements": [
     {
-     "id": "a_core_sim_t",
+     "id": "a_mcp_sim_t",
      "type": "text"
     }
    ]
@@ -2367,20 +2371,20 @@
    "locked": false,
    "link": null,
    "type": "text",
-   "id": "a_core_sim_t",
-   "x": 889.0,
-   "y": 430.0,
-   "width": 132.0,
+   "id": "a_mcp_sim_t",
+   "x": 1179.0,
+   "y": 50.0,
+   "width": 308.0,
    "height": 20.0,
-   "text": "circuit breaker",
-   "originalText": "circuit breaker",
+   "text": "screen_entity \u00b7 own breaker \u00b7 quota",
+   "originalText": "screen_entity \u00b7 own breaker \u00b7 quota",
    "fontSize": 16,
    "fontFamily": 1,
    "strokeColor": "#343a40",
    "backgroundColor": "transparent",
    "textAlign": "center",
    "verticalAlign": "middle",
-   "containerId": "a_core_sim",
+   "containerId": "a_mcp_sim",
    "autoResize": true,
    "lineHeight": 1.25,
    "boundElements": []

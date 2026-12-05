@@ -4,19 +4,19 @@ Hand-drawn [Excalidraw](https://excalidraw.com) diagrams of the system. Each `.e
 
 ## System architecture
 
-Clients reach the gateway through CloudFront and API Gateway; every Lambda runs in private subnets next to PostgreSQL, with egress through a NAT instance.
+Clients reach the gateway through CloudFront and API Gateway; the Lambdas run in private subnets next to PostgreSQL, with egress through a NAT instance. The gateway calls the screening vendor simulator directly, with its own breaker and quota; the simulator has no private dependencies, so it runs outside the VPC. This is the P6 target deployment; locally the same pieces run under Docker Compose.
 
 ![System architecture](system-architecture.svg)
 
 ## Request lifecycle
 
-One tool call through the gateway pipeline: load shedding, authentication, per-client rate limit, scope check, deadline, tool, core API, masking, audit.
+One tool call through the nine gates of the gateway pipeline: load shedding, authentication, rate limit, authorization, chaos (only when enabled), deadline, tool, masking and audit, with what each refuses with and the policy (bulkhead, breaker, retry, deadline) around the core-api call.
 
 ![Request lifecycle](request-lifecycle.svg)
 
 ## Circuit breaker
 
-Closed, open and half-open states and the conditions that move between them.
+Closed, open, half-open and forced-open states and the conditions that move between them: a full window at 50% failures opens it, three probes in a row close it, an operator flag in DynamoDB forces it open on every instance, and a timeout the caller's budget caused is no outcome.
 
 ![Circuit breaker](circuit-breaker.svg)
 

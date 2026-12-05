@@ -56,10 +56,10 @@
    "id": "subtitle",
    "x": 40,
    "y": 66,
-   "width": 721.6,
+   "width": 897.6,
    "height": 20.0,
-   "text": "One breaker per downstream per Lambda instance; shared force-open flag in DynamoDB",
-   "originalText": "One breaker per downstream per Lambda instance; shared force-open flag in DynamoDB",
+   "text": "One breaker per downstream per instance; an operator flag in DynamoDB forces it open on every instance",
+   "originalText": "One breaker per downstream per instance; an operator flag in DynamoDB forces it open on every instance",
    "fontSize": 16,
    "fontFamily": 1,
    "strokeColor": "#495057",
@@ -109,6 +109,10 @@
     },
     {
      "id": "a_c_c",
+     "type": "arrow"
+    },
+    {
+     "id": "a_forced_c",
      "type": "arrow"
     }
    ]
@@ -189,10 +193,6 @@
     },
     {
      "id": "a_o_o",
-     "type": "arrow"
-    },
-    {
-     "id": "a_f_o",
      "type": "arrow"
     }
    ]
@@ -290,12 +290,12 @@
    "link": null,
    "type": "text",
    "id": "half_t",
-   "x": 549.5,
+   "x": 560.5,
    "y": 160.0,
-   "width": 121.00000000000001,
+   "width": 99.00000000000001,
    "height": 50.0,
-   "text": "HALF-OPEN\ntrial calls",
-   "originalText": "HALF-OPEN\ntrial calls",
+   "text": "HALF-OPEN\nprobes",
+   "originalText": "HALF-OPEN\nprobes",
    "fontSize": 20,
    "fontFamily": 1,
    "strokeColor": "#1e1e1e",
@@ -311,6 +311,78 @@
    "seed": 1063,
    "version": 1,
    "versionNonce": 3189,
+   "isDeleted": false,
+   "angle": 0,
+   "opacity": 100,
+   "groupIds": [],
+   "roughness": 1,
+   "strokeWidth": 2,
+   "fillStyle": "solid",
+   "strokeStyle": "solid",
+   "frameId": null,
+   "locked": false,
+   "link": null,
+   "type": "ellipse",
+   "id": "forced",
+   "x": 1220,
+   "y": 330,
+   "width": 260,
+   "height": 130,
+   "strokeColor": "#0c8599",
+   "backgroundColor": "#c3fae8",
+   "boundElements": [
+    {
+     "id": "forced_t",
+     "type": "text"
+    },
+    {
+     "id": "a_f_forced",
+     "type": "arrow"
+    },
+    {
+     "id": "a_forced_c",
+     "type": "arrow"
+    }
+   ]
+  },
+  {
+   "seed": 1070,
+   "version": 1,
+   "versionNonce": 3210,
+   "isDeleted": false,
+   "angle": 0,
+   "opacity": 100,
+   "groupIds": [],
+   "roughness": 1,
+   "strokeWidth": 2,
+   "fillStyle": "solid",
+   "strokeStyle": "solid",
+   "frameId": null,
+   "locked": false,
+   "link": null,
+   "type": "text",
+   "id": "forced_t",
+   "x": 1278.5,
+   "y": 370.0,
+   "width": 143.0,
+   "height": 50.0,
+   "text": "FORCED OPEN\noperator flag",
+   "originalText": "FORCED OPEN\noperator flag",
+   "fontSize": 20,
+   "fontFamily": 1,
+   "strokeColor": "#1e1e1e",
+   "backgroundColor": "transparent",
+   "textAlign": "center",
+   "verticalAlign": "middle",
+   "containerId": "forced",
+   "autoResize": true,
+   "lineHeight": 1.25,
+   "boundElements": []
+  },
+  {
+   "seed": 1077,
+   "version": 1,
+   "versionNonce": 3231,
    "isDeleted": false,
    "angle": 0,
    "opacity": 100,
@@ -373,9 +445,9 @@
    ]
   },
   {
-   "seed": 1070,
+   "seed": 1084,
    "version": 1,
-   "versionNonce": 3210,
+   "versionNonce": 3252,
    "isDeleted": false,
    "angle": 0,
    "opacity": 100,
@@ -389,12 +461,12 @@
    "link": null,
    "type": "text",
    "id": "a_c_o_t",
-   "x": 491.2,
+   "x": 447.2,
    "y": 375.0,
-   "width": 237.60000000000002,
+   "width": 325.6,
    "height": 40.0,
-   "text": "failure rate \u2265 50%\nover last 20 calls (min 10)",
-   "originalText": "failure rate \u2265 50%\nover last 20 calls (min 10)",
+   "text": "failure rate \u2265 50% over a full window\n(core-api 20 calls \u00b7 vendor 10)",
+   "originalText": "failure rate \u2265 50% over a full window\n(core-api 20 calls \u00b7 vendor 10)",
    "fontSize": 16,
    "fontFamily": 1,
    "strokeColor": "#c92a2a",
@@ -407,9 +479,9 @@
    "boundElements": []
   },
   {
-   "seed": 1077,
+   "seed": 1091,
    "version": 1,
-   "versionNonce": 3231,
+   "versionNonce": 3273,
    "isDeleted": false,
    "angle": 0,
    "opacity": 100,
@@ -472,9 +544,9 @@
    ]
   },
   {
-   "seed": 1084,
+   "seed": 1098,
    "version": 1,
-   "versionNonce": 3252,
+   "versionNonce": 3294,
    "isDeleted": false,
    "angle": 0,
    "opacity": 100,
@@ -488,12 +560,12 @@
    "link": null,
    "type": "text",
    "id": "a_o_h_t",
-   "x": 854.7,
+   "x": 779.9,
    "y": 231.0,
-   "width": 105.60000000000001,
+   "width": 255.20000000000002,
    "height": 40.0,
-   "text": "cool-down\n30 s elapsed",
-   "originalText": "cool-down\n30 s elapsed",
+   "text": "open duration over\n(core-api 15 s \u00b7 vendor 30 s)",
+   "originalText": "open duration over\n(core-api 15 s \u00b7 vendor 30 s)",
    "fontSize": 16,
    "fontFamily": 1,
    "strokeColor": "#e67700",
@@ -506,9 +578,9 @@
    "boundElements": []
   },
   {
-   "seed": 1091,
+   "seed": 1105,
    "version": 1,
-   "versionNonce": 3273,
+   "versionNonce": 3315,
    "isDeleted": false,
    "angle": 0,
    "opacity": 100,
@@ -571,9 +643,9 @@
    ]
   },
   {
-   "seed": 1098,
+   "seed": 1112,
    "version": 1,
-   "versionNonce": 3294,
+   "versionNonce": 3336,
    "isDeleted": false,
    "angle": 0,
    "opacity": 100,
@@ -587,12 +659,12 @@
    "link": null,
    "type": "text",
    "id": "a_h_c_t",
-   "x": 287.8,
+   "x": 270.2,
    "y": 237.5,
-   "width": 114.4,
+   "width": 149.60000000000002,
    "height": 40.0,
-   "text": "3 trial calls\nsucceed",
-   "originalText": "3 trial calls\nsucceed",
+   "text": "3 probes in a row\nsucceed",
+   "originalText": "3 probes in a row\nsucceed",
    "fontSize": 16,
    "fontFamily": 1,
    "strokeColor": "#2f9e44",
@@ -605,9 +677,9 @@
    "boundElements": []
   },
   {
-   "seed": 1105,
+   "seed": 1119,
    "version": 1,
-   "versionNonce": 3315,
+   "versionNonce": 3357,
    "isDeleted": false,
    "angle": 0,
    "opacity": 100,
@@ -670,9 +742,9 @@
    ]
   },
   {
-   "seed": 1112,
+   "seed": 1126,
    "version": 1,
-   "versionNonce": 3336,
+   "versionNonce": 3378,
    "isDeleted": false,
    "angle": 0,
    "opacity": 100,
@@ -690,8 +762,8 @@
    "y": 266.75,
    "width": 79.2,
    "height": 40.0,
-   "text": "any trial\nfails",
-   "originalText": "any trial\nfails",
+   "text": "any probe\nfails",
+   "originalText": "any probe\nfails",
    "fontSize": 16,
    "fontFamily": 1,
    "strokeColor": "#c92a2a",
@@ -704,9 +776,9 @@
    "boundElements": []
   },
   {
-   "seed": 1119,
+   "seed": 1133,
    "version": 1,
-   "versionNonce": 3357,
+   "versionNonce": 3399,
    "isDeleted": false,
    "angle": 0,
    "opacity": 100,
@@ -777,9 +849,9 @@
    ]
   },
   {
-   "seed": 1126,
+   "seed": 1140,
    "version": 1,
-   "versionNonce": 3378,
+   "versionNonce": 3420,
    "isDeleted": false,
    "angle": 0,
    "opacity": 100,
@@ -793,12 +865,12 @@
    "link": null,
    "type": "text",
    "id": "a_c_c_t",
-   "x": 144.0,
+   "x": 135.2,
    "y": 520.0,
-   "width": 132.0,
+   "width": 149.60000000000002,
    "height": 40.0,
-   "text": "success or\nbelow threshold",
-   "originalText": "success or\nbelow threshold",
+   "text": "success, or below\nthe threshold",
+   "originalText": "success, or below\nthe threshold",
    "fontSize": 16,
    "fontFamily": 1,
    "strokeColor": "#2f9e44",
@@ -811,9 +883,9 @@
    "boundElements": []
   },
   {
-   "seed": 1133,
+   "seed": 1147,
    "version": 1,
-   "versionNonce": 3399,
+   "versionNonce": 3441,
    "isDeleted": false,
    "angle": 0,
    "opacity": 100,
@@ -884,9 +956,9 @@
    ]
   },
   {
-   "seed": 1140,
+   "seed": 1154,
    "version": 1,
-   "versionNonce": 3420,
+   "versionNonce": 3462,
    "isDeleted": false,
    "angle": 0,
    "opacity": 100,
@@ -904,8 +976,8 @@
    "y": 520.0,
    "width": 149.60000000000002,
    "height": 40.0,
-   "text": "CircuitOpenError\n(no network call)",
-   "originalText": "CircuitOpenError\n(no network call)",
+   "text": "CircuitOpen\n(no network call)",
+   "originalText": "CircuitOpen\n(no network call)",
    "fontSize": 16,
    "fontFamily": 1,
    "strokeColor": "#c92a2a",
@@ -918,9 +990,9 @@
    "boundElements": []
   },
   {
-   "seed": 1147,
+   "seed": 1161,
    "version": 1,
-   "versionNonce": 3441,
+   "versionNonce": 3483,
    "isDeleted": false,
    "angle": 0,
    "opacity": 100,
@@ -946,7 +1018,7 @@
      "type": "text"
     },
     {
-     "id": "a_f_o",
+     "id": "a_f_forced",
      "type": "arrow"
     }
    ],
@@ -955,9 +1027,9 @@
    }
   },
   {
-   "seed": 1154,
+   "seed": 1168,
    "version": 1,
-   "versionNonce": 3462,
+   "versionNonce": 3504,
    "isDeleted": false,
    "angle": 0,
    "opacity": 100,
@@ -971,12 +1043,12 @@
    "link": null,
    "type": "text",
    "id": "force_t",
-   "x": 1244.4,
+   "x": 1262.0,
    "y": 165.0,
-   "width": 211.20000000000002,
+   "width": 176.0,
    "height": 40.0,
-   "text": "DynamoDB force-open flag\n(ops override)",
-   "originalText": "DynamoDB force-open flag\n(ops override)",
+   "text": "DynamoDB flag\nbreaker#<dependency>",
+   "originalText": "DynamoDB flag\nbreaker#<dependency>",
    "fontSize": 16,
    "fontFamily": 1,
    "strokeColor": "#1e1e1e",
@@ -989,9 +1061,9 @@
    "boundElements": []
   },
   {
-   "seed": 1161,
+   "seed": 1175,
    "version": 1,
-   "versionNonce": 3483,
+   "versionNonce": 3525,
    "isDeleted": false,
    "angle": 0,
    "opacity": 100,
@@ -1004,19 +1076,19 @@
    "locked": false,
    "link": null,
    "type": "arrow",
-   "id": "a_f_o",
+   "id": "a_f_forced",
    "x": 1350.0,
    "y": 230,
-   "width": 210.0,
-   "height": 139.0,
+   "width": 0.0,
+   "height": 100,
    "points": [
     [
      0.0,
      0
     ],
     [
-     -210.0,
-     139.0
+     0.0,
+     100
     ]
    ],
    "strokeColor": "#1e1e1e",
@@ -1038,87 +1110,20 @@
     "gap": 4
    },
    "endBinding": {
-    "elementId": "open",
+    "elementId": "forced",
     "fixedPoint": [
-     1,
-     0.3
+     0.5,
+     0
     ],
     "focus": 0,
     "gap": 4
    },
    "boundElements": [
     {
-     "id": "a_f_o_t",
+     "id": "a_f_forced_t",
      "type": "text"
     }
    ]
-  },
-  {
-   "seed": 1168,
-   "version": 1,
-   "versionNonce": 3504,
-   "isDeleted": false,
-   "angle": 0,
-   "opacity": 100,
-   "groupIds": [],
-   "roughness": 1,
-   "strokeWidth": 2,
-   "fillStyle": "solid",
-   "strokeStyle": "solid",
-   "frameId": null,
-   "locked": false,
-   "link": null,
-   "type": "text",
-   "id": "a_f_o_t",
-   "x": 1196.6,
-   "y": 289.5,
-   "width": 96.80000000000001,
-   "height": 20.0,
-   "text": "any state \u2192",
-   "originalText": "any state \u2192",
-   "fontSize": 16,
-   "fontFamily": 1,
-   "strokeColor": "#343a40",
-   "backgroundColor": "transparent",
-   "textAlign": "center",
-   "verticalAlign": "middle",
-   "containerId": "a_f_o",
-   "autoResize": true,
-   "lineHeight": 1.25,
-   "boundElements": []
-  },
-  {
-   "seed": 1175,
-   "version": 1,
-   "versionNonce": 3525,
-   "isDeleted": false,
-   "angle": 0,
-   "opacity": 100,
-   "groupIds": [],
-   "roughness": 1,
-   "strokeWidth": 2,
-   "fillStyle": "solid",
-   "strokeStyle": "solid",
-   "frameId": null,
-   "locked": false,
-   "link": null,
-   "type": "rectangle",
-   "id": "note",
-   "x": 80,
-   "y": 640,
-   "width": 1060,
-   "height": 110,
-   "strokeColor": "#868e96",
-   "backgroundColor": "#fff9db",
-   "boundElements": [
-    {
-     "id": "note_t",
-     "type": "text"
-    }
-   ],
-   "roundness": {
-    "type": 3
-   }
   },
   {
    "seed": 1182,
@@ -1136,13 +1141,191 @@
    "locked": false,
    "link": null,
    "type": "text",
+   "id": "a_f_forced_t",
+   "x": 1279.6,
+   "y": 270.0,
+   "width": 140.8,
+   "height": 20.0,
+   "text": "set: any state \u2192",
+   "originalText": "set: any state \u2192",
+   "fontSize": 16,
+   "fontFamily": 1,
+   "strokeColor": "#343a40",
+   "backgroundColor": "transparent",
+   "textAlign": "center",
+   "verticalAlign": "middle",
+   "containerId": "a_f_forced",
+   "autoResize": true,
+   "lineHeight": 1.25,
+   "boundElements": []
+  },
+  {
+   "seed": 1189,
+   "version": 1,
+   "versionNonce": 3567,
+   "isDeleted": false,
+   "angle": 0,
+   "opacity": 100,
+   "groupIds": [],
+   "roughness": 1,
+   "strokeWidth": 2,
+   "fillStyle": "solid",
+   "strokeStyle": "dashed",
+   "frameId": null,
+   "locked": false,
+   "link": null,
+   "type": "arrow",
+   "id": "a_forced_c",
+   "x": 1350.0,
+   "y": 460,
+   "width": 1023.0,
+   "height": 196,
+   "points": [
+    [
+     0.0,
+     0
+    ],
+    [
+     0.0,
+     150
+    ],
+    [
+     -930.0,
+     150
+    ],
+    [
+     -930.0,
+     -46
+    ],
+    [
+     -1023.0,
+     -45.5
+    ]
+   ],
+   "strokeColor": "#1e1e1e",
+   "backgroundColor": "transparent",
+   "roundness": {
+    "type": 2
+   },
+   "startArrowhead": null,
+   "endArrowhead": "arrow",
+   "lastCommittedPoint": null,
+   "elbowed": false,
+   "startBinding": {
+    "elementId": "forced",
+    "fixedPoint": [
+     0.5,
+     1
+    ],
+    "focus": 0,
+    "gap": 4
+   },
+   "endBinding": {
+    "elementId": "closed",
+    "fixedPoint": [
+     0.95,
+     0.65
+    ],
+    "focus": 0,
+    "gap": 4
+   },
+   "boundElements": [
+    {
+     "id": "a_forced_c_t",
+     "type": "text"
+    }
+   ]
+  },
+  {
+   "seed": 1196,
+   "version": 1,
+   "versionNonce": 3588,
+   "isDeleted": false,
+   "angle": 0,
+   "opacity": 100,
+   "groupIds": [],
+   "roughness": 1,
+   "strokeWidth": 2,
+   "fillStyle": "solid",
+   "strokeStyle": "solid",
+   "frameId": null,
+   "locked": false,
+   "link": null,
+   "type": "text",
+   "id": "a_forced_c_t",
+   "x": 731.0,
+   "y": 600.0,
+   "width": 308.0,
+   "height": 20.0,
+   "text": "flag cleared \u2192 closed, empty window",
+   "originalText": "flag cleared \u2192 closed, empty window",
+   "fontSize": 16,
+   "fontFamily": 1,
+   "strokeColor": "#343a40",
+   "backgroundColor": "transparent",
+   "textAlign": "center",
+   "verticalAlign": "middle",
+   "containerId": "a_forced_c",
+   "autoResize": true,
+   "lineHeight": 1.25,
+   "boundElements": []
+  },
+  {
+   "seed": 1203,
+   "version": 1,
+   "versionNonce": 3609,
+   "isDeleted": false,
+   "angle": 0,
+   "opacity": 100,
+   "groupIds": [],
+   "roughness": 1,
+   "strokeWidth": 2,
+   "fillStyle": "solid",
+   "strokeStyle": "solid",
+   "frameId": null,
+   "locked": false,
+   "link": null,
+   "type": "rectangle",
+   "id": "note",
+   "x": 80,
+   "y": 660,
+   "width": 1060,
+   "height": 110,
+   "strokeColor": "#868e96",
+   "backgroundColor": "#fff9db",
+   "boundElements": [
+    {
+     "id": "note_t",
+     "type": "text"
+    }
+   ],
+   "roundness": {
+    "type": 3
+   }
+  },
+  {
+   "seed": 1210,
+   "version": 1,
+   "versionNonce": 3630,
+   "isDeleted": false,
+   "angle": 0,
+   "opacity": 100,
+   "groupIds": [],
+   "roughness": 1,
+   "strokeWidth": 2,
+   "fillStyle": "solid",
+   "strokeStyle": "solid",
+   "frameId": null,
+   "locked": false,
+   "link": null,
+   "type": "text",
    "id": "note_t",
-   "x": 227.2,
-   "y": 665.0,
-   "width": 765.6,
+   "x": 152.39999999999998,
+   "y": 685.0,
+   "width": 915.2,
    "height": 60.0,
-   "text": "Defaults shown are configurable per downstream.  Emits metric breaker_state{dependency}\nand a structured log on every transition.  Retries never run while OPEN, and\nget_service_health exposes live state to MCP clients.",
-   "originalText": "Defaults shown are configurable per downstream.  Emits metric breaker_state{dependency}\nand a structured log on every transition.  Retries never run while OPEN, and\nget_service_health exposes live state to MCP clients.",
+   "text": "A call counts once however many attempts it took, and only a full window is judged.\nA timeout or refusal the caller's budget caused is no outcome (ADR 0020); an unreadable flag is ignored.\nEvery change is logged; get_service_health shows each breaker, its latency and the rate limiter.",
+   "originalText": "A call counts once however many attempts it took, and only a full window is judged.\nA timeout or refusal the caller's budget caused is no outcome (ADR 0020); an unreadable flag is ignored.\nEvery change is logged; get_service_health shows each breaker, its latency and the rate limiter.",
    "fontSize": 16,
    "fontFamily": 1,
    "strokeColor": "#1e1e1e",

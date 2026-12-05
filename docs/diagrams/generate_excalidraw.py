@@ -293,7 +293,7 @@ def system_architecture():
     d.zone("z_vpc", 800, 120, 700, 650, "VPC · private subnets", "compute")
     d.box("mcp", 840, 180, 230, 70, "mcp-gateway\nFastMCP", "compute")
     d.box("core", 840, 330, 230, 70, "core-api\nFastAPI", "compute")
-    d.box("sim", 840, 480, 230, 70, "screening-sim\nvendor simulator", "compute")
+    d.box("sim", 1600, 25, 230, 70, "screening-sim\nvendor simulator", "compute")
     d.box("workers", 840, 630, 230, 80, "workers\ningest · outbox · events", "compute")
     d.box("nat", 1230, 150, 220, 60, "NAT instance\nt4g.nano", "edge")
     d.box("rds", 1230, 380, 210, 100, "RDS PostgreSQL 16\n+ pgvector", "data")
@@ -316,7 +316,15 @@ def system_architecture():
         color="#c92a2a",
     )
     d.arrow("a_mcp_core", "mcp", (0.5, 1), "core", (0.5, 0), "HTTP + deadline")
-    d.arrow("a_core_sim", "core", (0.5, 1), "sim", (0.5, 0), "circuit breaker")
+    d.arrow(
+        "a_mcp_sim",
+        "mcp",
+        (0.98, 0),
+        "sim",
+        (0, 0.5),
+        "screen_entity · own breaker · quota",
+        via=((1066, 60),),
+    )
     d.arrow("a_mcp_ddb", "mcp", (1, 0.5), "ddb", (0, 0.3), "token bucket", via=((1150, 215),))
     d.arrow("a_core_rds", "core", (1, 0.5), "rds", (0, 0.5), "SQL")
     d.arrow("a_core_nat", "core", (1, 0.2), "nat", (0.5, 1), "query embed", dashed=True)
@@ -351,68 +359,76 @@ def request_lifecycle():
     d = Diagram()
     d.title(
         "One tool call — request lifecycle",
-        "Every MCP tool call crosses the same middleware pipeline in mcp-gateway",
+        "Nine gates in mcp-gateway, each refusing with its own answer; a refused call never reaches the next",
     )
     d.box("client", 40, 230, 220, 80, "MCP client\nBearer token", "client", shape="ellipse")
     row1 = [
-        ("s1", "1 · Load shedding\nin-flight check"),
-        ("s2", "2 · AuthN\nJWT via JWKS"),
-        ("s3", "3 · Rate limit\nper client · DynamoDB"),
-        ("s4", "4 · AuthZ\ntool scope check"),
-        ("s5", "5 · Deadline\nbudget set"),
+        ("s1", "1 · Load shedding\nin-flight cap", "compute"),
+        ("s2", "2 · AuthN\nJWT via JWKS", "security"),
+        ("s3", "3 · Rate limit\nprincipal + client\nweighted · DynamoDB", "compute"),
+        ("s4", "4 · AuthZ\nRole + scope", "security"),
+        ("s5", "5 · Chaos\nsigned header, only\nif CHAOS_ENABLED", "async"),
     ]
-    for i, (sid, lbl) in enumerate(row1):
-        d.box(
-            sid,
-            320 + i * 280,
-            230,
-            220,
-            80,
-            lbl,
-            "compute" if sid not in {"s2", "s4"} else "security",
-        )
+    for i, (sid, lbl, tier) in enumerate(row1):
+        d.box(sid, 320 + i * 280, 230, 220, 80, lbl, tier)
     row2 = [
-        ("s6", "6 · Tool handler\nPydantic-validated"),
-        ("s7", "7 · core-api call\ntimeout · retry · breaker"),
-        ("s8", "8 · PII masking\nby role"),
-        ("s9", "9 · Audit log\nappend-only"),
-        ("s10", "10 · Response\nstructured content"),
+        ("s6", "6 · Deadline\nmin(tool, client hint)", "compute"),
+        ("s7", "7 · Tool handler\nPydantic-validated", "compute"),
+        ("s8", "core-api call\nbulkhead · breaker\nretry · deadline", "data"),
+        ("s9", "8 · PII masking\nby Role", "security"),
+        ("s10", "9 · Audit\nevery call, hash only", "obs"),
+        ("s11", "Response\nstructured content", "client"),
     ]
-    for i, (sid, lbl) in enumerate(row2):
-        tier = {"s7": "data", "s8": "security", "s9": "obs", "s10": "client"}.get(sid, "compute")
+    for i, (sid, lbl, tier) in enumerate(row2):
         d.box(sid, 1440 - i * 280, 450, 220, 80, lbl, tier)
     d.arrow("a_c_1", "client", (1, 0.5), "s1", (0, 0.5))
     for a, b in zip(["s1", "s2", "s3", "s4"], ["s2", "s3", "s4", "s5"], strict=False):
         d.arrow(f"a_{a}_{b}", a, (1, 0.5), b, (0, 0.5))
     d.arrow("a_s5_s6", "s5", (0.5, 1), "s6", (0.5, 0))
-    for a, b in zip(["s6", "s7", "s8", "s9"], ["s7", "s8", "s9", "s10"], strict=False):
+    for a, b in zip(
+        ["s6", "s7", "s8", "s9", "s10"], ["s7", "s8", "s9", "s10", "s11"], strict=False
+    ):
         d.arrow(f"a_{a}_{b}", a, (0, 0.5), b, (1, 0.5))
-    d.arrow("a_s10_c", "s10", (0, 0.5), "client", (0.5, 1), via=((150, 490),))
+    d.arrow("a_s11_c", "s11", (0.5, 0), "client", (0.5, 1))
     errs = [
         ("e1", "s1", "503 overloaded"),
         ("e2", "s2", "401 + WWW-Authenticate\n(resource metadata)"),
         ("e3", "s3", "429 + Retry-After"),
-        ("e4", "s4", "403 insufficient_scope"),
+        ("e4", "s4", "forbidden\n(tool error)"),
     ]
     for i, (eid, sid, lbl) in enumerate(errs):
         d.box(eid, 320 + i * 280, 90, 220, 75, lbl, "security", size=16)
         d.arrow(f"a_{sid}_{eid}", sid, (0.5, 0), eid, (0.5, 1), dashed=True, color="#c92a2a")
-    d.box("e7", 1160, 610, 220, 80, "breaker open →\nfast-fail / degraded", "security")
-    d.arrow("a_s7_e7", "s7", (0.5, 1), "e7", (0.5, 0), dashed=True, color="#c92a2a")
+    d.box("e5", 1440, 90, 220, 75, "invalid header →\nignored and logged", "note", size=16)
+    d.arrow("a_s5_e5", "s5", (0.5, 0), "e5", (0.5, 1), dashed=True, color="#868e96")
+    d.box("e6", 1440, 610, 220, 80, "deadline_exceeded\nunder 450 ms left", "security")
+    d.arrow("a_s6_e6", "s6", (0.5, 1), "e6", (0.5, 0), dashed=True, color="#c92a2a")
+    d.box(
+        "e7",
+        880,
+        610,
+        220,
+        80,
+        "breaker open →\ndependency_unavailable\n(screen_entity: deferred)",
+        "security",
+    )
+    d.arrow("a_s8_e7", "s8", (0.5, 1), "e7", (0.5, 0), dashed=True, color="#c92a2a")
     d.box(
         "note",
-        320,
+        40,
         610,
-        760,
-        80,
-        "The deadline from step 5 travels with every downstream call:\neach hop gets min(remaining − margin, per-call cap)",
+        780,
+        100,
+        "One budget per call: the tool's, shortened by the client's X-Client-Timeout-Ms.\n"
+        "core-api is told the deadline less 150 ms and keeps 100 ms more, so no attempt\n"
+        "starts with 250 ms or less left. A timeout the budget caused is no breaker outcome.",
         "note",
     )
     d.text(
         "trace",
         40,
-        720,
-        "One trace ID spans steps 1–10, core-api, Postgres and OpenAI (OpenTelemetry).",
+        740,
+        "Planned (P6): one trace ID spans every gate, core-api, Postgres and OpenAI (OpenTelemetry).",
         size=16,
         color="#495057",
     )
@@ -423,25 +439,42 @@ def circuit_breaker():
     d = Diagram()
     d.title(
         "Circuit breaker — state machine",
-        "One breaker per downstream per Lambda instance; shared force-open flag in DynamoDB",
+        "One breaker per downstream per instance; an operator flag in DynamoDB forces it open on every instance",
     )
     d.box("closed", 80, 330, 260, 130, "CLOSED\ncalls flow", "obs", shape="ellipse", size=20)
     d.box("open", 880, 330, 260, 130, "OPEN\nfail fast", "security", shape="ellipse", size=20)
-    d.box("half", 480, 120, 260, 130, "HALF-OPEN\ntrial calls", "async", shape="ellipse", size=20)
+    d.box("half", 480, 120, 260, 130, "HALF-OPEN\nprobes", "async", shape="ellipse", size=20)
+    d.box(
+        "forced",
+        1220,
+        330,
+        260,
+        130,
+        "FORCED OPEN\noperator flag",
+        "data",
+        shape="ellipse",
+        size=20,
+    )
     d.arrow(
         "a_c_o",
         "closed",
         (1, 0.5),
         "open",
         (0, 0.5),
-        "failure rate ≥ 50%\nover last 20 calls (min 10)",
+        "failure rate ≥ 50% over a full window\n(core-api 20 calls · vendor 10)",
         color="#c92a2a",
     )
     d.arrow(
-        "a_o_h", "open", (0.75, 0.05), "half", (1, 0.35), "cool-down\n30 s elapsed", color="#e67700"
+        "a_o_h",
+        "open",
+        (0.75, 0.05),
+        "half",
+        (1, 0.35),
+        "open duration over\n(core-api 15 s · vendor 30 s)",
+        color="#e67700",
     )
     d.arrow(
-        "a_h_c", "half", (0, 0.5), "closed", (0.5, 0), "3 trial calls\nsucceed", color="#2f9e44"
+        "a_h_c", "half", (0, 0.5), "closed", (0.5, 0), "3 probes in a row\nsucceed", color="#2f9e44"
     )
     d.arrow(
         "a_h_o",
@@ -449,7 +482,7 @@ def circuit_breaker():
         (0.8, 0.9),
         "open",
         (0.3, 0.05),
-        "any trial\nfails",
+        "any probe\nfails",
         color="#c92a2a",
         dashed=True,
     )
@@ -459,7 +492,7 @@ def circuit_breaker():
         (0.3, 0.98),
         "closed",
         (0.7, 0.98),
-        "success or\nbelow threshold",
+        "success, or below\nthe threshold",
         via=((158, 540), (262, 540)),
         color="#2f9e44",
     )
@@ -469,21 +502,31 @@ def circuit_breaker():
         (0.3, 0.98),
         "open",
         (0.7, 0.98),
-        "CircuitOpenError\n(no network call)",
+        "CircuitOpen\n(no network call)",
         via=((958, 540), (1062, 540)),
         color="#c92a2a",
     )
-    d.box("force", 1220, 140, 260, 90, "DynamoDB force-open flag\n(ops override)", "data")
-    d.arrow("a_f_o", "force", (0.5, 1), "open", (1, 0.3), "any state →", dashed=True)
+    d.box("force", 1220, 140, 260, 90, "DynamoDB flag\nbreaker#<dependency>", "data")
+    d.arrow("a_f_forced", "force", (0.5, 1), "forced", (0.5, 0), "set: any state →", dashed=True)
+    d.arrow(
+        "a_forced_c",
+        "forced",
+        (0.5, 1),
+        "closed",
+        (0.95, 0.65),
+        "flag cleared → closed, empty window",
+        via=((1350, 610), (420, 610), (420, 414)),
+        dashed=True,
+    )
     d.box(
         "note",
         80,
-        640,
+        660,
         1060,
         110,
-        "Defaults shown are configurable per downstream.  Emits metric breaker_state{dependency}\n"
-        "and a structured log on every transition.  Retries never run while OPEN, and\n"
-        "get_service_health exposes live state to MCP clients.",
+        "A call counts once however many attempts it took, and only a full window is judged.\n"
+        "A timeout or refusal the caller's budget caused is no outcome (ADR 0020); an unreadable flag is ignored.\n"
+        "Every change is logged; get_service_health shows each breaker, its latency and the rate limiter.",
         "note",
     )
     return d
