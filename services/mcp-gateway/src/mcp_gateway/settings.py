@@ -47,6 +47,24 @@ class Settings(BaseSettings):
     core_api_breaker_window: int = Field(default=20, ge=1)
     core_api_breaker_failure_threshold: float = Field(default=0.5, gt=0, le=1)
     core_api_breaker_open_for_s: float = Field(default=15.0, gt=0)
+    screening_sim_url: str = "http://127.0.0.1:8002"
+    screening_connect_timeout_s: float = Field(default=1.0, gt=0)
+    screening_timeout_s: float = Field(default=2.0, gt=0)
+    """The HTTP client's own read, write and pool timeout: a backstop behind the policy's
+    per-attempt cap, which is what normally ends a slow call."""
+    screening_retry_base_s: float = Field(default=0.1, ge=0)
+    screening_retry_cap_s: float = Field(default=2.0, ge=0)
+    screening_attempt_cap_s: float = Field(default=1.5, gt=0)
+    screening_attempts: int = Field(default=2, ge=1)
+    """Attempts per screening, counting the first (resilience LLD §1)."""
+    screening_bulkhead: int = Field(default=8, ge=1)
+    screening_breaker_window: int = Field(default=10, ge=1)
+    screening_breaker_failure_threshold: float = Field(default=0.5, gt=0, le=1)
+    screening_breaker_open_for_s: float = Field(default=30.0, gt=0)
+    screening_rate_per_s: float = Field(default=5.0, gt=0)
+    screening_burst: int = Field(default=5, ge=1)
+    """The outbound quota toward the vendor (resilience LLD §6 layer 6): requests refilled per
+    second, and held at most. A call over it is deferred, never queued."""
     breaker_override_table: str | None = None
     """The DynamoDB table of ``breaker#<dependency>`` flags; the rate-limit table when unset."""
     breaker_override_ttl_s: float = Field(default=5.0, gt=0)
