@@ -73,6 +73,9 @@ services:
       args: { SERVICE: screening-sim }
     image: ledgerlens/screening-sim:local
     ports: ["127.0.0.1:${SCREENING_PORT:-8702}:8080"]
+    environment:
+      <<: *env
+      CHAOS_ADMIN_ENABLED: "true"  # the port is bound to loopback; never set on Lambda
 
   mcp-gateway:
     <<: *service
