@@ -19,3 +19,7 @@ class CircuitOpen(ResilienceError):  # noqa: N818 (the LLD's name for it)
     def __init__(self, message: str, *, forced: bool = False) -> None:
         super().__init__(message)
         self.forced = forced  # an operator forced it open, rather than failures tripping it
+
+
+class BulkheadFull(ResilienceError):  # noqa: N818 (the LLD's name for it)
+    """Every slot for this dependency is taken, so the call was refused rather than queued."""
