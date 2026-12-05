@@ -6,7 +6,7 @@ import pytest
 from fake_time import FakeClock
 
 from kosha_resilience.breaker import ALLOWED_TRANSITIONS, BreakerState, CircuitBreaker
-from kosha_resilience.errors import CircuitOpen
+from kosha_resilience.errors import CircuitOpen, DeadlineExceeded
 
 pytestmark = pytest.mark.anyio
 
@@ -344,3 +344,33 @@ def test_the_transitions_in_code_are_exactly_the_edges_of_the_lld_diagram() -> N
 
     assert edges, "no edges parsed: the diagram or this pattern changed"
     assert {(before.value, after.value) for before, after in ALLOWED_TRANSITIONS} == edges
+
+
+async def _out_of_time() -> str:
+    msg = "the request budget ran out"
+    raise DeadlineExceeded(msg)
+
+
+async def test_a_spent_budget_inside_a_probe_says_nothing_about_the_dependency() -> None:
+    circuit = await _half_open(FakeClock())
+
+    for _ in range(3):  # three "probes" that never reached the dependency
+        with pytest.raises(DeadlineExceeded):
+            await circuit.call(_out_of_time)
+
+    assert circuit.state is BreakerState.HALF_OPEN  # it used to close with no real probe
+    await _run(circuit, "sss")  # the probe slots were given back, so real probes still count
+    assert circuit.state is BreakerState.CLOSED
+
+
+async def test_a_spent_budget_does_not_dilute_the_window_of_a_closed_breaker() -> None:
+    circuit = breaker()
+    await _run(circuit, "ff")
+
+    for _ in range(2):  # recorded as healthy answers these would fill the window: f, f, s, s
+        with pytest.raises(DeadlineExceeded):
+            await circuit.call(_out_of_time)
+
+    assert circuit.state is BreakerState.CLOSED
+    await _run(circuit, "ff")  # the window is still f, f, f, f
+    assert circuit.state is BreakerState.OPEN

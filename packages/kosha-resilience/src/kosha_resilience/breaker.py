@@ -6,7 +6,7 @@ from collections import deque
 from collections.abc import Awaitable, Callable
 from enum import StrEnum
 
-from kosha_resilience.errors import CircuitOpen
+from kosha_resilience.errors import CircuitOpen, DeadlineExceeded
 
 logger = logging.getLogger(__name__)
 
@@ -125,11 +125,19 @@ class CircuitBreaker:
         ):
             msg = f"the circuit for {self.name} is open"
             raise CircuitOpen(msg)
-        if state is BreakerState.HALF_OPEN:
+        probing = state is BreakerState.HALF_OPEN
+        if probing:
             self._probes_admitted += 1
         epoch = self._epoch
         try:
             result = await call()
+        except DeadlineExceeded:
+            # The caller's budget ran out before the dependency could answer: it says nothing
+            # about the dependency, so it is neither a success nor a failure, and a probe
+            # slot it took goes back so the breaker cannot wedge half-open.
+            if probing and epoch == self._epoch and self._probes_admitted > 0:
+                self._probes_admitted -= 1
+            raise
         except Exception as exc:
             self._record(failed=self._is_failure(exc), epoch=epoch)
             raise
