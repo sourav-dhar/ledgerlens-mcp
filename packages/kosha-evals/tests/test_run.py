@@ -2,6 +2,7 @@
 averaged overall and per kind of question, and held to thresholds."""
 
 from collections.abc import Sequence
+from pathlib import Path
 
 import pytest
 
@@ -89,3 +90,10 @@ def test_a_run_fails_below_its_thresholds_or_when_any_search_degraded(
 
     # MRR here is (1 + 1/3) / 2 = 0.667 when both are found.
     assert scores.failures(Thresholds(recall_at_5=0.85, mrr=0.60)) == list(failed)
+
+
+def test_a_malformed_golden_file_is_named_in_the_error(tmp_path: Path) -> None:
+    (tmp_path / "broken.yaml").write_text("- id: x-1\n  question: Why?\n  kind: guess\n", "utf-8")
+
+    with pytest.raises(ValueError, match=r"broken\.yaml"):
+        load(tmp_path)

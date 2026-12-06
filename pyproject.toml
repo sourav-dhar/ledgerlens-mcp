@@ -24,6 +24,11 @@ dev = [
     "types-pyyaml>=6.0",
     "types-reportlab>=5.1.0.20261204",
 ]
+# Only the evaluation workflow installs DeepEval (`uv sync --group answers`): a large tree
+# that nothing at runtime or in the gate needs (kosha_evals/deepeval_judge.py).
+answers = [
+    "deepeval==4.3.7",
+]
 docs = [
     "mkdocs-material",
     "pymdown-extensions",
@@ -86,7 +91,7 @@ docstring-code-format = true
 pythonVersion = "3.13"
 typeCheckingMode = "strict"
 include = ["services", "packages", "tests"]
-exclude = ["**/.venv", "**/__pycache__"]
+exclude = ["**/.venv", "**/__pycache__", "packages/kosha-evals/src/kosha_evals/deepeval_judge.py"]
 # Shared test helpers, importable because pytest's `pythonpath` adds the same directory.
 extraPaths = ["tests/support"]
 reportMissingTypeStubs = false
@@ -108,7 +113,7 @@ branch = true
 source_pkgs = ["kosha_domain", "kosha_datagen", "kosha_corpus", "kosha_embeddings", "kosha_evals", "ingest_worker", "embeddings_sim", "kosha_resilience", "core_api", "mcp_gateway", "screening_sim"]
 # Alembic runs env.py and the revisions (literal DDL) against a real database; the
 # integration suite asserts what they create, which line coverage cannot express.
-omit = ["**/tests/**", "**/migrations/env.py", "**/migrations/versions/*"]
+omit = ["**/tests/**", "**/migrations/env.py", "**/migrations/versions/*", "**/kosha_evals/deepeval_judge.py"]
 
 [tool.coverage.report]
 show_missing = true
@@ -135,6 +140,7 @@ docs = { cmd = "mkdocs serve", help = "Preview the docs site" }
 corpus-load = { cmd = "python -m ingest_worker load corpus", help = "Ingest and embed corpus/ into $DATABASE_URL through the ingestion pipeline (repeatable: a document already stored with its vectors is skipped)", env = { DATABASE_URL.default = "postgresql://kosha:kosha-local-only@127.0.0.1:55432/kosha", EMBEDDINGS_BASE_URL.default = "http://127.0.0.1:8703/v1", OPENAI_API_KEY.default = "local-simulator" } }
 corpus-upload = { cmd = "python -m ingest_worker upload corpus", help = "Put corpus/ in the local stack's corpus bucket; its notifications queue each file for the ingest worker", env = { AWS_ENDPOINT_URL.default = "http://127.0.0.1:4566", AWS_DEFAULT_REGION.default = "eu-north-1", AWS_ACCESS_KEY_ID.default = "test", AWS_SECRET_ACCESS_KEY.default = "test" } }
 redrive = { cmd = "python -m ingest_worker redrive", help = "Move the messages parked in the ingest dead-letter queue back to the queue, once the cause is fixed", env = { AWS_ENDPOINT_URL.default = "http://127.0.0.1:4566", AWS_DEFAULT_REGION.default = "eu-north-1", AWS_ACCESS_KEY_ID.default = "test", AWS_SECRET_ACCESS_KEY.default = "test", INGEST_QUEUE_URL.default = "http://127.0.0.1:4566/000000000000/kosha-ingest", INGEST_DLQ_URL.default = "http://127.0.0.1:4566/000000000000/kosha-ingest-dlq" } }
+evals = { cmd = "python -m kosha_evals retrieval --ablations --out evals-out", help = "Ask every golden question of the running stack (after poe seed, before poe test-e2e), score retrieval against the gates, compare the ablations, and write evals-out/retrieval.md", env = { DATABASE_URL.default = "postgresql://kosha:kosha-local-only@127.0.0.1:55432/kosha", EMBEDDINGS_BASE_URL.default = "http://127.0.0.1:8703/v1" } }
 embeddings-record = { cmd = "python scripts/record_embeddings.py", help = "Record the vectors the embeddings simulator replays, embedding what is missing with the real OpenAI API (OPENAI_API_KEY; a few cents for the whole corpus)" }
 corpus-build = { cmd = "python -m kosha_corpus --out corpus", help = "Render the knowledge-base corpus into corpus/ from its sources (committed; CI fails if it is stale)" }
 readme-assets = { cmd = "python scripts/readme_assets.py", help = "Regenerate the README's figures (version, tool and ADR counts are read from the repo)" }

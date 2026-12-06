@@ -146,6 +146,18 @@ jobs:
           uv run poe corpus-load
       - name: Start the services
         run: docker compose up --build -d --wait
+      - name: Evaluate retrieval against the golden questions
+        # Before the end-to-end tests write their own documents, so every run ranks the same
+        # corpus with the same recorded vectors and the scores are reproducible (RAG LLD §5).
+        run: |
+          uv run poe evals
+          cat evals-out/retrieval.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: retrieval-evaluation
+          path: evals-out/
+          if-no-files-found: ignore
       - name: Run the end-to-end tests
         run: uv run poe test-e2e
       - name: Container logs

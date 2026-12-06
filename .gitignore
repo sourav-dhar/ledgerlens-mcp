@@ -43,3 +43,6 @@ Thumbs.db
 
 # Browser-automation scratch (screenshots, snapshots)
 .playwright-mcp/
+
+# RAG evaluation output (poe evals)
+evals-out/
