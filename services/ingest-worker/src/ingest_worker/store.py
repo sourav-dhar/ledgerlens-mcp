@@ -6,6 +6,7 @@ ones, never a mix, and a new effective version and its predecessor's demotion to
 commit together, so a document never has two effective versions or none.
 """
 
+import logging
 from collections.abc import Callable, Sequence
 from enum import StrEnum
 
@@ -13,9 +14,12 @@ import psycopg
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
-from ingest_worker.prepare import PreparedDocument
+from ingest_worker.prepare import ChunkRecord, PreparedDocument
+from ingest_worker.scan import SCANNER
 from kosha_domain.ids import IdPrefix, new_id
 from kosha_domain.vocabulary import DocumentStatus
+
+logger = logging.getLogger(__name__)
 
 ROLE = "kosha_ingest"
 CONSUMER = "ingest-worker"
@@ -43,7 +47,10 @@ def _version_key(version: str) -> tuple[int, ...]:
 _FIND = """
     SELECT d.doc_id, d.sha256,
            EXISTS (SELECT 1 FROM kb.chunks c WHERE c.doc_id = d.doc_id AND c.embedding IS NULL)
-               AS missing_vectors
+               AS missing_vectors,
+           EXISTS (SELECT 1 FROM kb.chunks c WHERE c.doc_id = d.doc_id
+                   AND c.metadata->>'scanner' IS DISTINCT FROM %(scanner)s)
+               AS stale_scan
     FROM kb.documents d
     WHERE d.doc_code = %(doc_code)s AND d.version = %(version)s
     FOR UPDATE OF d
@@ -131,6 +138,25 @@ def _literal(vector: Sequence[float]) -> str:
     return "[" + ",".join(repr(float(value)) for value in vector) + "]"
 
 
+def _scan_metadata(chunk: ChunkRecord) -> dict[str, object]:
+    """What the injection scanner found in ``chunk``, as stored in ``kb.chunks.metadata``
+    (RAG LLD §4); core-api reports ``injection_suspect`` with every passage."""
+    found: dict[str, object] = {"scanner": SCANNER, "injection_suspect": chunk.injection_suspect}
+    if chunk.injection_signals:
+        found["injection_signals"] = list(chunk.injection_signals)
+    return found
+
+
+def _rescan(conn: psycopg.Connection, doc_id: str, prepared: PreparedDocument) -> None:
+    """Replace the scanner's marks on an unchanged document's chunks, keeping its text and
+    vectors: a better scanner reaches stored documents without paying to embed them again."""
+    conn.cursor().executemany(
+        "UPDATE kb.chunks SET metadata = metadata || %s WHERE doc_id = %s AND chunk_index = %s",
+        [(Jsonb(_scan_metadata(c)), doc_id, c.chunk_index) for c in prepared.chunks],
+    )
+    logger.info("%s@%s rescanned", prepared.document.doc_code, prepared.document.version)
+
+
 def needs_write(conn: psycopg.Connection, prepared: PreparedDocument) -> bool:
     """Whether ``ingest`` would write anything for ``prepared``: no stored version with these
     bytes, or one with chunks still waiting for vectors. Callers ask before paying to embed;
@@ -185,6 +211,7 @@ def ingest(
     params: dict[str, object] = {
         "doc_code": record.doc_code,
         "version": record.version,
+        "scanner": SCANNER,
         "title": record.title,
         "department": record.department.value,
         "doc_type": record.doc_type.value,
@@ -221,6 +248,8 @@ def ingest(
             and found["sha256"] == prepared.sha256
             and not (found["missing_vectors"] and vectors is not None)
         ):
+            if found["stale_scan"]:
+                _rescan(conn, found["doc_id"], prepared)
             return Outcome.UNCHANGED
         params["status"], params["supersedes_doc_id"], following = _settle_versions(conn, prepared)
         if found is None:
@@ -249,7 +278,7 @@ def ingest(
                         chunk.section_path,
                         chunk.content,
                         chunk.token_count,
-                        Jsonb({}),
+                        Jsonb(_scan_metadata(chunk)),
                         None if vectors is None else _literal(vectors[chunk.chunk_index]),
                     )
                     for chunk in prepared.chunks

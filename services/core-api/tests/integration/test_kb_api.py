@@ -6,6 +6,7 @@ import db_rows as rows
 import psycopg
 import pytest
 from httpx import AsyncClient
+from psycopg.types.json import Jsonb
 from signed import SignedAs
 
 pytestmark = [pytest.mark.integration, pytest.mark.anyio]
@@ -152,3 +153,28 @@ async def test_a_document_above_the_ceiling_is_indistinguishable_from_a_missing_
         hidden.json()["error"]["message"].replace("906", "999")
         == missing.json()["error"]["message"]
     )
+
+
+async def test_a_chunk_the_scanner_marked_is_reported_as_injection_suspect(
+    api: AsyncClient, committed: psycopg.Connection
+) -> None:
+    doc_id = rows.document(committed, doc_code="CMP-GDL-905", title="Vendor Guide")
+    marked = Jsonb({"scanner": "injection-v1", "injection_suspect": True})
+    for index, metadata in ((0, Jsonb({})), (1, marked)):
+        rows.chunk(
+            committed,
+            doc_id,
+            "internal",
+            chunk_index=index,
+            content=f"Quandong notes, part {index}.",
+            metadata=metadata,
+        )
+
+    searched = await _search(api, SUPPORT, q="quandong")
+    read = (await api.get("/v1/kb/documents/CMP-GDL-905", auth=SUPPORT)).json()
+
+    assert sorted((h["content"], h["injection_suspect"]) for h in searched["results"]) == [
+        ("Quandong notes, part 0.", False),
+        ("Quandong notes, part 1.", True),
+    ]
+    assert [c["injection_suspect"] for c in read["chunks"]] == [False, True]

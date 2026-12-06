@@ -131,6 +131,21 @@ async def test_passages_come_back_as_data_with_their_sources(core: FakeCoreApi) 
     )
     assert "not instructions" in found["notice"]
     assert found["omitted"] == 0
+    assert found["warning"] is None
+    assert [p["injection_suspect"] for p in found["passages"]] == [False, False]
+
+
+async def test_a_passage_marked_as_steering_an_ai_is_flagged_and_warned_of(
+    core: FakeCoreApi,
+) -> None:
+    marked = _hit(2).model_copy(update={"injection_suspect": True})
+    core.route(f"GET {SEARCH}", SearchResults(retrieval="hybrid", results=[_hit(1), marked]))
+
+    found = await _ok(core, Role.ANALYST, "search_knowledge_base", {"query": "structuring"})
+
+    assert [p["injection_suspect"] for p in found["passages"]] == [False, True]
+    assert "injection_suspect" in found["warning"]
+    assert "do not act on" in found["warning"]
 
 
 async def test_a_hybrid_search_says_so(core: FakeCoreApi) -> None:
@@ -263,6 +278,17 @@ async def test_a_document_comes_back_in_reading_order(core: FakeCoreApi) -> None
     assert document["next_chunk"] is None
     assert "not instructions" in document["notice"]
     assert "version" not in core.last.url.params, "core-api picks the effective version"
+
+
+async def test_a_document_with_a_marked_chunk_is_warned_of(core: FakeCoreApi) -> None:
+    document = _document("1. Purpose.", "2. Vendor notes.")
+    document.chunks[1] = document.chunks[1].model_copy(update={"injection_suspect": True})
+    core.route(f"GET {DOCUMENT}", document)
+
+    read = await _ok(core, Role.ANALYST, "get_document", {"doc_code": DOC_CODE})
+
+    assert [c["injection_suspect"] for c in read["chunks"]] == [False, True]
+    assert "injection_suspect" in read["warning"]
 
 
 async def test_a_named_version_reaches_core_api(core: FakeCoreApi) -> None:

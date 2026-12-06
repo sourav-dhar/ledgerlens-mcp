@@ -224,8 +224,8 @@ Encoding: `base64url(json(payload)) + "." + base64url(sig)`. Verification failur
 | `screen_entity` | `screening:run` | n/a | Own breaker, bulkhead and outbound quota; `status: deferred` with a `reason` and `retry_after_s` when the vendor cannot be asked now (never an error); the name is validated, never echoed, and never stored in clear (the audit keeps only a hash of the arguments) |
 | `raise_dispute` | `disputes:write` | n/a | Idempotent (`idempotency_key`, `replayed` on a retry), confirmed by the user (ADR 0017), audited, emits outbox event; amounts with `*_display` |
 | `flag_transaction_for_review` | `reviews:write` | n/a | Idempotent, confirmed by the user (ADR 0017), audited, marks the Transaction flagged, emits outbox event |
-| `search_knowledge_base` | `kb:read` | n/a | Role's ceiling enforced by RLS; best-first passages with citations under a reference-only `notice`; at most 8 passages and 12 KB (`omitted` counts the rest; RAG LLD §4) |
-| `get_document` | `kb:read` | n/a | Same ceiling; a Document above it reads as not found; read in windows of chunks under 12 KB (`from_chunk` / `next_chunk`) |
+| `search_knowledge_base` | `kb:read` | n/a | Role's ceiling enforced by RLS; best-first passages with citations under a reference-only `notice`; a passage the ingestion scanner marked carries `injection_suspect: true` and the result a `warning` (RAG LLD §4); at most 8 passages and 12 KB (`omitted` counts the rest; RAG LLD §4) |
+| `get_document` | `kb:read` | n/a | Same ceiling; a Document above it reads as not found; read in windows of chunks under 12 KB (`from_chunk` / `next_chunk`); a marked chunk is flagged and warned of as in search |
 | `get_service_health` | `customers:read` | n/a | Breaker states, dependency latency |
 
 ## 7. Masking rules

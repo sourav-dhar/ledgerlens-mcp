@@ -14,6 +14,7 @@ import db_rows as rows
 import psycopg
 import pytest
 from httpx import ASGITransport, AsyncClient
+from psycopg.types.json import Jsonb
 from signed import SignedAs
 
 from core_api.app import create_app
@@ -80,7 +81,14 @@ def marketing(api_database_url: str) -> Iterator[dict[str, str]]:
             ("vector", "Seasonal fruit promotions need sign-off.", _vector(a7=1.0, a4=0.2)),
         ):
             doc_id = rows.document(db, department="marketing", title=f"Offer {name}")
-            rows.chunk(db, doc_id, "internal", content=content, embedding=vector)
+            rows.chunk(
+                db,
+                doc_id,
+                "internal",
+                content=content,
+                embedding=vector,
+                metadata=Jsonb({"injection_suspect": name == "vector"}),
+            )
             [(code,)] = db.execute(
                 "SELECT doc_code FROM kb.documents WHERE doc_id = %s", [doc_id]
             ).fetchall()
@@ -109,6 +117,7 @@ async def test_both_lists_are_fused_by_reciprocal_rank(
     found = [(str(r["doc_code"]), round(float(r["score"]), 5)) for r in body["results"]]
     # k = 60. "both" is first in both lists; "text" second by words and third by meaning;
     # "vector" second by meaning and absent from the words.
+    assert [r["injection_suspect"] for r in body["results"]] == [False, False, True]
     assert found == [
         (marketing["both"], round(1 / 61 + 1 / 61, 5)),
         (marketing["text"], round(1 / 62 + 1 / 63, 5)),

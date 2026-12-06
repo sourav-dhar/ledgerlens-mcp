@@ -238,6 +238,10 @@ _Avoid_: Snippet, fragment
 Where a Chunk sits in its Document: ancestors by number and the innermost heading in full, joined by ›, as in `4 › 4.2 Enhanced Due Diligence`. A citation names its innermost number (`kb://compliance/CMP-SOP-004#4.2`).
 _Avoid_: Breadcrumb, anchor
 
+**Injection suspect**:
+A Chunk the ingestion scanner marked because its text appears written to instruct an AI system that reads it (RAG LLD §4). It is still stored and retrievable; the gateway flags it and adds a warning.
+_Avoid_: Malicious chunk, poisoned document (the mark is a heuristic, not a verdict)
+
 **Ingestion**:
 The only way a Document reaches the knowledge base: parse, chunk, embed and upsert, as the `kosha_ingest` database role.
 _Avoid_: Import, seeding (the seed loader never writes the knowledge base)
