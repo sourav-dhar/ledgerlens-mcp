@@ -6,7 +6,9 @@ name: Evaluation (OpenAI)
 #   - the contextual-prefix ablation, with the whole corpus embedded live both ways;
 #   - answer quality: an answer written from each question's passages, judged by DeepEval,
 #     with the mean faithfulness gated at 0.90.
-# It runs when retrieval's inputs change on main, and on demand: a run costs about US$0.50.
+# It runs when retrieval's inputs change on main (not for a release's version bumps, nor
+# for an edit to this file, which the pull request's free check covers), and on demand: a run
+# costs about US$0.50.
 
 on:
   push:
@@ -19,7 +21,6 @@ on:
       - services/core-api/src/core_api/repositories/kb.py
       - services/embeddings-sim/src/embeddings_sim/recordings/**
       - services/ingest-worker/src/ingest_worker/**
-      - .github/workflows/evals.yml
   workflow_dispatch:
   pull_request:
     # Only the free check below runs on a pull request: it builds the judge, calls nothing.
@@ -33,9 +34,10 @@ permissions:
   contents: read
 
 concurrency:
-  # One run at a time: each one pays for its OpenAI calls.
-  group: evals
-  cancel-in-progress: false
+  # One paid run at a time; a pull request's free check has a group of its own, so it never
+  # waits behind (or is replaced by) a paid run.
+  group: evals-${{ github.event_name == 'pull_request' && github.ref || 'live' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   FORCE_COLOR: "1"
@@ -65,7 +67,11 @@ jobs:
 
   live:
     name: Drift, prefix ablation and answers
-    if: ${{ github.event_name != 'pull_request' }}
+    # Not on a pull request, and not for release-please's version bumps: they change no code.
+    if: >-
+      ${{ github.event_name != 'pull_request'
+      && !startsWith(github.event.head_commit.message, 'chore(main): release')
+      && !startsWith(github.event.head_commit.message, 'build: sync uv.lock') }}
     needs: judge
     runs-on: ubuntu-24.04
     timeout-minutes: 60
