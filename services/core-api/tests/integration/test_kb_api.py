@@ -188,4 +188,39 @@ async def test_a_question_asked_in_full_is_searched(
 
     body = await _search(api, SUPPORT, q=question)
 
-    assert [r["doc_code"] for r in body["results"]] == ["CMP-SOP-906"]
+    # Other tests' documents share words such as "escalate"; this one has every word.
+    assert body["results"][0]["doc_code"] == "CMP-SOP-906"
+
+
+async def test_words_alone_find_a_passage_that_answers_only_part_of_the_question(
+    api: AsyncClient, committed: psycopg.Connection
+) -> None:
+    _doc(committed, "nance", doc_code="CMP-SOP-907")
+
+    body = await _search(api, SUPPORT, q="When should nance alerts be escalated, and who decides?")
+
+    assert body["results"][0]["doc_code"] == "CMP-SOP-907"  # "decides" is in no passage
+
+
+async def test_a_passage_with_more_of_the_question_ranks_first(
+    api: AsyncClient, committed: psycopg.Connection
+) -> None:
+    # In legal, which no other test here writes, so the ranking is these two documents'.
+    _doc(committed, "mabolo", doc_code="LGL-SOP-908", department="legal")
+    doc_id = rows.document(committed, doc_code="LGL-SOP-909", department="legal")
+    rows.chunk(committed, doc_id, "internal", chunk_index=0, content="Mabolo season notes.")
+
+    body = await _search(api, SUPPORT, q="who receives escalated mabolo alerts", department="legal")
+
+    # Mabolo, escalate and alert, then mabolo alone: both found, the fuller match first.
+    assert [r["doc_code"] for r in body["results"]] == ["LGL-SOP-908", "LGL-SOP-909"]
+
+
+async def test_an_excluded_word_still_excludes(
+    api: AsyncClient, committed: psycopg.Connection
+) -> None:
+    _doc(committed, "ugli", doc_code="CMP-SOP-910")
+
+    body = await _search(api, SUPPORT, q="ugli -alerts")
+
+    assert body["results"] == []

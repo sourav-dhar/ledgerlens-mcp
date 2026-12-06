@@ -13,12 +13,26 @@ from core_api.db import Connection
 from core_api.schemas.kb import DocumentChunk, KbDocument, SearchHit
 from kosha_domain.vocabulary import Department
 
+# The fallback's words, any of which may match (ADR 0022): a question asked in full shares
+# only some words with the passage that answers it, and requiring all of them (websearch's
+# AND) found almost nothing when embeddings were unavailable (recall@5 0.03; any word: 0.55).
+# ts_rank_cd still ranks a passage covering more of them first. Quoted phrases stay phrases; a
+# query that excludes a word keeps websearch's meaning, since "or not this word" would match
+# nearly everything. Hybrid search keeps requiring every word: there the words half is a
+# precision signal beside the vectors, and any-word matching lowered its recall@5.
+_ANY_WORD = """
+    CASE WHEN strpos(websearch_to_tsquery('english', %(q)s)::text, '!') > 0
+         THEN websearch_to_tsquery('english', %(q)s)
+         ELSE replace(websearch_to_tsquery('english', %(q)s)::text, ' & ', ' | ')::tsquery
+    END
+"""
+
 # Full text alone: the degraded path, and the only one when no embedder is configured.
-_SEARCH = """
-    WITH params AS (SELECT websearch_to_tsquery('english', %(q)s) AS tsq)
+_SEARCH = f"""
+    WITH params AS (SELECT {_ANY_WORD} AS tsq)
     SELECT d.doc_code, d.title, d.version, d.effective_date, d.department,
            c.classification, c.section_path, c.content,
-           c.metadata @> '{"injection_suspect": true}' AS injection_suspect,
+           c.metadata @> '{{"injection_suspect": true}}' AS injection_suspect,
            ts_rank_cd(c.tsv, p.tsq)::float8 AS score
     FROM kb.chunks c
     JOIN kb.documents d USING (doc_id)
@@ -28,7 +42,7 @@ _SEARCH = """
       AND (%(departments)s::text[] IS NULL OR d.department::text = ANY(%(departments)s))
     ORDER BY score DESC, d.doc_code, c.chunk_index
     LIMIT %(limit)s
-"""
+"""  # noqa: S608 (a constant fragment is interpolated, never input)
 
 # RAG LLD §2: the 50 nearest chunks by cosine distance and the 50 best by ts_rank_cd, each
 # numbered by rank, fused by reciprocal rank. Row-level security filters every CTE, so the
