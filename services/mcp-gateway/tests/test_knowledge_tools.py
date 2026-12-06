@@ -280,6 +280,20 @@ async def test_a_document_comes_back_in_reading_order(core: FakeCoreApi) -> None
     assert "version" not in core.last.url.params, "core-api picks the effective version"
 
 
+async def test_no_warning_is_given_for_a_marked_passage_the_budget_left_out(
+    core: FakeCoreApi,
+) -> None:
+    big = _hit(1, "Escalate structuring alerts. " * 300)
+    marked = _hit(2).model_copy(update={"injection_suspect": True})
+    core.route(f"GET {SEARCH}", SearchResults(retrieval="hybrid", results=[big, big, marked]))
+
+    found = await _ok(core, Role.ANALYST, "search_knowledge_base", {"query": "structuring"})
+
+    assert found["omitted"] >= 1
+    assert not [p for p in found["passages"] if p["injection_suspect"]]
+    assert found["warning"] is None
+
+
 async def test_a_document_with_a_marked_chunk_is_warned_of(core: FakeCoreApi) -> None:
     document = _document("1. Purpose.", "2. Vendor notes.")
     document.chunks[1] = document.chunks[1].model_copy(update={"injection_suspect": True})

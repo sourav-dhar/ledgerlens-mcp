@@ -17,7 +17,7 @@ _SEARCH = """
     WITH params AS (SELECT websearch_to_tsquery('english', %(q)s) AS tsq)
     SELECT d.doc_code, d.title, d.version, d.effective_date, d.department,
            c.classification, c.section_path, c.content,
-           coalesce((c.metadata->>'injection_suspect')::boolean, false) AS injection_suspect,
+           c.metadata @> '{"injection_suspect": true}' AS injection_suspect,
            ts_rank_cd(c.tsv, p.tsq)::float8 AS score
     FROM kb.chunks c
     JOIN kb.documents d USING (doc_id)
@@ -74,7 +74,7 @@ _HYBRID = """
     )
     SELECT d.doc_code, d.title, d.version, d.effective_date, d.department,
            c.classification, c.section_path, c.content, f.score,
-           coalesce((c.metadata->>'injection_suspect')::boolean, false) AS injection_suspect
+           c.metadata @> '{"injection_suspect": true}' AS injection_suspect
     FROM fused f
     JOIN kb.chunks c USING (chunk_id)
     JOIN kb.documents d USING (doc_id)
@@ -92,7 +92,7 @@ _DOCUMENT = """
 
 _CHUNKS = """
     SELECT c.chunk_index, c.section_path, c.content,
-           coalesce((c.metadata->>'injection_suspect')::boolean, false) AS injection_suspect
+           c.metadata @> '{"injection_suspect": true}' AS injection_suspect
     FROM kb.chunks c
     WHERE c.doc_id = %s
     ORDER BY c.chunk_index

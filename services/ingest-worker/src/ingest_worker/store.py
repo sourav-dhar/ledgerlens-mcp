@@ -14,8 +14,8 @@ import psycopg
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
-from ingest_worker.prepare import ChunkRecord, PreparedDocument
-from ingest_worker.scan import SCANNER
+from ingest_worker.prepare import PreparedDocument
+from ingest_worker.scan import SCANNER_VERSION, chunk_signals, is_suspect
 from kosha_domain.ids import IdPrefix, new_id
 from kosha_domain.vocabulary import DocumentStatus
 
@@ -49,7 +49,7 @@ _FIND = """
            EXISTS (SELECT 1 FROM kb.chunks c WHERE c.doc_id = d.doc_id AND c.embedding IS NULL)
                AS missing_vectors,
            EXISTS (SELECT 1 FROM kb.chunks c WHERE c.doc_id = d.doc_id
-                   AND c.metadata->>'scanner' IS DISTINCT FROM %(scanner)s)
+                   AND coalesce((c.metadata->>'scanner_version')::int, 0) < %(scanner_version)s)
                AS stale_scan
     FROM kb.documents d
     WHERE d.doc_code = %(doc_code)s AND d.version = %(version)s
@@ -138,23 +138,32 @@ def _literal(vector: Sequence[float]) -> str:
     return "[" + ",".join(repr(float(value)) for value in vector) + "]"
 
 
-def _scan_metadata(chunk: ChunkRecord) -> dict[str, object]:
-    """What the injection scanner found in ``chunk``, as stored in ``kb.chunks.metadata``
-    (RAG LLD §4); core-api reports ``injection_suspect`` with every passage."""
-    found: dict[str, object] = {"scanner": SCANNER, "injection_suspect": chunk.injection_suspect}
-    if chunk.injection_signals:
-        found["injection_signals"] = list(chunk.injection_signals)
-    return found
+def _marks(signals: Sequence[str]) -> dict[str, object]:
+    """What the injection scanner found in a chunk, as stored in ``kb.chunks.metadata`` (RAG
+    LLD §4); core-api reports ``injection_suspect`` with every passage. Every key is written
+    every time, so a rescan replaces what an older scanner found rather than adding to it."""
+    return {
+        "scanner_version": SCANNER_VERSION,
+        "injection_suspect": is_suspect(signals),
+        "injection_signals": list(signals),
+    }
 
 
-def _rescan(conn: psycopg.Connection, doc_id: str, prepared: PreparedDocument) -> None:
-    """Replace the scanner's marks on an unchanged document's chunks, keeping its text and
-    vectors: a better scanner reaches stored documents without paying to embed them again."""
+def _rescan(conn: psycopg.Connection, doc_id: str, title: str) -> None:
+    """Scan an unchanged document's stored chunks again with this scanner, keeping their
+    text and vectors: a better scanner reaches stored documents without paying to embed them
+    again. The stored rows are what callers read, so they are what is scanned, by id."""
+    stored = conn.execute(
+        "SELECT chunk_id, section_path, content FROM kb.chunks WHERE doc_id = %s", [doc_id]
+    ).fetchall()
     conn.cursor().executemany(
-        "UPDATE kb.chunks SET metadata = metadata || %s WHERE doc_id = %s AND chunk_index = %s",
-        [(Jsonb(_scan_metadata(c)), doc_id, c.chunk_index) for c in prepared.chunks],
+        "UPDATE kb.chunks SET metadata = metadata || %s WHERE chunk_id = %s",
+        [
+            (Jsonb(_marks(chunk_signals(title, section_path, content))), chunk_id)
+            for chunk_id, section_path, content in stored
+        ],
     )
-    logger.info("%s@%s rescanned", prepared.document.doc_code, prepared.document.version)
+    logger.info("rescanned %d chunks of %s", len(stored), doc_id)
 
 
 def needs_write(conn: psycopg.Connection, prepared: PreparedDocument) -> bool:
@@ -211,7 +220,7 @@ def ingest(
     params: dict[str, object] = {
         "doc_code": record.doc_code,
         "version": record.version,
-        "scanner": SCANNER,
+        "scanner_version": SCANNER_VERSION,
         "title": record.title,
         "department": record.department.value,
         "doc_type": record.doc_type.value,
@@ -249,7 +258,7 @@ def ingest(
             and not (found["missing_vectors"] and vectors is not None)
         ):
             if found["stale_scan"]:
-                _rescan(conn, found["doc_id"], prepared)
+                _rescan(conn, found["doc_id"], prepared.document.title)
             return Outcome.UNCHANGED
         params["status"], params["supersedes_doc_id"], following = _settle_versions(conn, prepared)
         if found is None:
@@ -278,7 +287,7 @@ def ingest(
                         chunk.section_path,
                         chunk.content,
                         chunk.token_count,
-                        Jsonb(_scan_metadata(chunk)),
+                        Jsonb(_marks(chunk.injection_signals)),
                         None if vectors is None else _literal(vectors[chunk.chunk_index]),
                     )
                     for chunk in prepared.chunks

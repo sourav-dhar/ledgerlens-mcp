@@ -274,3 +274,28 @@ async def test_a_document_scanned_by_an_older_scanner_is_rescanned_without_a_rew
     after = await _get(api, "/v1/kb/documents/CMP-SOP-959")
     assert [c["injection_suspect"] for c in before["chunks"]] == [False, False, False]
     assert [c["injection_suspect"] for c in after["chunks"]] == [False, False, True]
+
+
+async def test_a_rescan_clears_the_marks_an_older_scanner_left(
+    api: AsyncClient, writer: psycopg.Connection
+) -> None:
+    data = corpus_file("CMP-SOP-960", "rambai")
+    ingest(writer, prepare(data, "CMP-SOP-960@1.0.md"), s3_uri="s3://kosha-corpus/e.md")
+    older = '{"scanner_version": 0, "injection_suspect": true, "injection_signals": ["a", "b"]}'
+    with writer.transaction():
+        writer.execute(
+            "UPDATE kb.chunks SET metadata = %s::jsonb WHERE doc_id ="
+            " (SELECT doc_id FROM kb.documents WHERE doc_code = 'CMP-SOP-960')",
+            [older],
+        )
+
+    ingest(writer, prepare(data, "CMP-SOP-960@1.0.md"), s3_uri="s3://kosha-corpus/e.md")
+
+    document = await _get(api, "/v1/kb/documents/CMP-SOP-960")
+    assert [c["injection_suspect"] for c in document["chunks"]] == [False, False, False]
+    with writer.transaction():
+        left = writer.execute(
+            "SELECT DISTINCT metadata->'injection_signals' FROM kb.chunks WHERE doc_id ="
+            " (SELECT doc_id FROM kb.documents WHERE doc_code = 'CMP-SOP-960')"
+        ).fetchall()
+    assert left == [([],)]  # the stored record of what was found, not only the flag
