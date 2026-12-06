@@ -224,3 +224,15 @@ async def test_an_excluded_word_still_excludes(
     body = await _search(api, SUPPORT, q="ugli -alerts")
 
     assert body["results"] == []
+
+
+async def test_a_dash_between_words_or_before_a_number_excludes_nothing(
+    api: AsyncClient, committed: psycopg.Connection
+) -> None:
+    _doc(committed, "pitomba", doc_code="CMP-SOP-911")  # "Escalate pitomba alerts to the MLRO..."
+
+    spaced = await _search(api, SUPPORT, q="pitomba alerts - MLRO escalation")
+    numbered = await _search(api, SUPPORT, q="pitomba alerts -1 day")
+
+    assert spaced["results"][0]["doc_code"] == "CMP-SOP-911"
+    assert numbered["results"][0]["doc_code"] == "CMP-SOP-911"

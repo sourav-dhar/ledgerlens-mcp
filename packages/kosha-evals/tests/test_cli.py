@@ -18,10 +18,7 @@ def _core_api(*, answer: bool) -> httpx.MockTransport:
     def respond(request: httpx.Request) -> httpx.Response:
         [question] = parse_qs(urlsplit(str(request.url)).query)["q"]
         sections = ANSWERS[question] if answer else ()
-        results = [
-            {"doc_code": s.doc_code, "citation": f"kb://x/{s.doc_code}#{s.number}"}
-            for s in sections
-        ]
+        results = [{"doc_code": s.doc_code, "section_path": s.number} for s in sections]
         return httpx.Response(200, json={"retrieval": "hybrid", "results": results})
 
     return httpx.MockTransport(respond)

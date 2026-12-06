@@ -185,7 +185,7 @@ sequenceDiagram
 
 *Notice: every hop receives the remaining deadline, so a slow embedding call cannot push the overall request past its budget.*
 
-If OpenAI fails or the deadline is too short for embedding, `core-api` runs the full-text half of the query only and returns `degraded: true`.
+If OpenAI fails or the deadline is too short for embedding, `core-api` answers with full-text search alone, in which any word of the question may match ([ADR 0022](../adr/0022-the-full-text-fallback-matches-any-word-hybrid-search-every-word.md)), and returns `degraded: true`.
 
 ## 6. Authorization discovery
 

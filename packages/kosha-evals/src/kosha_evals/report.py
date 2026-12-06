@@ -43,7 +43,8 @@ def render(
             "",
             "## Ablations",
             "",
-            "Each half of the fusion ranking alone, scored the same way.",
+            "Each half of the fusion alone, the fusion, and the fallback that answers when the "
+            "query cannot be embedded, scored the same way.",
             "",
             _HEAD.replace("| |", "| Ranking |", 1),
             *(_row(name, m) for name, m in ablations.items()),

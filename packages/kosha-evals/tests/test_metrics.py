@@ -52,3 +52,8 @@ def test_ndcg_credits_each_expected_section_once() -> None:
 )
 def test_a_passage_answers_its_section_or_one_inside_it(found: Section, answers: bool) -> None:
     assert recall_at(1, (found,), (A_42,)) == (1.0 if answers else 0.0)
+
+
+def test_a_question_with_nothing_to_find_scores_full_marks() -> None:
+    # Out-of-scope questions are not scored by a run; the metrics still say what they mean.
+    assert (recall_at(5, RANKED, ()), ndcg_at(10, RANKED, ())) == (1.0, 1.0)

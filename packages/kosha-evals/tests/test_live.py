@@ -8,7 +8,7 @@ from collections.abc import Sequence
 import httpx
 import pytest
 
-from kosha_evals.__main__ import _number, live_findings  # pyright: ignore[reportPrivateUsage]
+from kosha_evals.__main__ import live_findings
 from kosha_evals.golden import GoldenQuestion
 from kosha_evals.live import ChatWriter, Drift, drift, prefix_ablation
 from kosha_evals.metrics import Section
@@ -98,9 +98,3 @@ def test_the_live_report_shows_the_drift_and_the_prefix_comparison() -> None:
 
     assert "0.9987 (floor 0.99)" in report
     assert "| without prefix | 0.800 | 0.900 | 0.700 | 0.750 |" in report
-
-
-def test_a_section_path_cites_its_innermost_number() -> None:
-    assert _number("4 › 4.2 Timelines") == "4.2"  # noqa: RUF001
-    assert _number("Revision history") is None
-    assert _number(None) is None
