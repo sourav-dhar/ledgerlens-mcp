@@ -1095,7 +1095,7 @@ wheels = [
 
 [[package]]
 name = "kosha-core-api"
-version = "0.6.0"
+version = "0.6.1"
 source = { editable = "services/core-api" }
 dependencies = [
     { name = "alembic" },
@@ -1124,7 +1124,7 @@ requires-dist = [
 
 [[package]]
 name = "kosha-corpus"
-version = "0.6.0"
+version = "0.6.1"
 source = { editable = "packages/kosha-corpus" }
 dependencies = [
     { name = "kosha-domain" },
@@ -1147,7 +1147,7 @@ requires-dist = [
 
 [[package]]
 name = "kosha-datagen"
-version = "0.6.0"
+version = "0.6.1"
 source = { editable = "packages/kosha-datagen" }
 dependencies = [
     { name = "kosha-domain" },
@@ -1162,7 +1162,7 @@ requires-dist = [
 
 [[package]]
 name = "kosha-domain"
-version = "0.6.0"
+version = "0.6.1"
 source = { editable = "packages/kosha-domain" }
 dependencies = [
     { name = "cryptography" },
@@ -1173,7 +1173,7 @@ requires-dist = [{ name = "cryptography", specifier = ">=50" }]
 
 [[package]]
 name = "kosha-embeddings"
-version = "0.6.0"
+version = "0.6.1"
 source = { editable = "packages/kosha-embeddings" }
 dependencies = [
     { name = "httpx" },
@@ -1192,7 +1192,7 @@ requires-dist = [
 
 [[package]]
 name = "kosha-embeddings-sim"
-version = "0.6.0"
+version = "0.6.1"
 source = { editable = "services/embeddings-sim" }
 dependencies = [
     { name = "fastapi" },
@@ -1209,7 +1209,7 @@ requires-dist = [
 
 [[package]]
 name = "kosha-evals"
-version = "0.6.0"
+version = "0.6.1"
 source = { editable = "packages/kosha-evals" }
 dependencies = [
     { name = "httpx" },
@@ -1236,7 +1236,7 @@ requires-dist = [
 
 [[package]]
 name = "kosha-ingest-worker"
-version = "0.6.0"
+version = "0.6.1"
 source = { editable = "services/ingest-worker" }
 dependencies = [
     { name = "boto3" },
@@ -1269,7 +1269,7 @@ requires-dist = [
 
 [[package]]
 name = "kosha-mcp-gateway"
-version = "0.6.0"
+version = "0.6.1"
 source = { editable = "services/mcp-gateway" }
 dependencies = [
     { name = "boto3" },
@@ -1294,12 +1294,12 @@ requires-dist = [
 
 [[package]]
 name = "kosha-resilience"
-version = "0.6.0"
+version = "0.6.1"
 source = { editable = "packages/kosha-resilience" }
 
 [[package]]
 name = "kosha-screening-sim"
-version = "0.6.0"
+version = "0.6.1"
 source = { editable = "services/screening-sim" }
 dependencies = [
     { name = "fastapi" },
@@ -1316,7 +1316,7 @@ requires-dist = [
 
 [[package]]
 name = "ledgerlens-mcp"
-version = "0.6.0"
+version = "0.6.1"
 source = { virtual = "." }
 
 [package.dev-dependencies]

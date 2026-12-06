@@ -1,6 +1,6 @@
 [project]
 name = "kosha-embeddings-sim"
-version = "0.6.0"
+version = "0.6.1"
 description = "An OpenAI-compatible embeddings endpoint that replays vectors recorded from the real API, with chaos controls"
 requires-python = ">=3.13,<3.14"
 dependencies = [

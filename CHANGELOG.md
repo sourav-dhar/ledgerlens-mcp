@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.1](https://github.com/sourav-dhar/ledgerlens-mcp/compare/v0.6.0...v0.6.1) (2026-12-06)
+
+
+### Continuous Integration
+
+* run the paid evaluation only when retrieval's code or data changes ([df64d5b](https://github.com/sourav-dhar/ledgerlens-mcp/commit/df64d5b5e7ff3bbfd41cc46336ddb4672385d2c4))
+
 ## [0.6.0](https://github.com/sourav-dhar/ledgerlens-mcp/compare/v0.5.0...v0.6.0) (2026-12-06)
 
 
