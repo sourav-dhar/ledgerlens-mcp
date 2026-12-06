@@ -104,6 +104,16 @@
 - **2026-11-12 — MCP SDK v2 is snake_case.** `read_only_hint`, `server_info`, `output_schema`; camelCase access warns, and warnings are errors here.
 - **2026-11-12 — pytest-asyncio breaks FastMCP lifespans.** Fixture setup and teardown run in different tasks; AnyIO's plugin keeps them in one.
 
+- **2026-12-06 — Measure retrieval before tuning it.** The evaluation's ablation found words-only search returning 2.6% of answers: `websearch_to_tsquery` requires every word, and a question asked in full shares only some with its answer. Any-word matching fixed the fallback (56%) but lowered hybrid recall (0.894 to 0.799) under equal-weight RRF, and a weight sweep beat "every word" only by noise. So change one path at a time, and keep a gain smaller than noise on a 135-question set out (ADR 0022).
+- **2026-12-06 — A degraded path must finish inside the caller's attempt cap.** The first query embedding (2 attempts of 2 s, waiting out `Retry-After`) outlasted the gateway's 2 s read cap, so a slow OpenAI became a failed tool call and a breaker failure for every core-api tool. The e2e test had missed it because the simulator's `Retry-After` was fixed at 1 s and it had no latency knob. Give a simulator the knobs that reproduce the slow cases, and test degradation through the outermost hop.
+- **2026-12-06 — Never put an exception's text into an error that can reach a log.** httpx quotes an offending header, the API key with it, when it rejects one; a refusal carrying `str(exc)` leaked a key read from a `.env` with Windows line endings. Name transport errors by kind, keep messages only for errors whose text you wrote, and `.strip()` secrets read from files.
+- **2026-12-06 — Regexes on untrusted text need a linear-time proof.** A link pattern `https?://[^\s]*[?&]token=` took 63 s on 280 KB of links without spaces; find the token first (each URL), then check it. Unicode folding can multiply text (NFKC turns one U+FDFA into 18 characters): fold a slice at a time and give up past a growth limit. A test bounds both.
+- **2026-12-06 — A heuristic's signals count within one field.** Scanning a heading together with its content made an AI-governance heading and an unrelated sentence below it read as one instruction. Combine evidence inside the unit an attacker writes (one field), and scan every field a caller receives as text, the document record included.
+- **2026-12-06 — Shared-database tests need words and ceilings of their own.** Hybrid search returns nearest neighbours whatever their words, and a full suite shares one scratch database: give each test a unique word, filter to a department or ceiling no other test writes, and assert "first", not "only", where neighbours are expected.
+- **2026-12-06 — SQS visibility is capped 12 hours from the receive.** So "wait until midnight" must be at most about 11 hours; LocalStack does not enforce it, so a test there cannot catch it.
+- **2026-12-06 — f-string SQL doubles every literal brace.** Making a query an f-string to share a fragment broke a JSON containment literal added on another branch; rerun the queries' tests after a rebase that touches them.
+- **2026-12-06 — DeepEval installs pytest-asyncio.** `uv sync --group answers` puts it in the venv, and the suite then fails (see the lifespan lesson above). Only the evaluation workflow installs that group; locally, `uv sync --all-packages` afterwards removes it.
+
 ## Incidents
 
 - **2026-11-14 — Full seed stopped at about 600 Customers.** Docker's memory was needed for other work, and C: fell from 22 GB to 7 GB free in ten minutes while Postgres held 1.4 GB, so something outside this repo was writing to the drive. Remedy: check free space and other heavy jobs before a long run, and keep the seed for a time when the machine is otherwise idle.
@@ -116,4 +126,4 @@
 - **Distroless runtime image** — removes apt/perl/shell CVE classes and shrinks the image; costs a rework of how the venv is copied and shell-less debugging. Candidate ADR.
 - **Image signing and SBOM attestation** (cosign / GitHub attestations) once images are pushed to ECR in P6.
 - **MkDocs Material reaches end of life on 2027-05-05**; its successor Zensical reads `mkdocs.yml`. Revisit in P8.
-- **RRF k = 60** in the diagrams is a placeholder to confirm in P5.
+- **RRF k = 60** is the literature's default, kept: a sweep of the words list's weight (ADR 0022) moved nothing beyond noise; revisit k if keyword-style golden questions are added.

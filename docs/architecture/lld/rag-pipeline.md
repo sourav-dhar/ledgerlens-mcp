@@ -22,7 +22,7 @@ flowchart LR
 
 **When embeddings are unavailable** (OpenAI failing, the quota or the daily cap spent, the invocation's time running out), the worker stores the document without vectors, so it is searchable by words at once, and returns the message without recording its event: the next delivery embeds it and rewrites it with vectors. It returns at once the first time an invocation runs out of time, at 00:00 UTC if the daily cap is spent (at most 11 hours: SQS refuses a visibility ending more than 12 hours after the receive), and after the usual backoff otherwise. An event a newer upload superseded is acknowledged; the newer one owns the document. `poe corpus-load` stores such documents too, but exits non-zero, so CI cannot pass on words alone. The embedding is given the invocation's remaining time less the write's reserve. One document may become at most 1,000,000 characters of text (about 250,000 tokens, a twentieth of the daily cap), so no single file can spend it; more is refused as unreadable.
 
-**Built (P5 slices 1 to 4a):** the corpus; parse, chunk, embed and upsert; the queue path above, emulated in LocalStack (`poe corpus-upload` puts `corpus/` in the bucket, its notifications feed `kosha-ingest`, and the `ingest-worker` container consumes it with the same `Consumer.handle` the Lambda handler calls); and hybrid search (§2). `poe corpus-load` ingests and embeds `corpus/` directly and is what `poe seed` and CI use. Locally and in PR CI, embeddings come from `embeddings-sim`, which replays vectors recorded once from OpenAI ([ADR 0021](../../adr/0021-ci-embeddings-replay-vectors-recorded-from-openai.md)); the client is `kosha-embeddings` (resilience §1 and §6 layer 6).
+**Built (P5):** the corpus; parse, chunk, embed and upsert; the queue path above, emulated in LocalStack (`poe corpus-upload` puts `corpus/` in the bucket, its notifications feed `kosha-ingest`, and the `ingest-worker` container consumes it with the same `Consumer.handle` the Lambda handler calls); and hybrid search (§2). `poe corpus-load` ingests and embeds `corpus/` directly and is what `poe seed` and CI use. Locally and in PR CI, embeddings come from `embeddings-sim`, which replays vectors recorded once from OpenAI ([ADR 0021](../../adr/0021-ci-embeddings-replay-vectors-recorded-from-openai.md)); the client is `kosha-embeddings` (resilience §1 and §6 layer 6).
 
 | Step | Detail |
 |---|---|
@@ -130,13 +130,16 @@ Retrieved text is untrusted data that flows into another model's context. The co
 
 ## 5. Evaluation
 
-| Asset | Content |
-|---|---|
-| Golden set | ~120 questions written per department, each with expected `doc_code` + `section_path` and a reference answer; includes version traps, cross-reference questions, table lookups, out-of-scope questions |
-| Retrieval metrics | recall@5, recall@10, MRR, nDCG@10 |
-| Answer metrics | DeepEval faithfulness and answer relevancy, using an LLM-written answer from the retrieved chunks (eval-time only) |
-| Gates in CI | recall@5 ≥ 0.85, MRR ≥ 0.70, faithfulness ≥ 0.90 (Proposed (to validate in P5): thresholds tuned once the corpus exists) |
-| Ablations reported | vector-only vs FTS-only vs hybrid; with vs without contextual prefix |
-| Output | Markdown report and badge JSON committed by the eval workflow |
+**Built (P5).** `packages/kosha-evals`; `poe evals` locally, and the end-to-end CI job; the evaluation workflow, `.github/workflows/evals.yml`.
 
-Eval runs against the compose stack with a fixed corpus snapshot so results are reproducible.
+| Asset | As built |
+|---|---|
+| Golden set | 142 questions written per department (`kosha-corpus/golden`), each with the sections that answer it, a reference answer, and the lowest ceiling that can read them. They cover facts, table lookups, cross-references, version traps and edge cases; the 7 out-of-scope questions are not scored |
+| Retrieval metrics | recall@5, recall@10, MRR, nDCG@10. A passage answers its expected section or one inside it (4.2.1 answers 4.2; 4.20 does not), and each section is credited once. The 135 answerable questions are asked through `/v1/kb/search`, signed at each question's ceiling |
+| Answer metrics | An answer written by `gpt-5.4-mini-2026-03-17` from the top five passages, judged by DeepEval on the same model: faithfulness, answer relevancy, and a GEval correctness against the reference answer (eval-time only; the server writes no answers) |
+| Gates | **In CI** (recorded vectors, before the end-to-end tests write documents): recall@5 ≥ 0.85, MRR ≥ 0.70, and no search degraded. **In the evaluation workflow** (real API): mean faithfulness ≥ 0.90, and every question's live vector within 0.99 cosine of its recording |
+| Measured (2026-12-06) | Hybrid: recall@5 **0.894**, recall@10 0.948, MRR **0.752**, nDCG@10 0.770. By kind, cross-reference questions are weakest (recall@5 0.57): they need two or more sections. Answers: faithfulness **0.969**, relevancy 0.955, correctness 0.799. Drift: least cosine 0.9989 |
+| Ablations | Vector alone 0.894; words alone (hybrid's half, every word) 0.026; the fallback (any word, [ADR 0022](../../adr/0022-the-full-text-fallback-matches-any-word-hybrid-search-every-word.md)) 0.562; hybrid 0.894. Contextual prefix, vector-only over every chunk including superseded versions, embedded live: with it 0.828, without 0.765 |
+| Output | CI writes `retrieval.md` and a badge JSON to the job summary and an artifact; the workflow writes `live.md` the same way. They are not committed, because `main` changes only through pull requests |
+
+The evaluation runs against the compose stack with the committed corpus and recorded vectors, so CI's numbers reproduce exactly. The workflow runs on `main` when retrieval's inputs change and on demand: about US$0.50 and 35 minutes a run.

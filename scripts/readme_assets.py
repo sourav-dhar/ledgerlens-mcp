@@ -24,15 +24,15 @@ OUT = ROOT / "docs" / "assets"
 
 # --- Measured by hand when a phase closes (see HANDOFF.md, "Verification status").
 FACTS = {
-    "tests": "1,706",
-    "e2e_tests": "99",
-    "coverage": "99%",
+    "tests": "1,971",
+    "e2e_tests": "108",
+    "coverage": "97%",
     "rows": "10.7M",
     "customers": "5,000",
     "live_tools": 17,
     "resources": 2,
     "prompts": 3,
-    "phases_done": 5,  # P0..P4
+    "phases_done": 6,  # P0..P5
 }
 
 PHASES = [
@@ -327,9 +327,7 @@ def architecture(th: Theme) -> str:
         + vline(510, 412, 452, th)
         + panel(340, 452, 340, 86, "DynamoDB", ["Rate-limit buckets"], th)
         + panel(780, 420, 230, 96, "screening-sim", ["Vendor simulator"], th)
-        + panel(
-            1020, 420, 200, 96, "SQS + ingest", ["Hybrid retrieval"], th, planned=True, note="P5"
-        )
+        + panel(1020, 420, 200, 96, "ingest-worker", ["S3, SQS, OpenAI"], th)
         + text(
             MARGIN,
             568,
