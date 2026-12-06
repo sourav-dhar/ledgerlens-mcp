@@ -50,7 +50,7 @@ async def test_a_malformed_document_code_is_an_invalid_argument(
     [
         ("/v1/kb/search", {}),
         ("/v1/kb/search", {"q": "a"}),
-        ("/v1/kb/search", {"q": "x" * 201}),
+        ("/v1/kb/search", {"q": "x" * 401}),
         ("/v1/kb/search", {"q": "escalation", "limit": 21}),
         ("/v1/kb/search", {"q": "escalation", "department": ["finance"]}),
         ("/v1/kb/documents/CMP-SOP-004", {"version": "latest!"}),

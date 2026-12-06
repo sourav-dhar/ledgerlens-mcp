@@ -4592,13 +4592,13 @@
         "operationId": "search_knowledge_base_v1_kb_search_get",
         "parameters": [
           {
-            "description": "Words or a quoted phrase.",
+            "description": "A question in full, or words or a quoted phrase.",
             "in": "query",
             "name": "q",
             "required": true,
             "schema": {
-              "description": "Words or a quoted phrase.",
-              "maxLength": 200,
+              "description": "A question in full, or words or a quoted phrase.",
+              "maxLength": 400,
               "minLength": 2,
               "title": "Q",
               "type": "string"

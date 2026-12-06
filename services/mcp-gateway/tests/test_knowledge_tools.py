@@ -247,7 +247,7 @@ async def test_a_passage_too_large_alone_is_clipped(core: FakeCoreApi, text: str
     "args",
     [
         {"query": "a"},
-        {"query": "a" * 201},
+        {"query": "a" * 401},
         {"query": "alerts", "departments": ["treasury"]},
         {"query": "alerts", "limit": 0},
         {"query": "alerts", "limit": 9},
@@ -261,6 +261,14 @@ async def test_malformed_search_criteria_are_invalid_arguments(
 
     assert body["code"] == "invalid_argument"
     assert core.requests == []
+
+
+async def test_a_question_asked_in_full_is_searched(core: FakeCoreApi) -> None:
+    question = "What has to be true of the first transaction " * 9  # about 400 characters
+
+    await _ok(core, Role.ANALYST, "search_knowledge_base", {"query": question[:400]})
+
+    assert core.requests[0].url.params["q"] == question[:400]
 
 
 # --------------------------------------------------------------- get_document

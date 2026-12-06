@@ -3464,8 +3464,8 @@
           "type": "integer"
         },
         "query": {
-          "description": "Words or a quoted phrase.",
-          "maxLength": 200,
+          "description": "A question in full, or words or a quoted phrase.",
+          "maxLength": 400,
           "minLength": 2,
           "type": "string"
         }
