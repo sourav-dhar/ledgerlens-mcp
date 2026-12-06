@@ -15,11 +15,12 @@ from kosha_domain.vocabulary import Department
 
 # The fallback's words, any of which may match (ADR 0022): a question asked in full shares
 # only some words with the passage that answers it, and requiring all of them (websearch's
-# AND) found almost nothing when embeddings were unavailable (recall@5 0.03; any word: 0.55).
-# ts_rank_cd still ranks a passage covering more of them first. Quoted phrases stay phrases; a
-# query that excludes a word keeps websearch's meaning, since "or not this word" would match
-# nearly everything. Hybrid search keeps requiring every word: there the words half is a
-# precision signal beside the vectors, and any-word matching lowered its recall@5.
+# AND) found almost nothing when embeddings were unavailable (recall@5 0.03; any word: 0.56).
+# ts_rank_cd ranks by how densely the matched words occur, repeats included. Quoted phrases
+# stay phrases; a query that excludes a word keeps websearch's meaning, since "or not this
+# word" would match nearly everything. Hybrid search keeps requiring every word: there the
+# words half is a precision signal beside the vectors, and any-word matching lowered its
+# recall@5.
 _ANY_WORD = """
     CASE WHEN strpos(websearch_to_tsquery('english', %(q)s)::text, '!') > 0
          THEN websearch_to_tsquery('english', %(q)s)
@@ -49,13 +50,16 @@ _SEARCH = f"""
 # ceiling holds whatever the query does. A chunk without a vector cannot be a vector hit.
 # The vector is a parameter in the ORDER BY itself, so the HNSW index can serve it (a
 # column from another CTE there cannot); the index's candidates, which ``relaxed_order``
-# may return slightly out of order, are then ranked by exact distance, ties by chunk.
+# may return slightly out of order, are then ranked by exact distance. Ties in either list are
+# broken by document and position, never by a chunk's random id, so a ranking does not
+# depend on the order documents were ingested.
 _HYBRID = """
     WITH params AS (
         SELECT websearch_to_tsquery('english', %(q)s) AS tsq
     ),
     vector_candidates AS MATERIALIZED (
-        SELECT c.chunk_id, c.embedding <=> %(vector)s::vector AS distance
+        SELECT c.chunk_id, d.doc_code, c.chunk_index,
+               c.embedding <=> %(vector)s::vector AS distance
         FROM kb.chunks c
         JOIN kb.documents d USING (doc_id)
         WHERE c.embedding IS NOT NULL
@@ -65,19 +69,22 @@ _HYBRID = """
         LIMIT 50
     ),
     vector_hits AS (
-        SELECT chunk_id, row_number() OVER (ORDER BY distance, chunk_id) AS rank
+        SELECT chunk_id,
+               row_number() OVER (ORDER BY distance, doc_code, chunk_index) AS rank
         FROM vector_candidates
     ),
     text_hits AS (
         SELECT c.chunk_id,
-               row_number() OVER (ORDER BY ts_rank_cd(c.tsv, p.tsq) DESC, c.chunk_id) AS rank
+               row_number() OVER (
+                   ORDER BY ts_rank_cd(c.tsv, p.tsq) DESC, d.doc_code, c.chunk_index
+               ) AS rank
         FROM kb.chunks c
         JOIN kb.documents d USING (doc_id)
         CROSS JOIN params p
         WHERE c.tsv @@ p.tsq
           AND d.status = 'effective'
           AND (%(departments)s::text[] IS NULL OR d.department::text = ANY(%(departments)s))
-        ORDER BY ts_rank_cd(c.tsv, p.tsq) DESC, c.chunk_id
+        ORDER BY ts_rank_cd(c.tsv, p.tsq) DESC, d.doc_code, c.chunk_index
         LIMIT 50
     ),
     fused AS (
@@ -126,6 +133,11 @@ def citation(department: str, doc_code: str, section_path: str | None) -> str:
     return f"{base}#{match.group(1)}" if match else base
 
 
+_STRAY_DASH = re.compile(r"(?:^|(?<=\s))-(?=\s|\d)")
+"""A dash on its own (``limits - NEFT``) or before a number (``-1 day``) is punctuation in a
+question, not websearch's "exclude the next word"; a dash on a word (``-alerts``) still is."""
+
+
 class KbRepository:
     def __init__(self, conn: Connection) -> None:
         self._conn = conn
@@ -133,7 +145,11 @@ class KbRepository:
     async def search(
         self, q: str, *, departments: Sequence[Department], limit: int
     ) -> list[SearchHit]:
-        params = {"q": q, "departments": [d.value for d in departments] or None, "limit": limit}
+        params = {
+            "q": _STRAY_DASH.sub(" ", q),
+            "departments": [d.value for d in departments] or None,
+            "limit": limit,
+        }
         found = await (await self._conn.execute(_SEARCH, params)).fetchall()
         return [
             SearchHit.model_validate(

@@ -34,6 +34,11 @@ class GoldenQuestion(BaseModel):
     def _sections(cls, value: object) -> object:
         if isinstance(value, list):
             items = cast("list[dict[str, object]]", value)
+            for item in items:
+                if not isinstance(item.get("section"), str):
+                    # YAML reads 4.10 as the number 4.1: sections must be quoted.
+                    msg = f"section {item.get('section')!r} must be a quoted string"
+                    raise ValueError(msg)  # noqa: TRY004 (pydantic reports ValueError)
             return tuple(Section(str(i["doc_code"]), str(i["section"])) for i in items)
         return value
 

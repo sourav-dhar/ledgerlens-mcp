@@ -21,6 +21,13 @@ on:
       - services/ingest-worker/src/ingest_worker/**
       - .github/workflows/evals.yml
   workflow_dispatch:
+  pull_request:
+    # Only the free check below runs on a pull request: it builds the judge, calls nothing.
+    paths:
+      - uv.lock
+      - pyproject.toml
+      - packages/kosha-evals/**
+      - .github/workflows/evals.yml
 
 permissions:
   contents: read
@@ -34,8 +41,32 @@ env:
   FORCE_COLOR: "1"
 
 jobs:
+  judge:
+    # DeepEval is outside the type check and coverage (only this workflow installs it), so a
+    # dependency bump is checked here: the judge must still import and build.
+    name: DeepEval judge builds
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+      - name: Install workspace and DeepEval
+        run: uv sync --locked --all-packages --group answers
+      - name: Build the judge without calling the API
+        env:
+          DEEPEVAL_TELEMETRY_OPT_OUT: "YES"
+        run: >-
+          uv run python -c "from kosha_evals.deepeval_judge import DeepEvalJudge;
+          from kosha_evals.live import EVAL_MODEL; DeepEvalJudge(EVAL_MODEL, 'not-a-key')"
+
   live:
     name: Drift, prefix ablation and answers
+    if: ${{ github.event_name != 'pull_request' }}
+    needs: judge
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:

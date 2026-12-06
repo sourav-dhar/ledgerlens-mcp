@@ -21,7 +21,7 @@ from kosha_evals.golden import GoldenQuestion, load
 from kosha_evals.live import EVAL_MODEL, ChatWriter, Drift, drift, prefix_ablation
 from kosha_evals.report import badge, render
 from kosha_evals.run import GATES, Metrics, evaluate
-from kosha_evals.stack import CoreApiSearch
+from kosha_evals.stack import CoreApiSearch, section_of
 
 CORPUS = Path(__file__).parents[4] / "corpus"
 
@@ -33,7 +33,7 @@ def _parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command", required=True)
     retrieval = commands.add_parser("retrieval", help="Score retrieval over the golden set")
     retrieval.add_argument("--core-api", default="http://127.0.0.1:8701")
-    retrieval.add_argument("--out", type=Path, default=Path("evals"))
+    retrieval.add_argument("--out", type=Path, default=Path("evals-out"))
     retrieval.add_argument("--ablations", action="store_true")
     live = commands.add_parser(
         "live", help="With the real OpenAI API: drift, the prefix ablation and answer quality"
@@ -75,13 +75,6 @@ DRIFT_FLOOR = 0.99
 vectors are considered stale (float16 storage alone stays above 0.999)."""
 
 
-def _number(section_path: str | None) -> str | None:
-    """The innermost section number in a section path, as a citation names it."""
-    innermost = (section_path or "").split(" › ")[-1]  # noqa: RUF001 (plan v0.2's separator)
-    first = innermost.split(" ", 1)[0]
-    return first if first[:1].isdigit() else None
-
-
 def _corpus_passages() -> list[tuple[str, str | None, str]]:  # pragma: no cover (live run)
     """Every corpus chunk as ingestion embeds it: (doc_code, section number, input)."""
     from ingest_worker.prepare import prepare  # noqa: PLC0415 (the live run only)
@@ -93,7 +86,7 @@ def _corpus_passages() -> list[tuple[str, str | None, str]]:  # pragma: no cover
         found += [
             (
                 prepared.document.doc_code,
-                _number(chunk.section_path),
+                section_of(prepared.document.doc_code, chunk.section_path).number,
                 passage_input(prepared.document.title, chunk.section_path, chunk.content),
             )
             for chunk in prepared.chunks

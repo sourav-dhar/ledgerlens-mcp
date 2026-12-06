@@ -59,7 +59,7 @@ def _api_key() -> str:
                 found = line.split("=", 1)[1].strip().strip("'\"")
     if not found:
         sys.exit("OPENAI_API_KEY is not set (environment or .env)")
-    return found
+    return found.strip()  # a .env saved on Windows ends each line in \r
 
 
 async def _embed(texts: list[str]) -> list[list[float]]:

@@ -1216,6 +1216,8 @@ dependencies = [
     { name = "kosha-core-api" },
     { name = "kosha-domain" },
     { name = "kosha-embeddings" },
+    { name = "kosha-embeddings-sim" },
+    { name = "kosha-ingest-worker" },
     { name = "pydantic" },
     { name = "pyyaml" },
 ]
@@ -1226,6 +1228,8 @@ requires-dist = [
     { name = "kosha-core-api", editable = "services/core-api" },
     { name = "kosha-domain", editable = "packages/kosha-domain" },
     { name = "kosha-embeddings", editable = "packages/kosha-embeddings" },
+    { name = "kosha-embeddings-sim", editable = "services/embeddings-sim" },
+    { name = "kosha-ingest-worker", editable = "services/ingest-worker" },
     { name = "pydantic", specifier = ">=2.12" },
     { name = "pyyaml", specifier = ">=6.0.3" },
 ]

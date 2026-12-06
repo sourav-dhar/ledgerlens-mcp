@@ -5,6 +5,7 @@ full-text search and report the reason (resilience LLD §8).
 """
 
 import json
+import traceback
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
@@ -361,5 +362,6 @@ async def test_a_transport_error_never_carries_the_key_into_the_refusal(
     with pytest.raises(EmbeddingsUnavailable) as refused:
         await embedder.embed(["query"])
 
-    assert "sk-test-not-a-key" not in str(refused.value)
+    printed = "".join(traceback.format_exception(refused.value))  # as a log would print it
+    assert "sk-test-not-a-key" not in printed
     assert "LocalProtocolError" in str(refused.value)

@@ -62,7 +62,7 @@ async def ablate(
                             mode=mode,
                         )
                 rankings[mode][question.id] = Ranking(
-                    tuple(section_of(h.citation, h.doc_code) for h in hits)
+                    tuple(section_of(h.doc_code, h.section_path) for h in hits)
                 )
     return {
         mode: evaluate(answerable, lambda q, mode=mode: rankings[mode][q.id]).overall

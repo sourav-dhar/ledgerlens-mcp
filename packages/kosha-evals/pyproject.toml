@@ -8,6 +8,8 @@ dependencies = [
     "kosha-core-api",
     "kosha-domain",
     "kosha-embeddings",
+    "kosha-embeddings-sim",
+    "kosha-ingest-worker",
     "pydantic>=2.12",
     "pyyaml>=6.0.3",
 ]
@@ -23,3 +25,5 @@ module-name = "kosha_evals"
 kosha-core-api = { workspace = true }
 kosha-domain = { workspace = true }
 kosha-embeddings = { workspace = true }
+kosha-embeddings-sim = { workspace = true }
+kosha-ingest-worker = { workspace = true }

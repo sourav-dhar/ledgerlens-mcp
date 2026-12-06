@@ -17,9 +17,7 @@ from kosha_evals.golden import GoldenQuestion
 _CORRECTNESS = (
     "Judge whether the actual output agrees with the expected output on every fact a staff "
     "member would act on: amounts, limits, deadlines, dates, who decides, and what must or must "
-    "not be done. Extra correct detail is fine; a contradiction or a missing key fact is not. "
-    "An expected output that says the question cannot be answered is matched only by an "
-    "actual output that also declines."
+    "not be done. Extra correct detail is fine; a contradiction or a missing key fact is not."
 )
 
 

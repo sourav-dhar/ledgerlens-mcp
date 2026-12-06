@@ -338,8 +338,9 @@ class Embedder:
         except _Failed as exc:  # our own message: the status code, nothing of the request
             raise EmbeddingsUnavailable("failed", f"{type(exc).__name__}: {exc}") from exc
         except (_Throttled, AttemptTimeout, httpx.HTTPError) as exc:
-            # Named by kind only: httpx quotes an offending header, the key with it.
-            raise EmbeddingsUnavailable("failed", type(exc).__name__) from exc
+            # Named by kind only, and not chained: httpx quotes an offending header, the key
+            # with it, and a chained cause would print it in any traceback.
+            raise EmbeddingsUnavailable("failed", type(exc).__name__) from None
         try:
             await self.spend.record(day, answer.usage.total_tokens)
         except Exception:  # the vectors are paid for: keep them, and say the count is short
