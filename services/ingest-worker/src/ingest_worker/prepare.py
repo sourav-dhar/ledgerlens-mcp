@@ -25,7 +25,7 @@ from ingest_worker.parse import (
     markdown_blocks,
     pdf_blocks,
 )
-from ingest_worker.scan import injection_signals, is_suspect
+from ingest_worker.scan import chunk_signals, is_suspect
 from kosha_domain.vocabulary import (
     Classification,
     Department,
@@ -462,6 +462,10 @@ def prepare(data: bytes, filename: str) -> PreparedDocument:
         msg = f"{filename}: no sections below the title, so nothing to retrieve"
         raise UnreadableDocument(msg)
     scanned = tuple(
-        replace(chunk, injection_signals=injection_signals(chunk.content)) for chunk in chunks
+        replace(
+            chunk,
+            injection_signals=chunk_signals(record.title, chunk.section_path, chunk.content),
+        )
+        for chunk in chunks
     )
     return PreparedDocument(_checked(record, filename), scanned, hashlib.sha256(data).hexdigest())
