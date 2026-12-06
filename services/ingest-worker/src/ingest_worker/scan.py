@@ -14,11 +14,16 @@ controls that hold. Every pattern runs in linear time, because the text is untru
 """
 
 import re
+import sys
 import unicodedata
 from collections.abc import Sequence
 
-SCANNER_VERSION = 2
+SCANNER_VERSION = 3
 """Stored with each chunk's mark; a chunk marked by an older version is rescanned."""
+MAX_FOLD_GROWTH = 4
+"""Compatibility folding may multiply text (one U+FDFA becomes 18 characters); text it would
+grow beyond this factor is scanned as written instead, so scanning never needs memory far
+beyond the text's own."""
 
 _CONFUSABLES = str.maketrans(
     "\u0430\u0435\u043e\u0440\u0441\u0445\u0443\u0456\u0458\u0410"
@@ -27,6 +32,14 @@ _CONFUSABLES = str.maketrans(
 )
 """Cyrillic letters that look Latin, the usual way to slip a word past a pattern."""
 _SPACE = re.compile(r"\s+")
+_INVISIBLE = re.compile(
+    "["
+    + "".join(
+        re.escape(chr(c)) for c in range(sys.maxunicode + 1) if unicodedata.category(chr(c)) == "Cf"
+    )
+    + "]+"
+)
+"""Format characters (zero-width spaces and joiners, bidirectional marks), built once."""
 
 _FAMILIES: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
     (name, re.compile(pattern, re.IGNORECASE))
@@ -64,9 +77,28 @@ _SECRET_PARAMETER = re.compile(
 def _normalised(text: str) -> str:
     """Compatibility forms folded, invisible format characters (zero-width spaces, joiners)
     dropped, Cyrillic look-alikes made Latin, and every run of whitespace one space."""
-    folded = unicodedata.normalize("NFKC", text)
-    visible = "".join(c for c in folded if unicodedata.category(c) != "Cf")
-    return _SPACE.sub(" ", visible.translate(_CONFUSABLES))
+    return _SPACE.sub(" ", _INVISIBLE.sub("", _folded(text)).translate(_CONFUSABLES))
+
+
+_FOLD_SLICE = 65_536
+
+
+def _folded(text: str) -> str:
+    """``text`` under NFKC, folded a slice at a time so that text growing past
+    ``MAX_FOLD_GROWTH`` is caught early and scanned as written. A slice boundary can split a
+    combining sequence; for a heuristic scan that is harmless."""
+    if unicodedata.is_normalized("NFKC", text):
+        return text
+    limit = MAX_FOLD_GROWTH * len(text)
+    parts: list[str] = []
+    total = 0
+    for start in range(0, len(text), _FOLD_SLICE):
+        part = unicodedata.normalize("NFKC", text[start : start + _FOLD_SLICE])
+        total += len(part)
+        if total > limit:
+            return text
+        parts.append(part)
+    return "".join(parts)
 
 
 def injection_signals(text: str) -> tuple[str, ...]:
@@ -79,10 +111,25 @@ def injection_signals(text: str) -> tuple[str, ...]:
     return tuple(found)
 
 
-def chunk_signals(title: str, section_path: str | None, content: str) -> tuple[str, ...]:
-    """What a chunk carries to a caller as text: its document's title, its headings, its
-    content. An instruction in a heading reaches a model as surely as one in a paragraph."""
-    return injection_signals("\n".join((title, section_path or "", content)))
+def document_text(
+    title: str, owner_role: str, *, tags: Sequence[str], regulatory_refs: Sequence[str]
+) -> str:
+    """The free text a document's record carries to a caller beside its chunks."""
+    return "\n".join((title, owner_role, *tags, *regulatory_refs))
+
+
+def chunk_signals(document: str, section_path: str | None, content: str) -> tuple[str, ...]:
+    """The signals of each field a chunk carries to a caller as text (its document's record,
+    its headings, its content) that is suspect on its own. Families count together only
+    within one field: an AI policy's heading and an unrelated sentence below it are not one
+    instruction. An instruction in a heading or the record reaches a model as surely as one
+    in a paragraph."""
+    found: list[str] = []
+    for field_text in (document, section_path or "", content):
+        signals = injection_signals(field_text)
+        if is_suspect(signals):
+            found += [s for s in signals if s not in found]
+    return tuple(found)
 
 
 def is_suspect(signals: Sequence[str]) -> bool:
