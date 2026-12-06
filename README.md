@@ -16,7 +16,7 @@ AI agents connect to LedgerLens to investigate **customers, payments, KYC and AM
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/stats-dark.svg">
-  <img src="docs/assets/stats.svg" alt="By the numbers: 17 tools, 4 Roles and 9 scopes, 1,706 tests plus 99 end to end, 99% coverage, 10.7 million seeded rows, 20 decisions" width="100%">
+  <img src="docs/assets/stats.svg" alt="By the numbers: 17 tools, 4 Roles and 9 scopes, 1,971 tests plus 108 end to end, 97% coverage, 10.7 million seeded rows, 22 decisions" width="100%">
 </picture>
 
 ---
@@ -35,7 +35,7 @@ AI agents connect to LedgerLens to investigate **customers, payments, KYC and AM
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/architecture-dark.svg">
-  <img src="docs/assets/architecture.svg" alt="Architecture: MCP clients call the FastMCP gateway, which makes HMAC-signed calls to the FastAPI core API over PostgreSQL; DynamoDB holds rate-limit buckets; the screening simulator is built and ingestion is planned" width="100%">
+  <img src="docs/assets/architecture.svg" alt="Architecture: MCP clients call the FastMCP gateway, which makes HMAC-signed calls to the FastAPI core API over PostgreSQL; DynamoDB holds rate-limit buckets; the screening simulator stands in for a sanctions vendor, and the ingest worker turns the corpus, queued from S3 through SQS, into chunks embedded with OpenAI" width="100%">
 </picture>
 
 | Component | Responsibility | Built with |
@@ -45,7 +45,9 @@ AI agents connect to LedgerLens to investigate **customers, payments, KYC and AM
 | PostgreSQL 16 + pgvector | The single system of record: a double-entry ledger, row-level security on document classification, an append-only audit log | [ADR 0003](docs/adr/0003-postgres-pgvector-as-single-system-of-record.md) |
 | DynamoDB | Rate-limit buckets shared by every gateway instance (LocalStack locally) | [ADR 0015](docs/adr/0015-layered-rate-limits-weighted-and-fail-soft.md) |
 | `screening-sim` | A simulated sanctions and PEP vendor with failure knobs of its own (off by default, never mounted on Lambda), which `screen_entity` calls | FastAPI, [LLD](docs/architecture/lld/screening-sim.md) |
-| *Identity provider, ingest pipeline* | Cognito in P6, SQS ingestion in P5 | planned |
+| `ingest-worker` | Turns each document dropped in the corpus bucket into chunks and vectors: an SQS consumer with backoff, a dead-letter queue and duplicate delivery skipped; untrusted files parsed in a memory- and CPU-limited child process; a scanner that marks text written to steer an AI | boto3, pdfplumber, python-docx, [LLD](docs/architecture/lld/rag-pipeline.md) |
+| `embeddings-sim` | OpenAI's embeddings endpoint, replaying vectors recorded once from the real API, so CI ranks with real vectors at no cost | FastAPI, [ADR 0021](docs/adr/0021-ci-embeddings-replay-vectors-recorded-from-openai.md) |
+| *Identity provider* | Cognito in P6 | planned |
 
 ---
 
@@ -62,7 +64,7 @@ Each gate has a test over the real HTTP transport, and the [end-to-end suite](te
 
 ## What is built
 
-Phases 0 to 4 are complete. P0 to P4 are released as [`v0.5.0`](https://github.com/sourav-dhar/ledgerlens-mcp/releases/tag/v0.5.0). The gateway serves 17 live tools, 2 resources and 3 prompts, and a full tool matrix, with the resilience behaviours below, runs against the real containers on every pull request.
+Phases 0 to 5 are complete. P0 to P4 are released as [`v0.5.0`](https://github.com/sourav-dhar/ledgerlens-mcp/releases/tag/v0.5.0); P5 goes into the next release. The gateway serves 17 live tools, 2 resources and 3 prompts, and a full tool matrix, with the resilience behaviours below, runs against the real containers on every pull request.
 
 ### The MCP surface
 
@@ -80,7 +82,7 @@ Phases 0 to 4 are complete. P0 to P4 are released as [`v0.5.0`](https://github.c
 | Risk | `list_aml_alerts`, `get_aml_alert` | `aml:read` | 2, 1 | Soonest SLA first; rule thresholds and triggering Transactions |
 | | `screen_entity` | `screening:run` | 3 | Screens a name against the vendor. When the vendor cannot be asked it answers `deferred` with a reason and when to retry, never an error: its own breaker, bulkhead and a quota of 5 screenings a second |
 | Writes | `raise_dispute`, `flag_transaction_for_review` | `disputes:write`, `reviews:write` | 5 | An idempotency key is required, and the user must agree (elicitation, or `confirm` where a client cannot ask) |
-| Knowledge | `search_knowledge_base`, `get_document` | `kb:read` | 3, 1 | The Role's classification ceiling is enforced by row-level security; results are capped at 12 KB |
+| Knowledge | `search_knowledge_base`, `get_document` | `kb:read` | 3, 1 | Hybrid search: meaning and words fused by reciprocal rank, words alone (`degraded: true`) when embeddings are unavailable. The Role's classification ceiling is enforced by row-level security; a passage written to steer an AI is flagged with a warning; results are capped at 12 KB |
 | Operations | `get_service_health` | `customers:read` | 1 | |
 
 **Resources.** `customer://{customer_id}` and `kb://{department}/{doc_code}` return exactly what the matching tool does, through the same gates. **Prompts.** `investigate_suspicious_activity`, `kyc_periodic_review` and `dispute_triage` are data-free templates that name only real tools, which a test enforces.
@@ -144,6 +146,17 @@ Every call that shows personal data a masked view would hide is flagged `pii_unm
 
 </details>
 
+<details>
+<summary><strong>Retrieval</strong> (hybrid search over an 85-document SOP corpus, measured)</summary>
+
+- **The corpus.** 72 documents in 85 versions across nine departments, written from cited research into the real rules they follow (RBI master directions, PMLA, NPCI circulars). It is rendered deterministically to Markdown, HTML, DOCX, PDF and OpenAPI, with edge cases put there to be tested: superseded versions, tables, cross-references, an exact-threshold trap, and one planted prompt injection.
+- **Ingestion.** Files dropped in the bucket queue an SQS message each. The worker parses them in a sandboxed child process and chunks them by section. It embeds each chunk with its document's title and section path in front, and upserts the result idempotently. A failure backs off with each receive, a poison file lands in the dead-letter queue (`poe redrive` returns it), and a duplicate delivery is skipped. When OpenAI is unavailable, a document is stored for word search and its vectors are retried later.
+- **Search.** The 50 nearest chunks by meaning and the 50 best by words are fused by reciprocal rank, in one SQL query under row-level security. When the query cannot be embedded quickly (a breaker open, a quota or the daily spend cap spent, OpenAI slow), the answer is word search marked `degraded`, never an error ([ADR 0022](docs/adr/0022-the-full-text-fallback-matches-any-word-hybrid-search-every-word.md)).
+- **Measured, in CI.** 135 golden questions, asked as an agent would and each with the sections that answer it, go through the API at each question's classification ceiling, on every pull request: **recall@5 0.894, MRR 0.752** (gates 0.85 and 0.70). Ablations show what each half adds. Words alone found 3% of the answers until the fallback matched any word, and now finds 56%. A separate workflow writes answers from the passages, has DeepEval judge their faithfulness against the real model, and checks that the vectors CI replays have not drifted from OpenAI's.
+- **Prompt injection.** Ingestion marks text written to steer an AI (in a paragraph, a heading or the document record, obfuscation folded first), and the gateway flags the passage with a warning. Over the whole corpus only the planted passage is marked.
+
+</details>
+
 ---
 
 ## Stack
@@ -160,12 +173,14 @@ Every call that shows personal data a masked view would hide is flagged `pii_unm
 ![uv](https://img.shields.io/badge/uv-workspace-DE5FE9?style=flat-square&logo=uv&logoColor=white&labelColor=2b2d33)
 ![Ruff](https://img.shields.io/badge/Ruff-lint%20%2B%20format-D7FF64?style=flat-square&logo=ruff&logoColor=white&labelColor=2b2d33)
 ![pytest](https://img.shields.io/badge/pytest-Hypothesis-0A9EDC?style=flat-square&logo=pytest&logoColor=white&labelColor=2b2d33)
+![OpenAI](https://img.shields.io/badge/OpenAI-embeddings-412991?style=flat-square&logo=openai&logoColor=white&labelColor=2b2d33)
+![DeepEval](https://img.shields.io/badge/DeepEval-RAG%20evals-6B5BD2?style=flat-square&labelColor=2b2d33)
 
 | | |
 |---|---|
-| **Built** | Python 3.13 · FastMCP · FastAPI · Pydantic v2 · PostgreSQL 16 with pgvector · DynamoDB (LocalStack 4.14 locally) · Docker Compose · GitHub Actions · a `kosha-resilience` package (no framework imports) |
-| **Tooling** | uv workspace · Ruff · `pyright --strict` · pytest with Hypothesis and syrupy · Testcontainers · Material for MkDocs |
-| **Planned** | AWS Lambda, CDK and Cognito (P6) · OpenAI embeddings (P5) · LangGraph and Google ADK (P7) · Streamlit (P7) · Locust (P6) |
+| **Built** | Python 3.13 · FastMCP · FastAPI · Pydantic v2 · PostgreSQL 16 with pgvector · OpenAI `text-embedding-3-large` · DynamoDB, S3 and SQS (LocalStack 4.14 locally) · Docker Compose · GitHub Actions · a `kosha-resilience` package (no framework imports) |
+| **Tooling** | uv workspace · Ruff · `pyright --strict` · pytest with Hypothesis and syrupy · Testcontainers · DeepEval · Material for MkDocs |
+| **Planned** | AWS Lambda, CDK and Cognito (P6) · LangGraph and Google ADK (P7) · Streamlit (P7) · Locust (P6) |
 
 ---
 
@@ -184,10 +199,11 @@ uv run poe check                            # ruff + pyright --strict + fast tes
 uv run poe test-all                         # + integration tests (real Postgres, DynamoDB)
 
 # 3. Run the whole stack with an identity provider configured
-uv run poe up-e2e                           # gateway :8700 · core API :8701 · sim :8702 · DynamoDB :4566
-uv run poe seed                             # migrate, load 5,000 Customers (~3 min), reconcile the ledger
+uv run poe up-e2e                           # gateway :8700 · core API :8701 · sims :8702/:8703 · LocalStack :4566
+uv run poe seed                             # migrate, load 5,000 Customers (~3 min), reconcile, ingest the corpus
 
 # 4. Exercise it end to end, against the real containers
+uv run poe evals                            # RAG evaluation: retrieval vs the gates, ablations (evals-out/)
 uv run poe test-e2e                         # every tool and Role, limits, shedding, fail-soft, resilience
 
 # 5. Read the docs site locally, and stop the stack
@@ -264,7 +280,7 @@ async with Client(
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/roadmap-dark.svg">
-  <img src="docs/assets/roadmap.svg" alt="Roadmap: phases 0 to 4 shipped, phase 5 next, phases 6 to 8 planned" width="100%">
+  <img src="docs/assets/roadmap.svg" alt="Roadmap: phases 0 to 5 shipped, phase 6 next, phases 7 and 8 planned" width="100%">
 </picture>
 
 | Phase | Scope | Status |
@@ -274,7 +290,7 @@ async with Client(
 | P2 | Core Banking API: customers, accounts, ledger, KYC, AML, disputes | Shipped: 17 routes behind signed requests, idempotent writes, PAN envelope encryption |
 | P3 | MCP gateway: tools, resources, prompts, OAuth, masking, limits, audit | Shipped: 16 tools live, JWT discovery, DynamoDB rate limits, load shedding, audit, an end-to-end suite in CI |
 | P4 | Resilience toolkit (deadlines, retries with a budget, circuit breakers, bulkheads), signed chaos injection, the screening vendor simulator, `screen_entity` | Shipped: all 17 tools live, the breaker lifecycle, a lost response after a commit, an operator force-open and a healing vendor demonstrated on the running stack |
-| P5 | An 85-document SOP corpus, SQS ingestion, hybrid retrieval, RAG evaluations | Planned |
+| P5 | An 85-document SOP corpus, SQS ingestion, hybrid retrieval, RAG evaluations | Shipped: hybrid search over 85 researched documents, recall@5 0.89 on 135 golden questions gated in CI, the ingest queue's recovery proved, prompt-injection marking |
 | P6 | AWS CDK, OIDC deploys, CodeDeploy canaries, Cognito, load and SLO tests | Planned |
 | P7 | LangGraph and Google ADK agents, a Streamlit console, a demo | Planned |
 | P8 | Showcase polish: docs site, walkthrough | Planned |
