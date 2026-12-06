@@ -11,11 +11,11 @@ from collections.abc import Callable, Sequence
 from enum import StrEnum
 
 import psycopg
-from psycopg.rows import dict_row
+from psycopg.rows import dict_row, tuple_row
 from psycopg.types.json import Jsonb
 
 from ingest_worker.prepare import PreparedDocument
-from ingest_worker.scan import SCANNER_VERSION, chunk_signals, is_suspect
+from ingest_worker.scan import SCANNER_VERSION, chunk_signals, document_text, is_suspect
 from kosha_domain.ids import IdPrefix, new_id
 from kosha_domain.vocabulary import DocumentStatus
 
@@ -49,7 +49,9 @@ _FIND = """
            EXISTS (SELECT 1 FROM kb.chunks c WHERE c.doc_id = d.doc_id AND c.embedding IS NULL)
                AS missing_vectors,
            EXISTS (SELECT 1 FROM kb.chunks c WHERE c.doc_id = d.doc_id
-                   AND coalesce((c.metadata->>'scanner_version')::int, 0) < %(scanner_version)s)
+                   AND CASE WHEN jsonb_typeof(c.metadata->'scanner_version') = 'number'
+                            THEN (c.metadata->>'scanner_version')::numeric ELSE 0
+                       END < %(scanner_version)s)
                AS stale_scan
     FROM kb.documents d
     WHERE d.doc_code = %(doc_code)s AND d.version = %(version)s
@@ -149,17 +151,25 @@ def _marks(signals: Sequence[str]) -> dict[str, object]:
     }
 
 
-def _rescan(conn: psycopg.Connection, doc_id: str, title: str) -> None:
+def _rescan(conn: psycopg.Connection, doc_id: str) -> None:
     """Scan an unchanged document's stored chunks again with this scanner, keeping their
     text and vectors: a better scanner reaches stored documents without paying to embed them
     again. The stored rows are what callers read, so they are what is scanned, by id."""
-    stored = conn.execute(
+    cursor = conn.cursor(row_factory=tuple_row)
+    [(title, owner_role, tags, regulatory_refs)] = cursor.execute(
+        "SELECT title, owner_role, tags, regulatory_refs FROM kb.documents WHERE doc_id = %s",
+        [doc_id],
+    ).fetchall()
+    document = document_text(
+        title, owner_role or "", tags=tags or (), regulatory_refs=regulatory_refs or ()
+    )
+    stored = cursor.execute(
         "SELECT chunk_id, section_path, content FROM kb.chunks WHERE doc_id = %s", [doc_id]
     ).fetchall()
-    conn.cursor().executemany(
-        "UPDATE kb.chunks SET metadata = metadata || %s WHERE chunk_id = %s",
+    cursor.executemany(
+        "UPDATE kb.chunks SET metadata = (metadata - 'scanner') || %s WHERE chunk_id = %s",
         [
-            (Jsonb(_marks(chunk_signals(title, section_path, content))), chunk_id)
+            (Jsonb(_marks(chunk_signals(document, section_path, content))), chunk_id)
             for chunk_id, section_path, content in stored
         ],
     )
@@ -258,7 +268,7 @@ def ingest(
             and not (found["missing_vectors"] and vectors is not None)
         ):
             if found["stale_scan"]:
-                _rescan(conn, found["doc_id"], prepared.document.title)
+                _rescan(conn, found["doc_id"])
             return Outcome.UNCHANGED
         params["status"], params["supersedes_doc_id"], following = _settle_versions(conn, prepared)
         if found is None:

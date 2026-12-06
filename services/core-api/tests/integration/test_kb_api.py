@@ -159,7 +159,7 @@ async def test_a_chunk_the_scanner_marked_is_reported_as_injection_suspect(
     api: AsyncClient, committed: psycopg.Connection
 ) -> None:
     doc_id = rows.document(committed, doc_code="CMP-GDL-905", title="Vendor Guide")
-    marked = Jsonb({"scanner_version": 2, "injection_suspect": True})
+    marked = Jsonb({"scanner_version": 3, "injection_suspect": True})
     for index, metadata in ((0, Jsonb({})), (1, marked)):
         rows.chunk(
             committed,
