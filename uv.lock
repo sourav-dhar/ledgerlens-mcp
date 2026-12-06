@@ -10,6 +10,7 @@ members = [
     "kosha-domain",
     "kosha-embeddings",
     "kosha-embeddings-sim",
+    "kosha-evals",
     "kosha-ingest-worker",
     "kosha-mcp-gateway",
     "kosha-resilience",
@@ -946,6 +947,25 @@ requires-dist = [
     { name = "fastapi", specifier = ">=0.162" },
     { name = "pydantic-settings", specifier = ">=2.16" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.54" },
+]
+
+[[package]]
+name = "kosha-evals"
+version = "0.5.0"
+source = { editable = "packages/kosha-evals" }
+dependencies = [
+    { name = "httpx" },
+    { name = "kosha-domain" },
+    { name = "pydantic" },
+    { name = "pyyaml" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "httpx", specifier = ">=0.28" },
+    { name = "kosha-domain", editable = "packages/kosha-domain" },
+    { name = "pydantic", specifier = ">=2.12" },
+    { name = "pyyaml", specifier = ">=6.0.3" },
 ]
 
 [[package]]

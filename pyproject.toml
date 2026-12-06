@@ -47,6 +47,7 @@ kosha-mcp-gateway = { workspace = true }
 kosha-screening-sim = { workspace = true }
 kosha-ingest-worker = { workspace = true }
 kosha-embeddings-sim = { workspace = true }
+kosha-evals = { workspace = true }
 
 # ---------------------------------------------------------------- ruff
 [tool.ruff]
@@ -104,7 +105,7 @@ filterwarnings = ["error"]
 
 [tool.coverage.run]
 branch = true
-source_pkgs = ["kosha_domain", "kosha_datagen", "kosha_corpus", "kosha_embeddings", "ingest_worker", "embeddings_sim", "kosha_resilience", "core_api", "mcp_gateway", "screening_sim"]
+source_pkgs = ["kosha_domain", "kosha_datagen", "kosha_corpus", "kosha_embeddings", "kosha_evals", "ingest_worker", "embeddings_sim", "kosha_resilience", "core_api", "mcp_gateway", "screening_sim"]
 # Alembic runs env.py and the revisions (literal DDL) against a real database; the
 # integration suite asserts what they create, which line coverage cannot express.
 omit = ["**/tests/**", "**/migrations/env.py", "**/migrations/versions/*"]
