@@ -25,3 +25,4 @@ Each record captures a decision that is hard to reverse, would surprise a newcom
 | [0019](0019-chaos-operators-are-allow-listed-machine-clients-not-a-role.md) | Chaos operators are allow-listed machine clients acting as themselves, not a Role |
 | [0020](0020-a-failure-the-callers-budget-caused-is-no-outcome-of-the-dependency.md) | A timeout or refusal the caller's budget caused is no outcome of the dependency |
 | [0021](0021-ci-embeddings-replay-vectors-recorded-from-openai.md) | CI embeddings replay vectors recorded once from OpenAI |
+| [0022](0022-the-full-text-fallback-matches-any-word-hybrid-search-every-word.md) | The full-text fallback matches any word; hybrid search requires every word |

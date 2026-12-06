@@ -120,6 +120,7 @@ nav:
       - 0019 Chaos operators are allow-listed machine clients: adr/0019-chaos-operators-are-allow-listed-machine-clients-not-a-role.md
       - 0020 A timeout the caller's budget caused is no outcome: adr/0020-a-failure-the-callers-budget-caused-is-no-outcome-of-the-dependency.md
       - 0021 CI embeddings replay recorded vectors: adr/0021-ci-embeddings-replay-vectors-recorded-from-openai.md
+      - 0022 The fallback matches any word: adr/0022-the-full-text-fallback-matches-any-word-hybrid-search-every-word.md
   - Plans:
       - plans/CHANGELOG.md
       - v1.3 Worker recovery rows follow the workers: plans/v1.3-worker-recovery-rows-follow-the-workers.md

@@ -15,8 +15,10 @@ from kosha_evals.golden import GoldenQuestion
 from kosha_evals.run import Metrics, Ranking, evaluate
 from kosha_evals.stack import ACTOR, RANKED, section_of
 
-type Mode = Literal["vector", "full_text", "hybrid"]
-MODES: tuple[Mode, ...] = ("vector", "full_text", "hybrid")
+type Mode = Literal["vector", "full_text", "hybrid", "fallback"]
+MODES: tuple[Mode, ...] = ("vector", "full_text", "hybrid", "fallback")
+"""Each half of the fusion alone, the fusion, and the full-text search that answers when the
+query cannot be embedded (its own query: any word may match, ADR 0022)."""
 type Embed = Callable[[Sequence[str]], Awaitable[list[list[float]]]]
 
 
@@ -45,14 +47,20 @@ async def ablate(
                             caller, role=role, read_only=True, statement_timeout_ms=5_000
                         ),
                     )
-                    hits = await KbRepository(conn).hybrid_search(
-                        question.question,
-                        vectors[question.id],
-                        departments=(),
-                        limit=RANKED,
-                        rrf_k=rrf_k,
-                        mode=mode,
-                    )
+                    repository = KbRepository(conn)
+                    if mode == "fallback":
+                        hits = await repository.search(
+                            question.question, departments=(), limit=RANKED
+                        )
+                    else:
+                        hits = await repository.hybrid_search(
+                            question.question,
+                            vectors[question.id],
+                            departments=(),
+                            limit=RANKED,
+                            rrf_k=rrf_k,
+                            mode=mode,
+                        )
                 rankings[mode][question.id] = Ranking(
                     tuple(section_of(h.citation, h.doc_code) for h in hits)
                 )

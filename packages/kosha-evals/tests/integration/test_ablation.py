@@ -75,3 +75,4 @@ async def test_each_half_finds_what_it_can_and_the_fusion_finds_both(
     assert found["full_text"].recall_at_5 == 0.5
     assert found["vector"].mrr == pytest.approx((1 + 1 / 2) / 2)
     assert found["hybrid"].recall_at_5 == 1.0
+    assert found["fallback"].recall_at_5 == 0.5

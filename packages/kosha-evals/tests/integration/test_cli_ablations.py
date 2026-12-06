@@ -30,4 +30,5 @@ def test_the_report_carries_the_ablations(
 
     report = (tmp_path / "retrieval.md").read_text("utf-8")
     assert "## Ablations" in report
-    assert all(f"| {mode} |" in report for mode in ("vector", "full_text", "hybrid"))
+    modes = ("vector", "full_text", "hybrid", "fallback")
+    assert all(f"| {mode} |" in report for mode in modes)
