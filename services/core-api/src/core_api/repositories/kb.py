@@ -7,6 +7,7 @@ cannot leak a restricted document; it can only fail to find one.
 
 import re
 from collections.abc import Sequence
+from typing import Literal
 
 from core_api.db import Connection
 from core_api.schemas.kb import DocumentChunk, KbDocument, SearchHit
@@ -67,9 +68,9 @@ _HYBRID = """
     ),
     fused AS (
         SELECT chunk_id, sum(1.0 / (%(k)s + rank))::float8 AS score
-        FROM (SELECT chunk_id, rank FROM vector_hits
+        FROM (SELECT chunk_id, rank FROM vector_hits WHERE %(by_meaning)s
               UNION ALL
-              SELECT chunk_id, rank FROM text_hits) ranked
+              SELECT chunk_id, rank FROM text_hits WHERE %(by_words)s) ranked
         GROUP BY chunk_id
     )
     SELECT d.doc_code, d.title, d.version, d.effective_date, d.department,
@@ -135,7 +136,10 @@ class KbRepository:
         departments: Sequence[Department],
         limit: int,
         rrf_k: int,
+        mode: Literal["hybrid", "vector", "full_text"] = "hybrid",
     ) -> list[SearchHit]:
+        """The fused ranking (RAG LLD §2). ``mode`` lets an evaluation rank by one half alone,
+        scored the same way, to show what fusing them adds; the API always fuses."""
         # A filtered HNSW scan keeps looking until it has enough rows (pgvector >= 0.8), so a
         # department filter cannot starve the vector list; ef_search widens the candidate set.
         await self._conn.execute("SET LOCAL hnsw.ef_search = 80")
@@ -146,6 +150,8 @@ class KbRepository:
             "departments": [d.value for d in departments] or None,
             "limit": limit,
             "k": rrf_k,
+            "by_meaning": mode != "full_text",
+            "by_words": mode != "vector",
         }
         found = await (await self._conn.execute(_HYBRID, params)).fetchall()
         return [
