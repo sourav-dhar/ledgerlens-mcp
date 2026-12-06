@@ -195,9 +195,9 @@ async def test_a_question_asked_in_full_is_searched(
 async def test_words_alone_find_a_passage_that_answers_only_part_of_the_question(
     api: AsyncClient, committed: psycopg.Connection
 ) -> None:
-    _doc(committed, "nance", doc_code="CMP-SOP-907")
+    _doc(committed, "lucuma", doc_code="CMP-SOP-907")
 
-    body = await _search(api, SUPPORT, q="When should nance alerts be escalated, and who decides?")
+    body = await _search(api, SUPPORT, q="When should lucuma alerts be escalated, and who decides?")
 
     assert body["results"][0]["doc_code"] == "CMP-SOP-907"  # "decides" is in no passage
 

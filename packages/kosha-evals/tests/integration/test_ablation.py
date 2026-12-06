@@ -6,7 +6,6 @@ from collections.abc import Iterator, Sequence
 import db_rows as rows
 import psycopg
 import pytest
-from psycopg.types.json import Jsonb
 
 from kosha_evals.ablation import ablate
 from kosha_evals.golden import GoldenQuestion
@@ -26,7 +25,8 @@ def _vector(**weights: float) -> str:
 
 @pytest.fixture(scope="module")
 def sales(api_database_url: str) -> Iterator[dict[str, str]]:
-    """Two documents: the words find one, the meaning the other."""
+    """Two public documents: the words find one, the meaning the other. Asked at the public
+    ceiling, so other tests' documents with vectors, all classified higher, are not seen."""
     codes: dict[str, str] = {}
     doc_ids: list[str] = []
     with psycopg.connect(api_database_url, autocommit=True) as db:
@@ -34,10 +34,10 @@ def sales(api_database_url: str) -> Iterator[dict[str, str]]:
             ("words", "Cupuacu cupuacu offers need approval.", _vector(a2=1.0)),
             ("meaning", "Seasonal promotions need sign-off.", _vector(a11=1.0)),
         ):
-            doc_id = rows.document(db, department="sales", title=f"Offer {name}")
-            rows.chunk(
-                db, doc_id, "internal", content=content, embedding=vector, metadata=Jsonb({})
+            doc_id = rows.document(
+                db, department="sales", title=f"Offer {name}", classification="public"
             )
+            rows.chunk(db, doc_id, "public", content=content, embedding=vector)
             [(code,)] = db.execute(
                 "SELECT doc_code FROM kb.documents WHERE doc_id = %s", [doc_id]
             ).fetchall()
@@ -64,7 +64,7 @@ async def test_each_half_finds_what_it_can_and_the_fusion_finds_both(
             kind="fact",
             expected=(Section(code, "4.2"),),
             answer="-",
-            min_classification="internal",
+            min_classification="public",
         )
 
     questions = [asked(sales["words"]), asked(sales["meaning"])]
