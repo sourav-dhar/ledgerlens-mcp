@@ -178,3 +178,14 @@ async def test_a_chunk_the_scanner_marked_is_reported_as_injection_suspect(
         ("Quandong notes, part 1.", True),
     ]
     assert [c["injection_suspect"] for c in read["chunks"]] == [False, True]
+
+
+async def test_a_question_asked_in_full_is_searched(
+    api: AsyncClient, committed: psycopg.Connection
+) -> None:
+    _doc(committed, "santalum", doc_code="CMP-SOP-906")
+    question = "escalate santalum alerts to the MLRO " * 10  # its own words, 370 characters
+
+    body = await _search(api, SUPPORT, q=question)
+
+    assert [r["doc_code"] for r in body["results"]] == ["CMP-SOP-906"]

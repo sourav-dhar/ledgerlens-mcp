@@ -168,7 +168,12 @@ def _fitted[T: _Text, R: View](items: Sequence[T], build: Callable[[list[T]], R]
 async def search_knowledge_base(
     ctx: Context,
     query: Annotated[
-        str, Field(min_length=2, max_length=200, description="Words or a quoted phrase.")
+        str,
+        Field(
+            min_length=2,
+            max_length=400,
+            description="A question in full, or words or a quoted phrase.",
+        ),
     ],
     departments: list[Department] | None = None,
     limit: Annotated[int, Field(ge=1, le=MAX_PASSAGES)] = 5,

@@ -49,7 +49,14 @@ async def search_knowledge_base(
     request: Request,
     caller: CallerDep,
     database: DatabaseDep,
-    q: Annotated[str, Query(min_length=2, max_length=200, description="Words or a quoted phrase.")],
+    q: Annotated[
+        str,
+        Query(
+            min_length=2,
+            max_length=400,
+            description="A question in full, or words or a quoted phrase.",
+        ),
+    ],
     department: Annotated[list[Department] | None, Query()] = None,
     limit: Annotated[int, Query(ge=1, le=20)] = 8,
 ) -> SearchResults:
