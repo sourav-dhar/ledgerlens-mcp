@@ -8,7 +8,7 @@ vectors point along an axis no other test uses, so the ranks below are this test
 import time
 from collections.abc import AsyncGenerator, Iterator, Sequence
 from contextlib import asynccontextmanager
-from typing import Any
+from typing import Any, Literal
 
 import db_rows as rows
 import psycopg
@@ -18,7 +18,11 @@ from psycopg.types.json import Jsonb
 from signed import SignedAs
 
 from core_api.app import create_app
+from core_api.db.database import Database
+from core_api.db.rls import Caller
+from core_api.repositories.kb import KbRepository
 from core_api.settings import Settings
+from kosha_domain.vocabulary import Classification, Department
 from kosha_embeddings import EmbeddingsUnavailable
 from kosha_resilience import Deadline
 
@@ -194,3 +198,46 @@ async def test_an_embedder_that_breaks_unexpectedly_still_degrades(
         body = await _search(client, "rambutan")
 
     assert (body["retrieval"], body["degraded"]) == ("full_text", True)
+
+
+@pytest.mark.parametrize(
+    ("mode", "expected"),
+    [
+        # By meaning alone: "both" (a7), then "vector" (a7 tilted to a4), then "text" (a3).
+        pytest.param(
+            "vector",
+            [("both", 1 / 61), ("vector", 1 / 62), ("text", 1 / 63)],
+            id="vector",
+        ),
+        # By words alone: "both" mentions rambutan twice, "text" once; "vector" not at all.
+        pytest.param("full_text", [("both", 1 / 61), ("text", 1 / 62)], id="full_text"),
+    ],
+)
+async def test_one_half_of_the_fusion_can_rank_alone_for_an_ablation(
+    api_settings: Settings,
+    marketing: dict[str, str],
+    mode: Literal["vector", "full_text"],
+    expected: list[tuple[str, float]],
+) -> None:
+    vector = [0.0] * 1024
+    vector[AXIS] = 1.0
+    database = Database.from_settings(api_settings)
+    await database.open()
+    try:
+        async with database.unit_of_work(
+            Caller("eval-runner", Classification.CONFIDENTIAL), read_only=True
+        ) as conn:
+            hits = await KbRepository(conn).hybrid_search(
+                "rambutan",
+                vector,
+                departments=(Department.MARKETING,),
+                limit=10,
+                rrf_k=60,
+                mode=mode,
+            )
+    finally:
+        await database.close()
+
+    assert [(h.doc_code, round(h.score, 5)) for h in hits] == [
+        (marketing[name], round(score, 5)) for name, score in expected
+    ]
