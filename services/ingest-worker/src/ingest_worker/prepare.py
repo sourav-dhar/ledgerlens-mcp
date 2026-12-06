@@ -8,7 +8,7 @@ cannot fix (async-messaging LLD §4).
 
 import hashlib
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from pathlib import PurePath
 from typing import Any, cast
@@ -25,6 +25,7 @@ from ingest_worker.parse import (
     markdown_blocks,
     pdf_blocks,
 )
+from ingest_worker.scan import injection_signals, is_suspect
 from kosha_domain.vocabulary import (
     Classification,
     Department,
@@ -62,6 +63,12 @@ class ChunkRecord:
     section_path: str | None
     content: str
     token_count: int
+    injection_signals: tuple[str, ...] = ()
+    """What the injection scanner found in ``content`` (``scan.injection_signals``)."""
+
+    @property
+    def injection_suspect(self) -> bool:
+        return is_suspect(self.injection_signals)
 
 
 @dataclass(frozen=True)
@@ -454,4 +461,7 @@ def prepare(data: bytes, filename: str) -> PreparedDocument:
     if not chunks:
         msg = f"{filename}: no sections below the title, so nothing to retrieve"
         raise UnreadableDocument(msg)
-    return PreparedDocument(_checked(record, filename), chunks, hashlib.sha256(data).hexdigest())
+    scanned = tuple(
+        replace(chunk, injection_signals=injection_signals(chunk.content)) for chunk in chunks
+    )
+    return PreparedDocument(_checked(record, filename), scanned, hashlib.sha256(data).hexdigest())

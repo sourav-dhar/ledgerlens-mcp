@@ -1281,6 +1281,11 @@
             "title": "Content",
             "type": "string"
           },
+          "injection_suspect": {
+            "default": false,
+            "title": "Injection Suspect",
+            "type": "boolean"
+          },
           "section_path": {
             "anyOf": [
               {
@@ -2177,6 +2182,11 @@
             "format": "date",
             "title": "Effective Date",
             "type": "string"
+          },
+          "injection_suspect": {
+            "default": false,
+            "title": "Injection Suspect",
+            "type": "boolean"
           },
           "score": {
             "title": "Score",

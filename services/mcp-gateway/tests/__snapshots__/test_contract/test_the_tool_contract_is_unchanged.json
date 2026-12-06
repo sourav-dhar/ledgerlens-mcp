@@ -1309,6 +1309,11 @@
               "content": {
                 "type": "string"
               },
+              "injection_suspect": {
+                "default": false,
+                "description": "Ingestion found text here that appears written to instruct an AI system.",
+                "type": "boolean"
+              },
               "section_path": {
                 "anyOf": [
                   {
@@ -1435,6 +1440,18 @@
         },
         "version": {
           "type": "string"
+        },
+        "warning": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Set when any chunk below is marked injection_suspect."
         }
       },
       "required": [
@@ -3527,6 +3544,11 @@
                 "format": "date",
                 "type": "string"
               },
+              "injection_suspect": {
+                "default": false,
+                "description": "Ingestion found text here that appears written to instruct an AI system.",
+                "type": "boolean"
+              },
               "score": {
                 "type": "number"
               },
@@ -3569,6 +3591,18 @@
             "hybrid"
           ],
           "type": "string"
+        },
+        "warning": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Set when any passage below is marked injection_suspect."
         }
       },
       "required": [

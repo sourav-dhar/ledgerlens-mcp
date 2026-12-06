@@ -21,8 +21,10 @@ def corpus_file(
     version: str = "1.0",
     status: DocumentStatus = DocumentStatus.EFFECTIVE,
     effective: date = date(2026, 3, 2),
+    note: str = "",
 ) -> bytes:
-    """A Markdown SOP whose section 4.2 mentions ``word``, a token unique to one test."""
+    """A Markdown SOP whose section 4.2 mentions ``word``, a token unique to one test, followed
+    by ``note`` if given."""
     entry = Entry(
         doc_code=doc_code,
         title="Alert Handling SOP",
@@ -46,6 +48,7 @@ def corpus_file(
             "## 1 Purpose\n\nHow alerts are handled.\n\n"
             "## 4 Escalation\n\n"
             f"### 4.2 Enhanced review\n\nEscalate {word} alerts to the Principal Officer.\n"
+            + (f"\n{note}\n" if note else "")
         ),
     )
     return render.markdown(entry, the_version, source).encode()

@@ -17,6 +17,9 @@ class SearchHit(BaseModel):
     classification: Classification
     section_path: str | None
     content: str
+    injection_suspect: bool = False
+    """The ingestion scanner found text written to steer an AI that reads it (RAG LLD §4).
+    The passage is returned as it is; whoever passes it to a model should treat it as data."""
     score: float
     """Hybrid: the reciprocal-rank score. Full text: ``ts_rank_cd``."""
     citation: str
@@ -39,6 +42,9 @@ class DocumentChunk(BaseModel):
     chunk_index: int
     section_path: str | None
     content: str
+    injection_suspect: bool = False
+    """The ingestion scanner found text written to steer an AI that reads it (RAG LLD §4).
+    The passage is returned as it is; whoever passes it to a model should treat it as data."""
 
 
 class KbDocument(BaseModel):
