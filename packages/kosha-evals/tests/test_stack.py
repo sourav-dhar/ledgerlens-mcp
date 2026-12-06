@@ -24,6 +24,7 @@ def _hit(citation: str) -> dict[str, object]:
     return {
         "citation": citation,
         "doc_code": citation.rsplit("/", maxsplit=1)[-1].split("#", maxsplit=1)[0],
+        "content": f"Text of {citation}.",
     }
 
 
@@ -51,6 +52,7 @@ def test_a_question_is_asked_at_its_ceiling_and_read_back_as_sections() -> None:
 
     assert ranking.sections == (Section("CMP-SOP-003", "4.2"), Section("CMP-POL-001", None))
     assert not ranking.degraded
+    assert ranking.passages[0] == "Text of kb://compliance/CMP-SOP-003#4.2."
     [request] = asked
     assert request.headers[KB_CEILING] == "restricted"
     assert (request.url.params["q"], request.url.params["limit"]) == (QUESTION.question, "10")

@@ -61,4 +61,5 @@ class CoreApiSearch:
         return Ranking(
             sections=tuple(section_of(r["citation"], r["doc_code"]) for r in body["results"]),
             degraded=bool(body.get("degraded", False)),
+            passages=tuple(str(r.get("content", "")) for r in body["results"]),
         )

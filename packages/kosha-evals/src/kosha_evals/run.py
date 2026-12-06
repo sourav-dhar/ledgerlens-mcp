@@ -21,12 +21,18 @@ class Ranking:
 
     sections: tuple[Section, ...]
     degraded: bool = False
+    passages: tuple[str, ...] = ()
+    """The passages' text, best first, for an answer to be written from."""
 
 
 @dataclass(frozen=True)
 class Thresholds:
     recall_at_5: float
     mrr: float
+
+
+GATES = Thresholds(recall_at_5=0.85, mrr=0.70)
+"""RAG LLD §5's retrieval gates, held by CI on the recorded vectors."""
 
 
 @dataclass(frozen=True)
@@ -50,6 +56,7 @@ class Metrics:
 class Scored:
     id: str
     kind: Kind
+    expected: tuple[Section, ...]
     recall_at_5: float
     recall_at_10: float
     reciprocal_rank: float
@@ -62,6 +69,7 @@ class Scored:
         return cls(
             id=question.id,
             kind=question.kind,
+            expected=expected,
             recall_at_5=recall_at(5, found, expected),
             recall_at_10=recall_at(10, found, expected),
             reciprocal_rank=reciprocal_rank(found[:10], expected),

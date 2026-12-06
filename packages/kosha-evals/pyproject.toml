@@ -5,7 +5,9 @@ description = "RAG evaluation: the golden questions asked of the knowledge base,
 requires-python = ">=3.13,<3.14"
 dependencies = [
     "httpx>=0.28",
+    "kosha-core-api",
     "kosha-domain",
+    "kosha-embeddings",
     "pydantic>=2.12",
     "pyyaml>=6.0.3",
 ]
@@ -18,4 +20,6 @@ build-backend = "uv_build"
 module-name = "kosha_evals"
 
 [tool.uv.sources]
+kosha-core-api = { workspace = true }
 kosha-domain = { workspace = true }
+kosha-embeddings = { workspace = true }

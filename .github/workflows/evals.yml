@@ -1,0 +1,74 @@
+name: Evaluation (OpenAI)
+
+# RAG LLD §5 and ADR 0021. Pull requests rank with vectors recorded once from OpenAI and gate
+# retrieval in CI's end-to-end job; this workflow is the part that needs the real API:
+#   - drift: the golden questions embedded live must stay within 0.99 of their recordings;
+#   - the contextual-prefix ablation, with the whole corpus embedded live both ways;
+#   - answer quality: an answer written from each question's passages, judged by DeepEval,
+#     with the mean faithfulness gated at 0.90.
+# It runs when retrieval's inputs change on main, and on demand: a run costs about US$0.50.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - corpus/**
+      - packages/kosha-corpus/golden/**
+      - packages/kosha-evals/**
+      - packages/kosha-embeddings/**
+      - services/core-api/src/core_api/repositories/kb.py
+      - services/embeddings-sim/src/embeddings_sim/recordings/**
+      - services/ingest-worker/src/ingest_worker/**
+      - .github/workflows/evals.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # One run at a time: each one pays for its OpenAI calls.
+  group: evals
+  cancel-in-progress: false
+
+env:
+  FORCE_COLOR: "1"
+
+jobs:
+  live:
+    name: Drift, prefix ablation and answers
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+      - name: Install workspace and DeepEval
+        run: uv sync --locked --all-packages --group answers
+      - name: Start the database, LocalStack and the embeddings simulator
+        run: docker compose up -d --wait db localstack embeddings-sim
+      - name: Migrate, load a tenth of the dataset, and ingest the corpus
+        run: |
+          uv run poe migrate
+          uv run poe seed-data --scale 0.1
+          uv run poe corpus-load
+      - name: Start core-api
+        run: docker compose up --build -d --wait core-api
+      - name: Evaluate with the real API
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          DEEPEVAL_TELEMETRY_OPT_OUT: "YES"
+        run: |
+          uv run python -m kosha_evals live --out evals-out
+      - name: Report
+        if: ${{ !cancelled() }}
+        run: |
+          if [ -f evals-out/live.md ]; then cat evals-out/live.md >> "$GITHUB_STEP_SUMMARY"; fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: live-evaluation
+          path: evals-out/
+          if-no-files-found: ignore
