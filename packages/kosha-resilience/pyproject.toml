@@ -1,6 +1,6 @@
 [project]
 name = "kosha-resilience"
-version = "0.5.0"
+version = "0.6.0"
 description = "Resilience primitives for Kosha Financial: deadline, retry with a budget, circuit breaker, bulkhead"
 requires-python = ">=3.13,<3.14"
 dependencies = []

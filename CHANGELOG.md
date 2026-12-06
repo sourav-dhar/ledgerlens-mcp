@@ -1,5 +1,61 @@
 # Changelog
 
+## [0.6.0](https://github.com/sourav-dhar/ledgerlens-mcp/compare/v0.5.0...v0.6.0) (2026-12-06)
+
+
+### Features
+
+* accept a knowledge search question of up to 400 characters ([9b544c4](https://github.com/sourav-dhar/ledgerlens-mcp/commit/9b544c48ec2cf8bb558d4163adf6f05a7d2ce7c1))
+* **core-api:** hybrid search, fusing full-text and vector hits by reciprocal rank ([a6780c5](https://github.com/sourav-dhar/ledgerlens-mcp/commit/a6780c5fb7a91861f55877c35fefb2bd261df94c))
+* **core-api:** let an evaluation rank by one half of the fusion ([be883cc](https://github.com/sourav-dhar/ledgerlens-mcp/commit/be883ccf97fe02f158d4cd06fca9f4b3cc6c50e1))
+* **embeddings-sim:** replay vectors recorded once from OpenAI, so CI retrieves for real ([4416129](https://github.com/sourav-dhar/ledgerlens-mcp/commit/4416129a4f5d8a2cea76dbc760bbdb2f82cf8c9b))
+* **ingest-worker:** consume the ingest queue with backoff, a dead-letter queue and dedupe ([04bb718](https://github.com/sourav-dhar/ledgerlens-mcp/commit/04bb718d1e6ae0e5e3467f6361150cdd3fddb51e))
+* **ingest-worker:** embed every chunk on its way in, against a shared daily spend cap ([6d24cdf](https://github.com/sourav-dhar/ledgerlens-mcp/commit/6d24cdf1783fa7e7993558aa0e761ffe10a5a072))
+* **ingest-worker:** load the corpus through ingestion as its own database role ([fb0bc61](https://github.com/sourav-dhar/ledgerlens-mcp/commit/fb0bc61417c2bcb30436635d3352054ec8d3ab46))
+* **ingest-worker:** read every corpus format back into a document and its chunks ([5b57233](https://github.com/sourav-dhar/ledgerlens-mcp/commit/5b57233a0da4cfd4024a17c5f19f3d8cda364f82))
+* **ingest-worker:** run the queue path in the local stack and prove it end to end ([47c35bc](https://github.com/sourav-dhar/ledgerlens-mcp/commit/47c35bc8cb088c7535e58ee5d60f0a2f240febec))
+* **kosha-corpus:** render the corpus deterministically into five formats ([9864770](https://github.com/sourav-dhar/ledgerlens-mcp/commit/986477083222327336af6e48a31da3a0e194f207))
+* **kosha-embeddings:** an OpenAI embeddings client with a breaker, a limiter and a spend cap ([2e443a4](https://github.com/sourav-dhar/ledgerlens-mcp/commit/2e443a44678730879b062a1ae3bf0d6432010b63))
+* **kosha-evals:** report retrieval in CI and answer quality with the real API ([e56dff5](https://github.com/sourav-dhar/ledgerlens-mcp/commit/e56dff584289ecf1ab5d87f5278ea8add6871703))
+* **kosha-evals:** score a ranking against a golden question's sections ([5850748](https://github.com/sourav-dhar/ledgerlens-mcp/commit/58507489f09789a0fc786e76d54ea47b707806f7))
+* mark passages written to steer an AI and warn whoever reads them ([cfa3fba](https://github.com/sourav-dhar/ledgerlens-mcp/commit/cfa3fba3a2ecbeceb84e2f77d0ae96ce8c9f4093))
+* **mcp-gateway:** say when a knowledge search ranked by words alone ([74a92ab](https://github.com/sourav-dhar/ledgerlens-mcp/commit/74a92ab5bdf79f367cc42fdbbd8cb9340af5b771))
+* run hybrid search in the local stack and prove it end to end ([a0a8dd1](https://github.com/sourav-dhar/ledgerlens-mcp/commit/a0a8dd1e58340af8a38b89c30f5f2c59b8ca655f))
+
+
+### Bug Fixes
+
+* **core-api:** let the full-text fallback match any word of a question ([e849f4a](https://github.com/sourav-dhar/ledgerlens-mcp/commit/e849f4ab73a350ec10c23e713ebe40c454742319))
+* degrade a slow OpenAI promptly and keep documents searchable without it ([af505d3](https://github.com/sourav-dhar/ledgerlens-mcp/commit/af505d31d5793ee85a8207432d4c5806af2e1555))
+* **ingest-worker:** bound memory on untrusted files and make the queue's recovery provable ([50aec62](https://github.com/sourav-dhar/ledgerlens-mcp/commit/50aec622daa32581129ee3d0d93497d014590847))
+* **ingest-worker:** cap what a child sends back and keep each read inside the invocation ([3ec78d1](https://github.com/sourav-dhar/ledgerlens-mcp/commit/3ec78d1976f3b7b147f6e9fe6f00d2c640e0a1dc))
+* **ingest-worker:** read untrusted files in a child process with memory and CPU limits ([10c139f](https://github.com/sourav-dhar/ledgerlens-mcp/commit/10c139f27b7c9bb33b703a723fecfcb13dc119d5))
+* **ingest-worker:** refuse what cannot be stored and let ingests of one code take turns ([e8118db](https://github.com/sourav-dhar/ledgerlens-mcp/commit/e8118dbe6e5536a8e4f847afd29f183431ee423a))
+* **kosha-embeddings:** never carry a transport error's text into a refusal ([e39e641](https://github.com/sourav-dhar/ledgerlens-mcp/commit/e39e6416eace4560244a1c504a12b98ecf41686f))
+* return pending vectors within SQS's limits and only when they can succeed ([1c3ab28](https://github.com/sourav-dhar/ledgerlens-mcp/commit/1c3ab2859d3ea77a0d1a6ff7301fadf0ca2d2668))
+* scan headings too, in linear time, and rescan what is stored ([cd33913](https://github.com/sourav-dhar/ledgerlens-mcp/commit/cd3391312ce944eae4ea982414dc00c680b04c87))
+* scan the document record too, field by field, within bounded memory ([90bd7e2](https://github.com/sourav-dhar/ledgerlens-mcp/commit/90bd7e293429d787239a07ca01419f0060df13e0))
+* score every golden question, and close the review's gaps ([90c96cf](https://github.com/sourav-dhar/ledgerlens-mcp/commit/90c96cfd5e72d126224cd977948ce6cdda2b5733))
+
+
+### Documentation
+
+* bring the stack logos back to the README ([68c8962](https://github.com/sourav-dhar/ledgerlens-mcp/commit/68c89628cfc8cf8c614319ae88ea34f03d87bee5))
+* close P5 with its measured retrieval and the handoff to P6 ([6f47c2c](https://github.com/sourav-dhar/ledgerlens-mcp/commit/6f47c2c0e3c5211ecefa8208c90eb86bf7d56770))
+* describe the corpus, ingestion's parsers and its database role in the LLDs and glossary ([600b21a](https://github.com/sourav-dhar/ledgerlens-mcp/commit/600b21a8fca7faffa4023f2383db0ffc9d8491f6))
+* **glossary:** add Chunk, Section path, Ingestion and Working day ([e046e94](https://github.com/sourav-dhar/ledgerlens-mcp/commit/e046e943d2892324e2cf5033914a26e404c4bcc1))
+* **kosha-corpus:** catalogue the 85 corpus documents and the rules for writing them ([d13a4da](https://github.com/sourav-dhar/ledgerlens-mcp/commit/d13a4da9a761bc0fab684213e0939b737ff12a44))
+* **kosha-corpus:** correct what three independent reviews found in the corpus ([c2509f1](https://github.com/sourav-dhar/ledgerlens-mcp/commit/c2509f162bef6270d5ff831f2e88ac43f5a0fd06))
+* **kosha-corpus:** write the 85 source documents and draft the golden questions ([5cb413a](https://github.com/sourav-dhar/ledgerlens-mcp/commit/5cb413a0f6683d285ec7a8a55292fb76e02d24db))
+* let GitHub render the stack badges ([e450bcd](https://github.com/sourav-dhar/ledgerlens-mcp/commit/e450bcd6f66d902db328be2abef56e1f3ecd256d))
+* record the regulatory research behind the P5 corpus ([da3381a](https://github.com/sourav-dhar/ledgerlens-mcp/commit/da3381ae421bced35ac22e9241a857897791b34f))
+* show v0.5.0 in the masthead and say P4 is released ([e416678](https://github.com/sourav-dhar/ledgerlens-mcp/commit/e416678cfd31e790458802c12fe5edf0488bc30a))
+
+
+### Build System
+
+* bump the packages P5 added with every release ([0bd1dea](https://github.com/sourav-dhar/ledgerlens-mcp/commit/0bd1dea1f44e3b2daf6fee70227d1eaf4c37f580))
+
 ## [0.5.0](https://github.com/sourav-dhar/ledgerlens-mcp/compare/v0.4.0...v0.5.0) (2026-12-05)
 
 
