@@ -1,0 +1,21 @@
+[project]
+name = "kosha-evals"
+version = "0.5.0"
+description = "RAG evaluation: the golden questions asked of the knowledge base, scored by retrieval metrics"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "httpx>=0.28",
+    "kosha-domain",
+    "pydantic>=2.12",
+    "pyyaml>=6.0.3",
+]
+
+[build-system]
+requires = ["uv_build>=0.13,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "kosha_evals"
+
+[tool.uv.sources]
+kosha-domain = { workspace = true }
