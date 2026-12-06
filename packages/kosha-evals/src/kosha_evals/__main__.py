@@ -110,7 +110,7 @@ async def _live(
     from kosha_embeddings import DIMENSIONS, MODEL  # noqa: PLC0415
     from kosha_evals.deepeval_judge import DeepEvalJudge  # noqa: PLC0415  # pyright: ignore[reportMissingImports]
 
-    api_key = os.environ["OPENAI_API_KEY"]
+    api_key = os.environ["OPENAI_API_KEY"].strip()  # a .env saved on Windows ends in \r
     questions = load()
     embed = question_embedder("https://api.openai.com/v1", api_key)
     recordings = Recordings.load(SimSettings().recordings_dir)
@@ -184,7 +184,7 @@ def main(
     if args.ablations:
         embed = question_embedder(
             os.environ["EMBEDDINGS_BASE_URL"],
-            os.environ.get("OPENAI_API_KEY", "local-simulator"),
+            os.environ.get("OPENAI_API_KEY", "local-simulator").strip(),
             transport=embeddings_transport,
         )
         found = asyncio.run(ablate(questions, database_url=os.environ["DATABASE_URL"], embed=embed))

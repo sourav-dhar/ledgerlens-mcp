@@ -339,3 +339,27 @@ def test_the_api_key_never_appears_in_a_repr(
     openai: FakeOpenAI, clock: Clock, slept: Slept
 ) -> None:
     assert "sk-test-not-a-key" not in repr(_embedder(openai, clock, slept))
+
+
+async def test_a_transport_error_never_carries_the_key_into_the_refusal(
+    clock: Clock, slept: Slept
+) -> None:
+    def refuse(request: httpx.Request) -> httpx.Response:
+        # httpx quotes the offending header when it refuses one, key and all.
+        raise httpx.LocalProtocolError(f"Illegal header value {request.headers['authorization']!r}")
+
+    embedder = Embedder(
+        http=httpx.AsyncClient(transport=httpx.MockTransport(refuse), base_url="https://o.test/v1"),
+        api_key="sk-test-not-a-key",
+        policy=embedder_policy(clock=clock, sleep=slept),
+        limiter=RequestLimiter(requests_per_minute=600, tokens_per_minute=1_000_000),
+        spend=DailySpendCap(InMemorySpendLedger(), tokens_per_day=10_000_000),
+        dimensions=DIMENSIONS,
+        clock=clock,
+    )
+
+    with pytest.raises(EmbeddingsUnavailable) as refused:
+        await embedder.embed(["query"])
+
+    assert "sk-test-not-a-key" not in str(refused.value)
+    assert "LocalProtocolError" in str(refused.value)

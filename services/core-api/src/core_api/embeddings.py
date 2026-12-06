@@ -35,7 +35,7 @@ def build(settings: Settings, database: Database, http: httpx.AsyncClient) -> Em
         raise ValueError(msg)
     return Embedder(
         http=http,
-        api_key=settings.openai_api_key.get_secret_value(),
+        api_key=settings.openai_api_key.get_secret_value().strip(),
         # One attempt, no retries and so no waiting out a Retry-After: a query that cannot be
         # embedded promptly is searched by words instead (resilience LLD §1, §6).
         policy=embedder_policy(

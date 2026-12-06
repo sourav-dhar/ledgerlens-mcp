@@ -95,7 +95,7 @@ def from_settings(settings: WorkerSettings, database_url: str) -> ChunkEmbedder 
         raise MissingSettings(msg)
     return ChunkEmbedder(
         base_url=settings.embeddings_base_url,
-        api_key=settings.openai_api_key.get_secret_value(),
+        api_key=settings.openai_api_key.get_secret_value().strip(),
         database_url=database_url,
         tokens_per_day=settings.embedding_tokens_per_day,
     )

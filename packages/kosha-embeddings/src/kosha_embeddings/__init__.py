@@ -335,8 +335,11 @@ class Embedder:
             raise EmbeddingsUnavailable("rate_limited", "every slot is in use") from exc
         except DeadlineExceeded as exc:
             raise EmbeddingsUnavailable("deadline") from exc
-        except (_Throttled, _Failed, AttemptTimeout, httpx.HTTPError) as exc:
+        except _Failed as exc:  # our own message: the status code, nothing of the request
             raise EmbeddingsUnavailable("failed", f"{type(exc).__name__}: {exc}") from exc
+        except (_Throttled, AttemptTimeout, httpx.HTTPError) as exc:
+            # Named by kind only: httpx quotes an offending header, the key with it.
+            raise EmbeddingsUnavailable("failed", type(exc).__name__) from exc
         try:
             await self.spend.record(day, answer.usage.total_tokens)
         except Exception:  # the vectors are paid for: keep them, and say the count is short
