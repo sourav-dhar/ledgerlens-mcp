@@ -1,6 +1,6 @@
 [project]
 name = "kosha-ingest-worker"
-version = "0.5.0"
+version = "0.6.0"
 description = "Knowledge-base ingestion: parse, chunk, embed and upsert the corpus (RAG LLD §1)"
 requires-python = ">=3.13,<3.14"
 dependencies = [

@@ -1,6 +1,6 @@
 [project]
 name = "kosha-corpus"
-version = "0.5.0"
+version = "0.6.0"
 description = "The Kosha Financial knowledge-base corpus: authored sources rendered deterministically into Markdown, PDF, DOCX, HTML and OpenAPI"
 requires-python = ">=3.13,<3.14"
 dependencies = [
