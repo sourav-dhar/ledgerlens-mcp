@@ -123,6 +123,7 @@ nav:
       - 0022 The fallback matches any word: adr/0022-the-full-text-fallback-matches-any-word-hybrid-search-every-word.md
   - Plans:
       - plans/CHANGELOG.md
+      - v1.4 P6 is delivered in four slices: plans/v1.4-p6-delivered-in-four-slices.md
       - v1.3 Worker recovery rows follow the workers: plans/v1.3-worker-recovery-rows-follow-the-workers.md
       - v1.2 A tool to list a Customer's Accounts: plans/v1.2-list-accounts-tool.md
       - v1.1 System-design hardening: plans/v1.1-system-design-hardening.md
