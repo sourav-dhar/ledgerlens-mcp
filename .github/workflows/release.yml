@@ -16,7 +16,7 @@ jobs:
       pr-branch: ${{ steps.release.outputs.pr && fromJSON(steps.release.outputs.pr).headBranchName }}
     steps:
       - id: release
-        uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+        uses: googleapis/release-please-action@668c1de704f17c706ec89857d41bc761a4835d9a # v5.0.2
         with:
           # A PAT, not GITHUB_TOKEN: pull requests opened with GITHUB_TOKEN do not trigger
           # workflows, so release PRs would merge without CI having run on them.
@@ -39,7 +39,7 @@ jobs:
           ref: ${{ needs.release-please.outputs.pr-branch }}
           token: ${{ secrets.RELEASE_PLEASE_TOKEN }}
           persist-credentials: true # zizmor: ignore[artipacked] -- this job pushes; no artifacts are uploaded
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - name: Re-lock and push if changed
         env:
           BRANCH: ${{ needs.release-please.outputs.pr-branch }}
